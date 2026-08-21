@@ -1,0 +1,13 @@
+{
+  "name": "dgp-dashboard-tally",
+  "version": "1.0.0",
+  "description": "DGP Financial Dashboard — Node.js + Tally Prime API",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "fast-xml-parser": "^4.5.0"
+  }
+}

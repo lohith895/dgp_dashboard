@@ -1,0 +1,331 @@
+/**
+ * DGP Financial Dashboard — Node.js + Tally Prime API Server
+ * ===========================================================
+ * Uses the DGPAPICollection TDL (already configured in Tally)
+ * to fetch all ledger entries with Unit, Company, Main Group,
+ * Sub Group, Asset info, etc. — then transforms into the
+ * dashboard's RAW_DATA format.
+ *
+ * SETUP:
+ *   1. Open Tally Prime → Load your DGP company
+ *   2. F12 → Connectivity → Act as Server = Yes, Port = 9000
+ *   3. npm install
+ *   4. node server.js
+ *   5. Open http://localhost:3000
+ */
+
+const express = require("express");
+const { XMLParser } = require("fast-xml-parser");
+const fs = require("fs");
+const path = require("path");
+
+const app = express();
+const PORT = 3000;
+
+// ===== CONFIGURATION =====
+const TALLY_HOST = "localhost";   // Change to Tally PC's IP for remote
+const TALLY_PORT = 9000;
+const TALLY_URL = `http://${TALLY_HOST}:${TALLY_PORT}`;
+const POLL_INTERVAL = 30000;      // Refresh from Tally every 30 seconds
+
+// ===== SERVE STATIC FILES (from Public folder) =====
+app.use(express.static(path.join(__dirname, "Public")));
+
+// ===== XML PARSER (same simple config as your working version) =====
+const parser = new XMLParser();
+
+// ===== CACHED DATA =====
+let cachedData = null;
+let lastFetchTime = 0;
+let tallyConnected = false;
+let tallyCompany = "";
+
+
+// ===================================================
+// CORE: FETCH FROM TALLY USING DGPAPICollection
+// ===================================================
+
+async function fetchFromTally() {
+    console.log("\n🔄 Fetching data from Tally...");
+
+    try {
+        // Read the XML request (your working DGPAPICollection)
+        const xmlPath = path.join(__dirname, "xml", "dgpdaybook.xml");
+        const dgpRequest = fs.readFileSync(xmlPath, "utf8");
+
+        // Send to Tally
+        const tallyResponse = await fetch(TALLY_URL, {
+            method: "POST",
+            headers: { "Content-Type": "text/xml" },
+            body: dgpRequest
+        });
+
+        const tallyXml = await tallyResponse.text();
+        const data = parser.parse(tallyXml);
+
+        tallyConnected = true;
+
+        // Navigate to the LEDGERENTRY array
+        // Path: ENVELOPE → BODY → DATA → COLLECTION → LEDGERENTRY
+        const entries = data?.ENVELOPE?.BODY?.DATA?.COLLECTION?.LEDGERENTRY;
+
+        if (!entries) {
+            console.log("  ⚠ No LEDGERENTRY found in Tally response");
+            console.log("  Response keys:", JSON.stringify(Object.keys(data?.ENVELOPE?.BODY?.DATA || {})));
+            return;
+        }
+
+        // Ensure it's an array (single entry comes as object)
+        const entryList = Array.isArray(entries) ? entries : [entries];
+        console.log(`  ✓ Received ${entryList.length} ledger entries from Tally`);
+
+        // Detect company name from first entry
+        if (entryList.length > 0 && entryList[0].CMPNAME) {
+            tallyCompany = String(entryList[0].CMPNAME);
+        }
+
+        // Transform each LEDGERENTRY into dashboard RAW_DATA format
+        const rows = [];
+        const bankLedgers = new Set();
+        const cashSubHeads = new Set();
+        const units = new Set();
+        const dates = new Set();
+
+        for (const entry of entryList) {
+            const unitName = str(entry.UNITNAME);
+            const companyName = str(entry.CMPNAME);
+            const assetType = str(entry.ASSETTYPE);
+            const assetSubType = str(entry.ASSETSUBTYPE);
+            const assetLocation = str(entry.ASSETLOCATION);
+            const dateRaw = str(entry.DATE);
+            const mainGroup = str(entry.MAINGROUP);
+            const ledgerGroup = str(entry.LEDGERGROUP);
+            const ledgerName = str(entry.LEDGERNAME);
+            const vchType = str(entry.VOUCHERTYPENAME);
+            const vchNo = str(entry.VOUCHERNUMBER);
+            const narration = str(entry.NARRATION);
+            const amount = parseFloat(entry.AMOUNT) || 0;
+            const isDeemedPositive = str(entry.ISDEEMEDPOSITIVE);
+
+            // Convert date: YYYYMMDD → YYYY-MM-DD
+            const dateFormatted = parseTallyDate(dateRaw);
+
+            // Debit / Credit (same logic as your dgp.js)
+            let dr = 0, cr = 0;
+            if (isDeemedPositive === "Yes") {
+                dr = Math.abs(amount);
+            } else {
+                cr = Math.abs(amount);
+            }
+
+            // Classify into dashboard category
+            const cat = classifyMainHead(mainGroup);
+
+            // Track bank/cash
+            const lgLower = ledgerName.toLowerCase();
+            if (["bank", "sbi", "icici", "hdfc", "axis", "pnb", "canara", "bob"].some(b => lgLower.includes(b))) {
+                bankLedgers.add(ledgerName);
+            }
+            if (["cash", "petty cash", "cash in hand", "cash-in-hand"].some(c => lgLower.includes(c))) {
+                cashSubHeads.add("Cash-in-Hand");
+            }
+
+            if (unitName) units.add(unitName);
+            if (dateFormatted) dates.add(dateFormatted);
+
+            rows.push({
+                u: unitName,
+                c: companyName,
+                at: assetType,
+                as: assetSubType,
+                l: assetLocation,
+                d: dateFormatted,
+                mh: mainGroup,
+                sh: ledgerGroup,
+                lg: ledgerName,
+                vt: vchType,
+                vn: vchNo,
+                di: narration,
+                dr: dr,
+                cr: cr,
+                cat: cat
+            });
+        }
+
+        const sortedDates = [...dates].sort();
+
+        // Build cached data in the format the dashboard expects
+        cachedData = {
+            rows: rows,
+            openingBalances: [],
+            meta: {
+                units: [...units].sort(),
+                activities: [],
+                bankLedgers: [...bankLedgers].sort(),
+                cashSubHeads: [...cashSubHeads].sort(),
+                dateRange: sortedDates.length > 0
+                    ? [sortedDates[0], sortedDates[sortedDates.length - 1]]
+                    : [],
+                totalRows: rows.length,
+                parsedAt: new Date().toISOString(),
+                dataSource: "tally",
+                tallyCompany: tallyCompany
+            },
+            modTime: Date.now(),
+            fileName: `Tally: ${tallyCompany}`,
+            dataSource: "tally"
+        };
+
+        lastFetchTime = Date.now();
+        console.log(`  ✅ Ready: ${rows.length} rows, ${units.size} units, dates ${sortedDates[0] || '?'} → ${sortedDates[sortedDates.length-1] || '?'}`);
+
+    } catch (err) {
+        tallyConnected = false;
+        console.error("  ✗ Error:", err.message);
+    }
+}
+
+
+// ===================================================
+// HELPER FUNCTIONS
+// ===================================================
+
+/** Safe string conversion (handles undefined, numbers, etc.) */
+function str(val) {
+    if (val === undefined || val === null) return "";
+    return String(val).trim();
+}
+
+/** Convert Tally date (YYYYMMDD or various formats) to YYYY-MM-DD */
+function parseTallyDate(dateStr) {
+    if (!dateStr) return "";
+    const s = dateStr.toString().trim();
+
+    // YYYYMMDD (most common from Tally)
+    if (/^\d{8}$/.test(s)) {
+        return `${s.slice(0,4)}-${s.slice(4,6)}-${s.slice(6,8)}`;
+    }
+    // Already YYYY-MM-DD
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
+        return s.slice(0, 10);
+    }
+    // DD-MM-YYYY or DD/MM/YYYY
+    const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if (dmy) {
+        return `${dmy[3]}-${dmy[2].padStart(2,"0")}-${dmy[1].padStart(2,"0")}`;
+    }
+    return s;
+}
+
+/** Classify Main Group / Main Head into the 7 dashboard categories */
+function classifyMainHead(mh) {
+    const m = (mh || "").toLowerCase().replace(/\r\n/g, "").replace(/\n/g, "").trim();
+
+    if (m.includes("revenue income") || m === "revenue incomes") return "Revenue Income";
+    if (m.includes("district expenditure") || m.includes("dist expenditure") ||
+        m.includes("district exp") || m.includes("dist exp")) return "District Expenditure";
+    if (m.includes("revenue expenditure")) return "Revenue Expenditure";
+    if (m.includes("capital expenditure") || m.includes("capital exp") ||
+        m.includes("fixed asset")) return "Capital Expenditure";
+    if (m.includes("capital fund") || m.includes("capital receipt") ||
+        m.includes("capital liab")) return "Capital Funds";
+    if (m.includes("current assets") || m === "cash-in-hand" ||
+        m === "bank accounts" || m === "sundry debtors") return "Current Assets";
+    if (m.includes("current liabilities") || m === "sundry creditors") return "Current Liabilities";
+
+    return "Current Assets";
+}
+
+
+// ===================================================
+// API ENDPOINTS
+// ===================================================
+
+// Status check — polled by dashboard every 3 seconds
+app.get("/api/status", (req, res) => {
+    if (!cachedData) {
+        res.json({
+            connected: tallyConnected,
+            ready: false,
+            message: tallyConnected ? "Loading data..." : "Tally not connected"
+        });
+        return;
+    }
+
+    res.json({
+        connected: true,
+        ready: true,
+        modTime: cachedData.modTime,
+        fileName: cachedData.fileName,
+        totalRows: cachedData.rows.length,
+        dataSource: "tally",
+        tallyCompany: tallyCompany
+    });
+});
+
+// Full data — fetched by dashboard when modTime changes
+app.get("/api/data", (req, res) => {
+    if (!cachedData) {
+        res.status(503).json({ error: "Data not yet available" });
+        return;
+    }
+    res.json(cachedData);
+});
+
+// Raw Tally data — same as your working /api/dgp endpoint
+app.get("/api/dgp", async (req, res) => {
+    try {
+        const xmlPath = path.join(__dirname, "xml", "dgpdaybook.xml");
+        const dgpRequest = fs.readFileSync(xmlPath, "utf8");
+
+        const tallyResponse = await fetch(TALLY_URL, {
+            method: "POST",
+            headers: { "Content-Type": "text/xml" },
+            body: dgpRequest
+        });
+
+        const tallyXml = await tallyResponse.text();
+        const data = parser.parse(tallyXml);
+
+        res.json({ success: true, parsedData: data });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ success: false, message: err.message });
+    }
+});
+
+// Force refresh
+app.post("/api/refresh", async (req, res) => {
+    await fetchFromTally();
+    res.json({
+        success: true,
+        rows: cachedData ? cachedData.rows.length : 0,
+        company: tallyCompany
+    });
+});
+
+// Root → serve dashboard
+app.get("/", (req, res) => {
+    res.sendFile(path.join(__dirname, "Public", "index.html"));
+});
+
+
+// ===================================================
+// START SERVER
+// ===================================================
+
+app.listen(PORT, async () => {
+    console.log("╔══════════════════════════════════════════════╗");
+    console.log("║  DGP Financial Dashboard — Tally API Server ║");
+    console.log("╠══════════════════════════════════════════════╣");
+    console.log(`║  Dashboard : http://localhost:${PORT}            ║`);
+    console.log(`║  Tally     : ${TALLY_URL}                 ║`);
+    console.log("╚══════════════════════════════════════════════╝");
+    console.log("");
+
+    // Initial data fetch
+    await fetchFromTally();
+
+    // Periodic refresh
+    setInterval(fetchFromTally, POLL_INTERVAL);
+});
