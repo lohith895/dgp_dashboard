@@ -28,6 +28,41 @@ const TALLY_PORT = 9000;
 const TALLY_URL = `http://${TALLY_HOST}:${TALLY_PORT}`;
 const POLL_INTERVAL = 30000;      // Refresh from Tally every 30 seconds
 
+// ===== AUDIT LOGGER =====
+const AUDIT_LOG_FILE = path.join(__dirname, "audit.log");
+
+function auditLog(event, details = {}, level = "INFO") {
+    const timestamp = new Date().toISOString();
+    const logEntryStr = `[AUDIT] [${timestamp}] [${level}] ${event} ${Object.keys(details).length ? JSON.stringify(details) : ""}\n`;
+    
+    // Console log
+    console.log(`📌 [AUDIT] [${level}] ${event}`, Object.keys(details).length ? details : "");
+    
+    // Asynchronously append to audit.log
+    fs.appendFile(AUDIT_LOG_FILE, logEntryStr, (err) => {
+        if (err) console.error("  ⚠ Failed to write to audit.log:", err.message);
+    });
+}
+
+// ===== REQUEST AUDIT MIDDLEWARE =====
+app.use((req, res, next) => {
+    const start = Date.now();
+    const clientIp = req.ip || req.socket.remoteAddress;
+    
+    res.on("finish", () => {
+        // Skip spammy polling if desired or log all endpoints
+        auditLog("HTTP_REQUEST", {
+            method: req.method,
+            path: req.path,
+            status: res.statusCode,
+            ip: clientIp,
+            durationMs: Date.now() - start
+        });
+    });
+    
+    next();
+});
+
 // ===== SERVE STATIC FILES (from Public folder) =====
 app.use(express.static(path.join(__dirname, "Public")));
 
@@ -45,8 +80,9 @@ let tallyCompany = "";
 // CORE: FETCH FROM TALLY USING DGPAPICollection
 // ===================================================
 
-async function fetchFromTally() {
+async function fetchFromTally(triggerSource = "periodic") {
     console.log("\n🔄 Fetching data from Tally...");
+    auditLog("TALLY_FETCH_START", { triggerSource, tallyUrl: TALLY_URL });
 
     try {
         // Read the XML request (your working DGPAPICollection)
@@ -72,6 +108,7 @@ async function fetchFromTally() {
         if (!entries) {
             console.log("  ⚠ No LEDGERENTRY found in Tally response");
             console.log("  Response keys:", JSON.stringify(Object.keys(data?.ENVELOPE?.BODY?.DATA || {})));
+            auditLog("TALLY_FETCH_EMPTY", { message: "No LEDGERENTRY found in response" }, "WARN");
             return;
         }
 
@@ -178,10 +215,19 @@ async function fetchFromTally() {
 
         lastFetchTime = Date.now();
         console.log(`  ✅ Ready: ${rows.length} rows, ${units.size} units, dates ${sortedDates[0] || '?'} → ${sortedDates[sortedDates.length-1] || '?'}`);
+        auditLog("TALLY_FETCH_SUCCESS", {
+            entryCount: entryList.length,
+            rowsTransformed: rows.length,
+            company: tallyCompany,
+            unitsCount: units.size,
+            dateMin: sortedDates[0] || null,
+            dateMax: sortedDates[sortedDates.length - 1] || null
+        });
 
     } catch (err) {
         tallyConnected = false;
         console.error("  ✗ Error:", err.message);
+        auditLog("TALLY_FETCH_FAILED", { error: err.message, tallyUrl: TALLY_URL }, "ERROR");
     }
 }
 
@@ -296,7 +342,8 @@ app.get("/api/dgp", async (req, res) => {
 
 // Force refresh
 app.post("/api/refresh", async (req, res) => {
-    await fetchFromTally();
+    auditLog("FORCE_REFRESH_REQUESTED", { ip: req.ip });
+    await fetchFromTally("manual_refresh");
     res.json({
         success: true,
         rows: cachedData ? cachedData.rows.length : 0,
@@ -323,9 +370,11 @@ app.listen(PORT, async () => {
     console.log("╚══════════════════════════════════════════════╝");
     console.log("");
 
+    auditLog("SERVER_STARTUP", { port: PORT, tallyUrl: TALLY_URL, pollIntervalMs: POLL_INTERVAL });
+
     // Initial data fetch
-    await fetchFromTally();
+    await fetchFromTally("startup");
 
     // Periodic refresh
-    setInterval(fetchFromTally, POLL_INTERVAL);
+    setInterval(() => fetchFromTally("periodic_poll"), POLL_INTERVAL);
 });

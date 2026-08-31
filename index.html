@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DGP Financial Dashboard — Tally Live (React)</title>
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    /* Tally connection status bar styles */
+    .tally-bar{background:linear-gradient(135deg,#064e3b,#065f46);color:#fff;padding:10px 30px;display:flex;justify-content:space-between;align-items:center;font-size:12px}
+    .tally-bar .tally-status{display:flex;align-items:center;gap:8px}
+    .tally-bar .tally-dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+    .tally-bar .tally-dot.online{background:#34d399;box-shadow:0 0 6px #34d399}
+    .tally-bar .tally-dot.offline{background:#f87171;box-shadow:0 0 6px #f87171}
+    .tally-bar .tally-dot.loading{background:#fbbf24;animation:pulse 1s infinite}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+    .tally-bar button{background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);color:#fff;padding:4px 12px;border-radius:4px;cursor:pointer;font-size:11px;font-weight:600}
+    .tally-bar button:hover{background:rgba(255,255,255,0.25)}
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/Public/main.jsx"></script>
+</body>
+</html>

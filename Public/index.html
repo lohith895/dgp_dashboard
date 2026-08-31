@@ -1,225 +1,25 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>DGP Financial Dashboard — Tally Live</title>
-
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
-<link rel="stylesheet" href="styles.css">
-
-<style>
-/* Tally connection status bar */
-.tally-bar{background:linear-gradient(135deg,#064e3b,#065f46);color:#fff;padding:10px 30px;display:flex;justify-content:space-between;align-items:center;font-size:12px}
-.tally-bar .tally-status{display:flex;align-items:center;gap:8px}
-.tally-bar .tally-dot{width:8px;height:8px;border-radius:50%;display:inline-block}
-.tally-bar .tally-dot.online{background:#34d399;box-shadow:0 0 6px #34d399}
-.tally-bar .tally-dot.offline{background:#f87171;box-shadow:0 0 6px #f87171}
-.tally-bar .tally-dot.loading{background:#fbbf24;animation:pulse 1s infinite}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
-.tally-bar button{background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);color:#fff;padding:4px 12px;border-radius:4px;cursor:pointer;font-size:11px;font-weight:600}
-.tally-bar button:hover{background:rgba(255,255,255,0.25)}
-</style>
-
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DGP Financial Dashboard — Tally Live (React)</title>
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    /* Tally connection status bar styles */
+    .tally-bar{background:linear-gradient(135deg,#064e3b,#065f46);color:#fff;padding:10px 30px;display:flex;justify-content:space-between;align-items:center;font-size:12px}
+    .tally-bar .tally-status{display:flex;align-items:center;gap:8px}
+    .tally-bar .tally-dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+    .tally-bar .tally-dot.online{background:#34d399;box-shadow:0 0 6px #34d399}
+    .tally-bar .tally-dot.offline{background:#f87171;box-shadow:0 0 6px #f87171}
+    .tally-bar .tally-dot.loading{background:#fbbf24;animation:pulse 1s infinite}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+    .tally-bar button{background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);color:#fff;padding:4px 12px;border-radius:4px;cursor:pointer;font-size:11px;font-weight:600}
+    .tally-bar button:hover{background:rgba(255,255,255,0.25)}
+  </style>
+  <script type="module" crossorigin src="/assets/index-BZ83Sny4.js"></script>
 </head>
-
 <body>
-<div class="header">
-<div>
-<h1>DGP Financial Dashboard</h1>
-<div class="subtitle">Director General of Police — Financial Overview</div>
-</div>
-<div class="timestamp">
-<div>Last Updated</div>
-<div id="lastUpdated">—</div>
-<div id="dataSourceBadge" style="margin-top:4px;display:inline-block;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700;background:#dcfce7;color:#166534">⚡ TALLY LIVE</div>
-</div>
-</div>
-
-<!-- Tally Connection Bar -->
-<div class="tally-bar">
-<div class="tally-status">
-<span class="tally-dot loading" id="tallyDot"></span>
-<span id="tallyStatusText">Connecting to Tally...</span>
-</div>
-<div>
-<span id="tallyCompany" style="margin-right:15px;font-weight:600"></span>
-<button onclick="forceRefresh()">↻ Refresh Now</button>
-</div>
-</div>
-
-<div class="filters">
-<div class="filter-group">
-<label>Unit</label>
-<select id="filterUnit"><option value="All">All Units</option></select>
-</div>
-<div class="filter-group">
-<label>Asset</label>
-<select id="filterActivity"><option value="All">All Assets</option></select>
-</div>
-<div class="filter-group">
-<label>From Date</label>
-<input type="date" id="filterFrom" value="2025-04-01">
-</div>
-<div class="filter-group">
-<label>To Date</label>
-<input type="date" id="filterTo" value="2026-03-31">
-</div>
-<div class="filter-group">
-<label>&nbsp;</label>
-<button onclick="resetFilters()" style="padding:8px 18px;background:#3b82f6;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600">Reset</button>
-</div>
-<div class="filter-group">
-<label>&nbsp;</label>
-<button class="nav-btn" onclick="prevDay()">&#9664; Prev Day</button>
-</div>
-<div class="filter-group">
-<label>&nbsp;</label>
-<button class="nav-btn" onclick="nextDay()">Next Day &#9654;</button>
-</div>
-</div>
-<div class="month-row">
-<label>Month:</label>
-<button class="month-btn" data-month="4" onclick="setMonth(4)">Apr</button>
-<button class="month-btn" data-month="5" onclick="setMonth(5)">May</button>
-<button class="month-btn" data-month="6" onclick="setMonth(6)">Jun</button>
-<button class="month-btn" data-month="7" onclick="setMonth(7)">Jul</button>
-<button class="month-btn" data-month="8" onclick="setMonth(8)">Aug</button>
-<button class="month-btn" data-month="9" onclick="setMonth(9)">Sep</button>
-<button class="month-btn" data-month="10" onclick="setMonth(10)">Oct</button>
-<button class="month-btn" data-month="11" onclick="setMonth(11)">Nov</button>
-<button class="month-btn" data-month="12" onclick="setMonth(12)">Dec</button>
-<button class="month-btn" data-month="1" onclick="setMonth(1)">Jan</button>
-<button class="month-btn" data-month="2" onclick="setMonth(2)">Feb</button>
-<button class="month-btn" data-month="3" onclick="setMonth(3)">Mar</button>
-<label style="margin-left:15px">FY:</label>
-<select class="fy-select" id="fySelect" onchange="setFinancialYear(this.value)">
-<option value="2023-24">2023-24</option>
-<option value="2024-25">2024-25</option>
-<option value="2025-26" selected>2025-26</option>
-<option value="2026-27">2026-27</option>
-</select>
-</div>
-<div class="container">
-<!-- Financial Statement Cards -->
-<div class="stmt-row">
-<div class="stmt-card profit-card" onclick="openDrilldown('Net Profit')" title="Click for breakdown">
-<div class="stmt-title">Income &amp; Expenditure</div>
-<div class="stmt-components">
-<div class="stmt-comp" onclick="event.stopPropagation();openDrilldown('Revenue Income')"><div class="comp-label">Revenue Income</div><div class="comp-val" id="kpiRevIncome">-</div></div>
-<div class="stmt-comp" onclick="event.stopPropagation();openDrilldown('Revenue Expenditure')"><div class="comp-label">Revenue Expenditure</div><div class="comp-val" id="kpiRevExp">-</div></div>
-<div class="stmt-comp" onclick="event.stopPropagation();openDrilldown('District Expenditure')"><div class="comp-label">Dist Expenditure</div><div class="comp-val" id="kpiDistExp">-</div></div>
-</div>
-<div class="stmt-result"><div class="res-label">Net Profit</div><div class="res-val" id="kpiNetProfit">-</div><div class="res-pct" id="kpiNetProfitPct"></div></div>
-</div>
-<div class="stmt-card networth-card" onclick="openDrilldown('Net Worth')" title="Click for breakdown">
-<div class="stmt-title">Net Worth</div>
-<div class="stmt-components">
-<div class="stmt-comp" onclick="event.stopPropagation();openDrilldown('Capital Expenditure')"><div class="comp-label">Capital Expenditure (Fixed Assets)</div><div class="comp-val" id="kpiCapExp">-</div></div>
-<div class="stmt-comp" onclick="event.stopPropagation();openDrilldown('Current Assets')"><div class="comp-label">Current Assets</div><div class="comp-val" id="kpiCurAssets">-</div></div>
-<div class="stmt-comp" onclick="event.stopPropagation();openDrilldown('Capital Funds')"><div class="comp-label">Liabilities</div><div class="comp-val" id="kpiLiabilities">-</div></div>
-</div>
-<div class="stmt-result"><div class="res-label">Net Worth</div><div class="res-val" id="kpiNetWorth">-</div><div class="res-pct" id="kpiNetWorthPct"></div></div>
-</div>
-<div class="stmt-card working-card" onclick="openDrilldown('Working Capital')" title="Click for breakdown">
-<div class="stmt-title">Working Capital</div>
-<div class="stmt-components">
-<div class="stmt-comp" onclick="event.stopPropagation();openDrilldown('Current Assets')"><div class="comp-label">Current Assets</div><div class="comp-val" id="kpiWCAssets">-</div></div>
-<div class="stmt-comp" onclick="event.stopPropagation();openDrilldown('Current Liabilities')"><div class="comp-label">Current Liabilities</div><div class="comp-val" id="kpiWCLiab">-</div></div>
-</div>
-<div class="stmt-result"><div class="res-label">Working Capital</div><div class="res-val" id="kpiWorkingCap">-</div><div class="res-pct" id="kpiWorkingCapPct"></div></div>
-</div>
-</div>
-
-<!-- Unit Wise Reports & Audit -->
-<div class="section-title">Unit Wise Reports & Audit</div>
-<div class="unit-report-section">
-<button class="unit-report-btn" onclick="openUnitReport('profit')">&#128202; Unit Wise Profit Report</button>
-<button class="unit-report-btn" onclick="openUnitReport('networth')">&#128202; Unit Wise Net Worth Report</button>
-<button class="unit-report-btn" onclick="openUnitReport('working')">&#128202; Unit Wise Working Capital Report</button>
-<button class="audit-btn" onclick="openAuditModule()">&#128270; Audit</button>
-</div>
-
-<!-- Charts Section -->
-<div class="section-title">Revenue &amp; Expense Analysis</div>
-<div style="display:flex;gap:6px;margin-bottom:12px;align-items:center;flex-wrap:wrap">
-<span style="font-size:12px;font-weight:600;color:#64748b;margin-right:4px">PERIOD:</span>
-<button class="period-btn active" onclick="setChartPeriod('day',this)">Day</button>
-<button class="period-btn" onclick="setChartPeriod('week',this)">Week</button>
-<button class="period-btn" onclick="setChartPeriod('month',this)">Month</button>
-</div>
-<div class="charts-grid">
-<div class="chart-card"><h3 id="chartRevExpTitle">Revenue Income vs Expenditure (Daily Trend)</h3><canvas id="chartRevExp"></canvas></div>
-<div class="chart-card"><h3 id="chartCashFlowTitle">Cash Flow (Daily: Inflows vs Outflows)</h3><canvas id="chartCashFlow"></canvas></div>
-<div class="chart-card"><h3>Revenue Income Breakdown by Sub Head</h3><canvas id="chartRevPie"></canvas></div>
-<div class="chart-card"><h3>Expenditure Breakdown by Sub Head</h3><canvas id="chartExpPie"></canvas></div>
-</div>
-
-<!-- Cash & Bank Balances -->
-<div class="section-title">Cash &amp; Bank Balances</div>
-<div class="balance-row" id="balanceRow"></div>
-
-<!-- Comparison Section -->
-<div class="section-title">Unit Comparison</div>
-<div class="comparison-controls">
-<div class="filter-group">
-<label>Unit 1</label>
-<select id="cmpUnit1"></select>
-</div>
-<div class="filter-group">
-<label>Unit 2</label>
-<select id="cmpUnit2"></select>
-</div>
-</div>
-<div class="charts-grid">
-<div class="chart-card"><h3>Unit-to-Unit Comparison</h3><canvas id="chartUnitCmp"></canvas></div>
-<div class="chart-card"><h3>Daily Revenue Trend by Unit</h3><canvas id="chartDailyTrend"></canvas></div>
-</div>
-
-<!-- Detailed Ledger Table -->
-<div class="section-title">Detailed Ledger Transactions</div>
-<div class="table-container">
-<div class="table-controls">
-<input type="text" id="tableSearch" placeholder="Search transactions..." oninput="txnPage=0;renderTable()">
-<div class="row-count" id="rowCount"></div>
-</div>
-<table id="ledgerTable">
-<thead>
-<tr>
-<th data-col="d" onclick="sortTable('d')">Date</th>
-<th data-col="u" onclick="sortTable('u')">Unit</th>
-<th data-col="as" onclick="sortTable('as')">Asset</th>
-<th data-col="l" onclick="sortTable('l')">Location</th>
-<th data-col="mh" onclick="sortTable('mh')">Main Head</th>
-<th data-col="sh" onclick="sortTable('sh')">Sub Head</th>
-<th data-col="lg" onclick="sortTable('lg')">Ledger</th>
-<th data-col="vt" onclick="sortTable('vt')">Voucher Type</th>
-<th data-col="dr" onclick="sortTable('dr')">Debit (₹)</th>
-<th data-col="cr" onclick="sortTable('cr')">Credit (₹)</th>
-<th data-col="cat" onclick="sortTable('cat')">Category</th>
-</tr>
-</thead>
-<tbody id="ledgerBody"></tbody>
-</table>
-</div>
-</div>
-
-<!-- Drill-Down Overlay -->
-<div class="drilldown-overlay" id="drilldownOverlay">
-<div class="drilldown-page">
-<div class="drilldown-header">
-<div>
-<h2 id="ddTitle">—</h2>
-<div class="dd-breadcrumb" id="ddBreadcrumb"></div>
-</div>
-<button class="dd-close" onclick="closeDrilldown()" title="Close">✕</button>
-</div>
-<div class="drilldown-body" id="ddBody"></div>
-</div>
-</div>
-
-<script src="app.js"></script>
+  <div id="root"></div>
 </body>
 </html>
