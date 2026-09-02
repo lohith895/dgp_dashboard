@@ -14,18 +14,30 @@
  *   5. Open http://localhost:3000
  */
 
+// Load environment variables from .env FIRST (before anything else)
+require("dotenv").config();
+
 const express = require("express");
 const { XMLParser } = require("fast-xml-parser");
 const fs = require("fs");
 const path = require("path");
 
+// ===== DB & AUTH =====
+const connectDB   = require("./server/db/database");
+const authRoutes  = require("./server/routes/auth");
+const adminRoutes = require("./server/routes/admin");
+
+const Unit = require("./server/models/Unit");
+const { authenticate } = require("./server/middleware/auth");
+
 const app = express();
-const PORT = 3000;
+app.use(express.json()); // Parse JSON request bodies (needed for auth & admin routes)
 
 // ===== CONFIGURATION =====
-const TALLY_HOST = "localhost";   // Change to Tally PC's IP for remote
-const TALLY_PORT = 9000;
-const TALLY_URL = `http://${TALLY_HOST}:${TALLY_PORT}`;
+const PORT         = process.env.PORT         || 3000;
+const TALLY_HOST   = process.env.TALLY_HOST   || "localhost";   // Change to Tally PC's IP for remote
+const TALLY_PORT   = parseInt(process.env.TALLY_PORT) || 9000;
+const TALLY_URL    = `http://${TALLY_HOST}:${TALLY_PORT}`;
 const POLL_INTERVAL = 30000;      // Refresh from Tally every 30 seconds
 
 // ===== AUDIT LOGGER =====
@@ -62,6 +74,10 @@ app.use((req, res, next) => {
     
     next();
 });
+
+// ===== AUTH & ADMIN ROUTES =====
+app.use("/api/auth", authRoutes);
+app.use("/api/admin", adminRoutes);
 
 // ===== SERVE STATIC FILES (from Public folder) =====
 app.use(express.static(path.join(__dirname, "Public")));
@@ -213,6 +229,7 @@ async function fetchFromTally(triggerSource = "periodic") {
             dataSource: "tally"
         };
 
+        app.locals.cachedData = cachedData;
         lastFetchTime = Date.now();
         console.log(`  ✅ Ready: ${rows.length} rows, ${units.size} units, dates ${sortedDates[0] || '?'} → ${sortedDates[sortedDates.length-1] || '?'}`);
         auditLog("TALLY_FETCH_SUCCESS", {
@@ -309,13 +326,161 @@ app.get("/api/status", (req, res) => {
     });
 });
 
-// Full data — fetched by dashboard when modTime changes
-app.get("/api/data", (req, res) => {
-    if (!cachedData) {
-        res.status(503).json({ error: "Data not yet available" });
-        return;
+// Full data — fetched by dashboard when modTime changes (protected & filtered)
+app.get("/api/data", authenticate, async (req, res) => {
+    try {
+        if (!cachedData) {
+            return res.status(503).json({
+                success: false,
+                error: "Data not yet available"
+            });
+        }
+
+        // =================================================
+        // ADMIN
+        // =================================================
+
+        if (req.user.accountType === "admin") {
+            return res.json({
+                ...cachedData,
+                accessScope: {
+                    type: "all",
+                    businessId: null,
+                    districtId: null
+                }
+            });
+        }
+
+        // =================================================
+        // BUSINESS USER
+        // =================================================
+
+        if (req.user.accountType !== "business_user") {
+            return res.status(403).json({
+                success: false,
+                error: "Invalid account type"
+            });
+        }
+
+        const businessId = req.user.businessId;
+        const districtId = req.user.districtId;
+        const userUnitName = req.user.unitName ? String(req.user.unitName).trim() : null;
+
+        const allowedTallyUnitNames = new Set();
+
+        if (userUnitName) {
+            allowedTallyUnitNames.add(userUnitName.toLowerCase());
+        }
+
+        let authorizedUnits = [];
+
+        if (businessId && districtId) {
+            authorizedUnits = await Unit.find({
+                business: businessId,
+                district: districtId,
+                status: "active"
+            })
+                .select("name code tallyUnitName")
+                .lean();
+
+            authorizedUnits.forEach(unit => {
+                if (unit.tallyUnitName) {
+                    allowedTallyUnitNames.add(String(unit.tallyUnitName).trim().toLowerCase());
+                }
+                if (unit.name) {
+                    allowedTallyUnitNames.add(String(unit.name).trim().toLowerCase());
+                }
+            });
+        }
+
+        // -------------------------------------------------
+        // Filter existing Tally rows
+        //
+        // Existing row structure:
+        // row.u = Tally UNITNAME
+        // -------------------------------------------------
+
+        const filteredRows = cachedData.rows.filter(row => {
+            if (allowedTallyUnitNames.size === 0) return true;
+            const rowUnit = String(row.u || "").trim().toLowerCase();
+            return allowedTallyUnitNames.has(rowUnit);
+        });
+
+        // -------------------------------------------------
+        // Build metadata for filtered dataset
+        // -------------------------------------------------
+
+        const filteredUnits = [
+            ...new Set(
+                filteredRows
+                    .map(row => String(row.u || "").trim())
+                    .filter(Boolean)
+            )
+        ].sort();
+
+        const filteredDates = [
+            ...new Set(
+                filteredRows
+                    .map(row => row.d)
+                    .filter(Boolean)
+            )
+        ].sort();
+
+        const filteredData = {
+            ...cachedData,
+
+            rows: filteredRows,
+
+            meta: {
+                ...cachedData.meta,
+
+                units: filteredUnits,
+
+                dateRange:
+                    filteredDates.length > 0
+                        ? [
+                            filteredDates[0],
+                            filteredDates[filteredDates.length - 1]
+                        ]
+                        : [],
+
+                totalRows: filteredRows.length
+            },
+
+            accessScope: {
+                type: "district",
+                businessId,
+                districtId,
+                authorizedUnits: authorizedUnits.map(unit => ({
+                    id: unit._id,
+                    name: unit.name,
+                    code: unit.code,
+                    tallyUnitName: unit.tallyUnitName
+                }))
+            }
+        };
+
+        auditLog(
+            "FILTERED_DATA_REQUEST",
+            {
+                userId: req.user.id,
+                businessId,
+                districtId,
+                authorizedUnitCount: authorizedUnits.length,
+                rowsReturned: filteredRows.length
+            }
+        );
+
+        return res.json(filteredData);
+
+    } catch (error) {
+        console.error("Protected /api/data error:", error);
+
+        return res.status(500).json({
+            success: false,
+            error: "Failed to retrieve authorized data"
+        });
     }
-    res.json(cachedData);
 });
 
 // Raw Tally data — same as your working /api/dgp endpoint
@@ -361,20 +526,28 @@ app.get("/", (req, res) => {
 // START SERVER
 // ===================================================
 
-app.listen(PORT, async () => {
-    console.log("╔══════════════════════════════════════════════╗");
-    console.log("║  DGP Financial Dashboard — Tally API Server ║");
-    console.log("╠══════════════════════════════════════════════╣");
-    console.log(`║  Dashboard : http://localhost:${PORT}            ║`);
-    console.log(`║  Tally     : ${TALLY_URL}                 ║`);
-    console.log("╚══════════════════════════════════════════════╝");
-    console.log("");
+async function startServer() {
+    // 1. Connect to MongoDB
+    await connectDB();
 
-    auditLog("SERVER_STARTUP", { port: PORT, tallyUrl: TALLY_URL, pollIntervalMs: POLL_INTERVAL });
+    // 2. Start Express
+    app.listen(PORT, async () => {
+        console.log("╔══════════════════════════════════════════════╗");
+        console.log("║  DGP Financial Dashboard — Tally API Server ║");
+        console.log("╠══════════════════════════════════════════════╣");
+        console.log(`║  Dashboard : http://localhost:${PORT}            ║`);
+        console.log(`║  Tally     : ${TALLY_URL}                 ║`);
+        console.log("╚══════════════════════════════════════════════╝");
+        console.log("");
 
-    // Initial data fetch
-    await fetchFromTally("startup");
+        auditLog("SERVER_STARTUP", { port: PORT, tallyUrl: TALLY_URL, pollIntervalMs: POLL_INTERVAL });
 
-    // Periodic refresh
-    setInterval(() => fetchFromTally("periodic_poll"), POLL_INTERVAL);
-});
+        // Initial data fetch from Tally
+        await fetchFromTally("startup");
+
+        // Periodic refresh from Tally
+        setInterval(() => fetchFromTally("periodic_poll"), POLL_INTERVAL);
+    });
+}
+
+startServer();

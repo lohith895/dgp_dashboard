@@ -1,4 +1,9 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+
+import { useAuth } from './auth/AuthContext';
+
+import Login from './pages/Login';
+
 import Header from './components/Header';
 import TallyBar from './components/TallyBar';
 import Filters from './components/Filters';
@@ -11,7 +16,9 @@ import UnitComparison from './components/UnitComparison';
 import LedgerTable from './components/LedgerTable';
 import DrilldownModal from './components/DrilldownModal';
 
-export default function App() {
+function TallyDashboard() {
+  const { token, logout } = useAuth();
+
   // Data State
   const [rawData, setRawData] = useState([]);
   const [openingBalances, setOpeningBalances] = useState([]);
@@ -86,7 +93,13 @@ export default function App() {
 
     const fetchLiveData = async () => {
       try {
-        const res = await fetch(LIVE_API + '/data', { signal: AbortSignal.timeout(30000) });
+        const headers = token ? { Authorization: `Bearer ${token}` } : {};
+        const res = await fetch(LIVE_API + '/data', { headers, signal: AbortSignal.timeout(30000) });
+        if (res.status === 401) {
+          console.warn("Unauthorized /api/data access - logging out user");
+          logout();
+          return null;
+        }
         if (!res.ok) return null;
         return await res.json();
       } catch (e) {
@@ -128,6 +141,8 @@ export default function App() {
           setLastUpdated(new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }));
           setLiveConnected(true);
           setTallyStatusText(`${liveData.rows.length} transactions loaded`);
+        } else if (liveData === null) {
+          setLastModTime(status.modTime);
         }
       } else {
         setLiveConnected(true);
@@ -141,7 +156,7 @@ export default function App() {
     return () => {
       if (pollTimer) clearInterval(pollTimer);
     };
-  }, [lastModTime]);
+  }, [lastModTime, token, logout]);
 
   const forceRefresh = async () => {
     const LIVE_API = window.location.origin + '/api';
@@ -452,4 +467,14 @@ export default function App() {
       />
     </div>
   );
+}
+
+export default function App() {
+  const { isAuthenticated } = useAuth();
+
+  if (!isAuthenticated) {
+    return <Login />;
+  }
+
+  return <TallyDashboard />;
 }
