@@ -528,6 +528,51 @@ router.get("/available-units", async (req, res) => {
     }
 });
 
+async function getOrCreateDistrictAndUnit(cleanUnitName, businessId) {
+    let district = await District.findOne({
+        name: { $regex: new RegExp("^" + cleanUnitName.replace(/[-\/\\^$*+?.()|[\]{}]/g, "\\$&") + "$", "i") }
+    });
+
+    if (!district) {
+        let baseCode = cleanUnitName.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 10) || "DIST";
+        let code = baseCode;
+        let counter = 1;
+        while (await District.findOne({ code })) {
+            code = `${baseCode.slice(0, 7)}_${counter++}`;
+        }
+
+        district = await District.create({
+            name: cleanUnitName,
+            code,
+            business: businessId,
+            tallyUnitNames: [cleanUnitName]
+        });
+    }
+
+    let unitObj = await Unit.findOne({
+        tallyUnitName: { $regex: new RegExp("^" + cleanUnitName.replace(/[-\/\\^$*+?.()|[\]{}]/g, "\\$&") + "$", "i") }
+    });
+
+    if (!unitObj) {
+        let baseUnitCode = (district.code + "_UNIT").slice(0, 15);
+        let unitCode = baseUnitCode;
+        let uCounter = 1;
+        while (await Unit.findOne({ business: businessId, district: district._id, code: unitCode })) {
+            unitCode = `${baseUnitCode.slice(0, 12)}_${uCounter++}`;
+        }
+
+        unitObj = await Unit.create({
+            name: cleanUnitName,
+            code: unitCode,
+            business: businessId,
+            district: district._id,
+            tallyUnitName: cleanUnitName
+        });
+    }
+
+    return { district, unitObj };
+}
+
 /**
  * POST /api/admin/create-unit-user
  * Allows Admin (DG/IG/DIG) to create credentials for an individual unit (e.g. "NTR District")
@@ -563,28 +608,7 @@ router.post("/create-unit-user", async (req, res) => {
         }
 
         const cleanUnitName = unitName.trim();
-        const districtCode = cleanUnitName.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 10) || "DIST";
-
-        let district = await District.findOne({ name: cleanUnitName });
-        if (!district) {
-            district = await District.create({
-                name: cleanUnitName,
-                code: districtCode,
-                business: business._id,
-                tallyUnitNames: [cleanUnitName]
-            });
-        }
-
-        let unitObj = await Unit.findOne({ tallyUnitName: cleanUnitName });
-        if (!unitObj) {
-            unitObj = await Unit.create({
-                name: cleanUnitName,
-                code: districtCode + "_UNIT",
-                business: business._id,
-                district: district._id,
-                tallyUnitName: cleanUnitName
-            });
-        }
+        const { district, unitObj } = await getOrCreateDistrictAndUnit(cleanUnitName, business._id);
 
         const passwordHash = await argon2.hash(password);
 
@@ -680,27 +704,7 @@ router.put("/unit-users/:id", async (req, res) => {
                 });
             }
 
-            const districtCode = cleanUnitName.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 10) || "DIST";
-            let district = await District.findOne({ name: cleanUnitName });
-            if (!district) {
-                district = await District.create({
-                    name: cleanUnitName,
-                    code: districtCode,
-                    business: business._id,
-                    tallyUnitNames: [cleanUnitName]
-                });
-            }
-
-            let unitObj = await Unit.findOne({ tallyUnitName: cleanUnitName });
-            if (!unitObj) {
-                unitObj = await Unit.create({
-                    name: cleanUnitName,
-                    code: districtCode + "_UNIT",
-                    business: business._id,
-                    district: district._id,
-                    tallyUnitName: cleanUnitName
-                });
-            }
+            const { district, unitObj } = await getOrCreateDistrictAndUnit(cleanUnitName, business._id);
 
             user.business = business._id;
             user.district = district._id;
