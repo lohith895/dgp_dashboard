@@ -27,6 +27,10 @@ export function AuthProvider({ children }) {
 
         setToken(data.token);
         setUser(data.user);
+
+        if (window.location.search) {
+            window.history.replaceState({}, document.title, window.location.pathname);
+        }
     }
 
     function logout() {
@@ -35,6 +39,10 @@ export function AuthProvider({ children }) {
 
         setToken(null);
         setUser(null);
+
+        if (window.location.search) {
+            window.history.replaceState({}, document.title, window.location.pathname);
+        }
     }
 
     const value = {

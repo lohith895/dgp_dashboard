@@ -275,6 +275,10 @@ export default function Login() {
         setNewPassword("");
         setConfirmNewPassword("");
         setSentEmailSuccess(false);
+
+        if (window.location.search) {
+            window.history.replaceState({}, document.title, window.location.pathname);
+        }
     }
 
     const dgFull = desigCounts.DG >= desigLimits.DG;

@@ -526,24 +526,42 @@ app.get("/", (req, res) => {
 // START SERVER
 // ===================================================
 
+const { exec } = require("child_process");
+
+function openBrowser(url) {
+    try {
+        const startCmd = process.platform === "win32" ? "start" : process.platform === "darwin" ? "open" : "xdg-open";
+        exec(`${startCmd} ${url}`);
+    } catch (e) {
+        // Silently fail if environment doesn't allow GUI browser open
+    }
+}
+
 async function startServer() {
     // 1. Connect to MongoDB
     await connectDB();
 
     // 2. Start Express
-    app.listen(PORT, async () => {
-        console.log("╔══════════════════════════════════════════════╗");
-        console.log("║  DGP Financial Dashboard — Tally API Server ║");
-        console.log("╠══════════════════════════════════════════════╣");
-        console.log(`║  Dashboard : http://localhost:${PORT}            ║`);
-        console.log(`║  Tally     : ${TALLY_URL}                 ║`);
-        console.log("╚══════════════════════════════════════════════╝");
-        console.log("");
+    const serverUrl = `http://localhost:${PORT}`;
+    app.listen(PORT, () => {
+        console.log("\n================================══════════════════════════");
+        console.log("  🚀 APP Finance Dashboard Server Started Successfully!");
+        console.log("================================══════════════════════════");
+        console.log(`  🌐 Dashboard URL : ${serverUrl}`);
+        console.log(`  🔗 Local Access  : http://127.0.0.1:${PORT}`);
+        console.log(`  📊 Tally Source  : ${TALLY_URL}`);
+        console.log("================================══════════════════════════\n");
+        console.log(`  👉 Opening ${serverUrl} in your default browser...\n`);
 
         auditLog("SERVER_STARTUP", { port: PORT, tallyUrl: TALLY_URL, pollIntervalMs: POLL_INTERVAL });
 
-        // Initial data fetch from Tally
-        await fetchFromTally("startup");
+        // Auto-open in browser
+        openBrowser(serverUrl);
+
+        // Initial data fetch from Tally (non-blocking so server responds instantly)
+        fetchFromTally("startup").catch(err => {
+            console.error("  ⚠ Startup Tally fetch note:", err.message);
+        });
 
         // Periodic refresh from Tally
         setInterval(() => fetchFromTally("periodic_poll"), POLL_INTERVAL);
