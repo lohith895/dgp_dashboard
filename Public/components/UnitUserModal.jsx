@@ -196,6 +196,7 @@ export default function UnitUserModal({ isOpen, onClose }) {
       }}
     >
       <div
+        className="modal-card"
         style={{
           background: '#ffffff',
           borderRadius: '14px',
@@ -259,7 +260,7 @@ export default function UnitUserModal({ isOpen, onClose }) {
         )}
 
         <form onSubmit={handleFormSubmit} style={{ marginBottom: '28px' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '14px' }}>
+          <div className="form-row-2col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '14px' }}>
             <div>
               <label style={{ display: 'block', marginBottom: '6px', fontWeight: 600, fontSize: '13px', color: '#374151' }}>
                 Full Name *
@@ -306,7 +307,7 @@ export default function UnitUserModal({ isOpen, onClose }) {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '14px' }}>
+          <div className="form-row-2col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '14px' }}>
             <div>
               <label style={{ display: 'block', marginBottom: '6px', fontWeight: 600, fontSize: '13px', color: '#374151' }}>
                 Email Address (Login ID) *

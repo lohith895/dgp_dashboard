@@ -9,12 +9,12 @@ export default function Header({ lastUpdated, connected }) {
   const isAdmin = user && (user.accountType === 'admin' || user.role === 'admin' || ['super_admin', 'admin'].includes(user.role));
 
   return (
-    <div className="header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+    <div className="header">
       <div>
         <h1>APP Finance Dashboard</h1>
         <div className="subtitle">Director General of Police — Financial Overview</div>
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+      <div className="header-actions" style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
         <div className="timestamp">
           <div>Last Updated</div>
           <div id="lastUpdated">{lastUpdated || '—'}</div>

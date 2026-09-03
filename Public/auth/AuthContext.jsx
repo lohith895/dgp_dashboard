@@ -1,9 +1,10 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useState, useRef } from "react";
 
 const AuthContext = createContext(null);
 
 const TOKEN_KEY = "dgp_auth_token";
 const USER_KEY = "dgp_auth_user";
+const INACTIVITY_TIMEOUT_MS = 20 * 60 * 1000; // 20 minutes of inactivity
 
 export function AuthProvider({ children }) {
     const [token, setToken] = useState(
@@ -20,6 +21,7 @@ export function AuthProvider({ children }) {
     });
 
     const [loading, setLoading] = useState(false);
+    const timeoutRef = useRef(null);
 
     function login(data) {
         localStorage.setItem(TOKEN_KEY, data.token);
@@ -34,6 +36,9 @@ export function AuthProvider({ children }) {
     }
 
     function logout() {
+        if (timeoutRef.current) {
+            clearTimeout(timeoutRef.current);
+        }
         localStorage.removeItem(TOKEN_KEY);
         localStorage.removeItem(USER_KEY);
 
@@ -44,6 +49,47 @@ export function AuthProvider({ children }) {
             window.history.replaceState({}, document.title, window.location.pathname);
         }
     }
+
+    // Auto Logout after 20 minutes of inactivity
+    useEffect(() => {
+        if (!token || !user) return;
+
+        function resetTimer() {
+            if (timeoutRef.current) {
+                clearTimeout(timeoutRef.current);
+            }
+            timeoutRef.current = setTimeout(() => {
+                console.warn("🔒 Session expired due to 20 minutes of inactivity.");
+                alert("Session expired due to 20 minutes of inactivity. Please sign in again.");
+                logout();
+            }, INACTIVITY_TIMEOUT_MS);
+        }
+
+        // Initialize 20-min timer on login
+        resetTimer();
+
+        // Listen for user interaction events across the browser
+        const events = ["mousemove", "keydown", "click", "scroll", "touchstart"];
+        
+        let lastReset = Date.now();
+        function handleUserActivity() {
+            const now = Date.now();
+            // Throttle timer resets to at most once every 3 seconds to preserve performance
+            if (now - lastReset > 3000) {
+                lastReset = now;
+                resetTimer();
+            }
+        }
+
+        events.forEach(event => window.addEventListener(event, handleUserActivity, { passive: true }));
+
+        return () => {
+            if (timeoutRef.current) {
+                clearTimeout(timeoutRef.current);
+            }
+            events.forEach(event => window.removeEventListener(event, handleUserActivity));
+        };
+    }, [token, user]);
 
     const value = {
         token,
