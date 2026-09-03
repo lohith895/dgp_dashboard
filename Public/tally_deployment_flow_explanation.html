@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simple System Architecture & Tally Sync Flow</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0d1117;
+      --card-bg: #161b22;
+      --border: #30363d;
+      --text: #c9d1d9;
+      --text-bold: #f0f6fc;
+      --blue: #58a6ff;
+      --green: #3fb950;
+      --amber: #d29922;
+      --red: #f85149;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 40px 20px;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+
+    h1 {
+      font-size: 32px;
+      color: var(--text-bold);
+      margin-bottom: 8px;
+    }
+
+    p.subtitle {
+      color: #8b949e;
+      font-size: 16px;
+    }
+
+    /* SIMPLE ARCHITECTURE FLOW */
+    .arch-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 30px;
+      margin-bottom: 35px;
+    }
+
+    .arch-card h2 {
+      font-size: 20px;
+      color: var(--text-bold);
+      margin-bottom: 24px;
+      text-align: center;
+    }
+
+    .simple-flow {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .flow-box {
+      width: 100%;
+      max-width: 480px;
+      background: #21262d;
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 20px;
+      text-align: center;
+    }
+
+    .flow-box.express { border-color: var(--blue); }
+    .flow-box.mongo { border-color: var(--green); }
+    .flow-box.tally { border-color: var(--amber); }
+    .flow-box.cache { border-color: #a371f7; }
+    .flow-box.ui { border-color: #38bdf8; background: #1c2d42; }
+
+    .box-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-bold);
+    }
+
+    .box-sub {
+      font-size: 13px;
+      color: #8b949e;
+      margin-top: 2px;
+    }
+
+    .arrow {
+      color: var(--blue);
+      font-size: 16px;
+      font-weight: bold;
+    }
+
+    .split-row {
+      display: flex;
+      gap: 16px;
+      width: 100%;
+      max-width: 480px;
+    }
+
+    .split-row .flow-box {
+      flex: 1;
+    }
+
+    /* EXPLANATION CARDS */
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 35px;
+    }
+
+    .info-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+    }
+
+    .info-card h3 {
+      font-size: 17px;
+      color: var(--text-bold);
+      margin-bottom: 8px;
+    }
+
+    .info-card p {
+      font-size: 14px;
+      color: #8b949e;
+    }
+
+    /* SOLUTION BOX */
+    .solution {
+      background: #11221b;
+      border: 1px solid #238636;
+      border-radius: 14px;
+      padding: 24px;
+    }
+
+    .solution h3 {
+      color: var(--green);
+      font-size: 18px;
+      margin-bottom: 10px;
+    }
+
+    code {
+      font-family: 'Fira Code', monospace;
+      background: #21262d;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 13px;
+      color: #e6edf3;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <h1>Simple System Architecture & Tally Sync Flow</h1>
+      <p class="subtitle">High-level flow of Management Data vs Tally Financial Data</p>
+    </header>
+
+    <!-- SIMPLE ARCHITECTURE FLOW -->
+    <div class="arch-card">
+      <h2>Architecture Flow Diagram</h2>
+
+      <div class="simple-flow">
+        
+        <!-- EXPRESS SERVER -->
+        <div class="flow-box express">
+          <div class="box-title">NODE.JS / EXPRESS SERVER (:3000)</div>
+          <div class="box-sub">Backend API & Route Controller</div>
+        </div>
+
+        <div class="arrow">▼</div>
+
+        <!-- SPLIT: MONGODB & TALLY -->
+        <div class="split-row">
+          <div class="flow-box mongo">
+            <div class="box-title">MongoDB</div>
+            <div class="box-sub">Management Data (Users, Admins, Units)</div>
+          </div>
+
+          <div class="flow-box tally">
+            <div class="box-title">ROOT TALLY (:9000)</div>
+            <div class="box-sub">XML HTTP Financial Data</div>
+          </div>
+        </div>
+
+        <div class="arrow">▼</div>
+
+        <!-- IN-MEMORY CACHE -->
+        <div class="flow-box cache">
+          <div class="box-title">Node.js In-Memory Cache</div>
+          <div class="box-sub">app.locals.cachedData (RAM Storage)</div>
+        </div>
+
+        <div class="arrow">▼</div>
+
+        <!-- DGP DASHBOARD -->
+        <div class="flow-box ui">
+          <div class="box-title">DGP DASHBOARD (Frontend UI)</div>
+          <div class="box-sub">Live Financial Cards, Charts & Tables</div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- REASON BREAKDOWN -->
+    <div class="grid">
+      <div class="info-card">
+        <h3>1. Hardcoded Status Bug</h3>
+        <p>In <code>server.js</code>, <code>/api/status</code> returned <code>connected: true</code> whenever cached data was present in memory, ignoring whether Root Tally was open or closed.</p>
+      </div>
+
+      <div class="info-card">
+        <h3>2. In-Memory RAM Persistence</h3>
+        <p>When Root Tally goes down, <code>fetchFromTally()</code> catches the connection error but preserves the last fetched data in RAM (<code>cachedData</code>) so the dashboard doesn't crash.</p>
+      </div>
+    </div>
+
+    <!-- FIXED CODE SUMMARY -->
+    <div class="solution">
+      <h3>✓ Applied Fix</h3>
+      <p style="margin-bottom: 12px;">Changed line 321 in <code>server.js</code> to return <code>connected: tallyConnected</code> dynamically.</p>
+      <p>Now, when Root Tally (:9000) is turned off, the status updates to <strong>offline</strong> on both Localhost and Deployment!</p>
+    </div>
+  </div>
+
+</body>
+</html>

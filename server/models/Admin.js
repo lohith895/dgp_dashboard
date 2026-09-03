@@ -1,0 +1,69 @@
+const mongoose = require("mongoose");
+
+const AdminSchema = new mongoose.Schema(
+    {
+        name: {
+            type: String,
+            required: true,
+            trim: true
+        },
+
+        email: {
+            type: String,
+            required: true,
+            unique: true,
+            lowercase: true,
+            trim: true
+        },
+
+        phone: {
+            type: String,
+            required: true,
+            trim: true
+        },
+
+        designation: {
+            type: String,
+            enum: ["DG", "IG", "DIG"],
+            required: true,
+            trim: true
+        },
+
+        passwordHash: {
+            type: String,
+            required: true
+        },
+
+        role: {
+            type: String,
+            enum: ["super_admin", "admin"],
+            default: "admin"
+        },
+
+        status: {
+            type: String,
+            enum: ["active", "disabled"],
+            default: "active"
+        },
+
+        lastLogin: {
+            type: Date,
+            default: null
+        },
+
+        resetPasswordToken: {
+            type: String,
+            default: null
+        },
+
+        resetPasswordExpires: {
+            type: Date,
+            default: null
+        }
+    },
+    {
+        timestamps: true
+    }
+);
+
+module.exports = mongoose.model("Admin", AdminSchema);

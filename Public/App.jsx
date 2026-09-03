@@ -1,0 +1,480 @@
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+
+import { useAuth } from './auth/AuthContext';
+
+import Login from './pages/Login';
+
+import Header from './components/Header';
+import TallyBar from './components/TallyBar';
+import Filters from './components/Filters';
+import MonthRow from './components/MonthRow';
+import FinancialCards from './components/FinancialCards';
+import UnitReports from './components/UnitReports';
+import ChartsSection from './components/ChartsSection';
+import CashBankBalances from './components/CashBankBalances';
+import UnitComparison from './components/UnitComparison';
+import LedgerTable from './components/LedgerTable';
+import DrilldownModal from './components/DrilldownModal';
+
+function TallyDashboard() {
+  const { token, logout } = useAuth();
+
+  // Data State
+  const [rawData, setRawData] = useState([]);
+  const [openingBalances, setOpeningBalances] = useState([]);
+  const [bankLedgers, setBankLedgers] = useState(["Axis Bank", "Axis Bank(Rental Account)-5460", "SBI A/C 1230"]);
+  const [cashSubHeads, setCashSubHeads] = useState(["Cash-in-Hand", "Gnt Cash in Hand"]);
+
+  // Server & Connection State
+  const [liveConnected, setLiveConnected] = useState(false);
+  const [tallyStatusText, setTallyStatusText] = useState('Connecting to Tally...');
+  const [tallyCompany, setTallyCompany] = useState('');
+  const [lastUpdated, setLastUpdated] = useState('');
+  const [lastModTime, setLastModTime] = useState(0);
+
+  // Filter States
+  const [filterUnit, setFilterUnit] = useState('All');
+  const [filterActivity, setFilterActivity] = useState('All');
+  const [filterFrom, setFilterFrom] = useState('2025-04-01');
+  const [filterTo, setFilterTo] = useState('2026-03-31');
+  const [activeMonth, setActiveMonth] = useState(null);
+  const [fySelect, setFySelect] = useState('2025-26');
+
+  // Chart & Comparison State
+  const [chartPeriod, setChartPeriod] = useState('day');
+  const [cmpUnit1, setCmpUnit1] = useState('');
+  const [cmpUnit2, setCmpUnit2] = useState('');
+
+  // Drilldown Modal State
+  const [drilldownShow, setDrilldownShow] = useState(false);
+  const [drilldownConfig, setDrilldownConfig] = useState(null);
+
+  // Derived lists for dropdowns
+  const units = useMemo(() => {
+    return [...new Set(rawData.map((r) => r.u))].filter(Boolean).sort();
+  }, [rawData]);
+
+  const activities = useMemo(() => {
+    if (filterUnit === 'All') {
+      return [...new Set(rawData.map((r) => r.as))].filter(Boolean).sort();
+    }
+    return [...new Set(rawData.filter((r) => r.u === filterUnit).map((r) => r.as))].filter(Boolean).sort();
+  }, [rawData, filterUnit]);
+
+  // Set initial unit comparison options when units load
+  useEffect(() => {
+    if (units.length > 0) {
+      if (!cmpUnit1 || !units.includes(cmpUnit1)) setCmpUnit1(units[0]);
+      if (!cmpUnit2 || !units.includes(cmpUnit2)) setCmpUnit2(units[1] || units[0]);
+    }
+  }, [units, cmpUnit1, cmpUnit2]);
+
+  // Update Activity filter dropdown when filterUnit changes
+  useEffect(() => {
+    if (filterActivity !== 'All' && !activities.includes(filterActivity)) {
+      setFilterActivity('All');
+    }
+  }, [activities, filterActivity]);
+
+  // Server Polling Logic
+  useEffect(() => {
+    const LIVE_API = window.location.origin + '/api';
+    let pollTimer = null;
+
+    const checkServer = async () => {
+      try {
+        const res = await fetch(LIVE_API + '/status', { signal: AbortSignal.timeout(3000) });
+        if (!res.ok) return false;
+        return await res.json();
+      } catch (e) {
+        return false;
+      }
+    };
+
+    const fetchLiveData = async () => {
+      try {
+        const headers = token ? { Authorization: `Bearer ${token}` } : {};
+        const res = await fetch(LIVE_API + '/data', { headers, signal: AbortSignal.timeout(30000) });
+        if (res.status === 401) {
+          console.warn("Unauthorized /api/data access - logging out user");
+          logout();
+          return null;
+        }
+        if (!res.ok) return null;
+        return await res.json();
+      } catch (e) {
+        return null;
+      }
+    };
+
+    const pollForChanges = async () => {
+      const status = await checkServer();
+      if (!status) {
+        setLiveConnected(false);
+        setTallyStatusText('Server disconnected — waiting for server.js...');
+        return;
+      }
+
+      if (!status.ready) {
+        setLiveConnected(false);
+        setTallyStatusText(status.message || 'Loading data from Tally...');
+        return;
+      }
+
+      setTallyCompany(status.tallyCompany || '');
+
+      if (status.modTime !== lastModTime) {
+        setTallyStatusText('Updating data...');
+        const liveData = await fetchLiveData();
+        if (liveData && liveData.rows && liveData.rows.length > 0) {
+          setRawData(liveData.rows);
+          setLastModTime(liveData.modTime);
+          if (liveData.openingBalances) setOpeningBalances(liveData.openingBalances);
+          if (liveData.meta) {
+            if (liveData.meta.bankLedgers) setBankLedgers(liveData.meta.bankLedgers);
+            if (liveData.meta.cashSubHeads) setCashSubHeads(liveData.meta.cashSubHeads);
+            if (liveData.meta.dateRange && liveData.meta.dateRange.length === 2) {
+              setFilterFrom(liveData.meta.dateRange[0]);
+              setFilterTo(liveData.meta.dateRange[1]);
+            }
+          }
+          setLastUpdated(new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }));
+          setLiveConnected(true);
+          setTallyStatusText(`${liveData.rows.length} transactions loaded`);
+        } else if (liveData === null) {
+          setLastModTime(status.modTime);
+        }
+      } else {
+        setLiveConnected(true);
+        setTallyStatusText(`${status.totalRows} transactions • Live`);
+      }
+    };
+
+    pollForChanges();
+    pollTimer = setInterval(pollForChanges, 3000);
+
+    return () => {
+      if (pollTimer) clearInterval(pollTimer);
+    };
+  }, [lastModTime, token, logout]);
+
+  const forceRefresh = async () => {
+    const LIVE_API = window.location.origin + '/api';
+    setLiveConnected(false);
+    setTallyStatusText('Refreshing...');
+    try {
+      const res = await fetch(LIVE_API + '/refresh', {
+        method: 'POST',
+        signal: AbortSignal.timeout(60000)
+      });
+      if (res.ok) {
+        setLastModTime(0);
+      }
+    } catch (e) {
+      setTallyStatusText('Refresh failed: ' + e.message);
+    }
+  };
+
+  // Filter Data calculation
+  const getFilteredData = useCallback(() => {
+    return rawData.filter((r) => {
+      if (filterUnit !== 'All' && r.u !== filterUnit) return false;
+      if (filterActivity !== 'All' && r.as !== filterActivity) return false;
+      if (filterFrom && r.d < filterFrom) return false;
+      if (filterTo && r.d > filterTo) return false;
+      return true;
+    });
+  }, [rawData, filterUnit, filterActivity, filterFrom, filterTo]);
+
+  const filteredData = useMemo(() => getFilteredData(), [getFilteredData]);
+
+  // Compute effective opening balances
+  const getEffectiveOB = useCallback(() => {
+    let effOB = openingBalances.map((ob) => ({
+      ...ob,
+      obDr: ob.obDr || 0,
+      obCr: ob.obCr || 0
+    }));
+
+    if (filterUnit !== 'All') effOB = effOB.filter((ob) => ob.u === filterUnit);
+    if (filterActivity !== 'All') effOB = effOB.filter((ob) => !ob.as || ob.as === filterActivity);
+
+    if (!filterFrom) return effOB;
+
+    const preDateTxns = rawData.filter((r) => {
+      if (filterUnit !== 'All' && r.u !== filterUnit) return false;
+      if (filterActivity !== 'All' && r.as !== filterActivity) return false;
+      return r.d < filterFrom;
+    });
+
+    const preMap = {};
+    preDateTxns.forEach((r) => {
+      const key = r.u + '|' + r.cat + '|' + r.sh + '|' + r.lg;
+      if (!preMap[key]) preMap[key] = { dr: 0, cr: 0, u: r.u, cat: r.cat, sh: r.sh, lg: r.lg, as: r.as || '' };
+      preMap[key].dr += r.dr;
+      preMap[key].cr += r.cr;
+    });
+
+    const obMap = {};
+    effOB.forEach((ob, i) => {
+      const key = ob.u + '|' + ob.cat + '|' + ob.sh + '|' + ob.lg;
+      obMap[key] = i;
+    });
+
+    Object.values(preMap).forEach((pre) => {
+      const key = pre.u + '|' + pre.cat + '|' + pre.sh + '|' + pre.lg;
+      if (obMap[key] !== undefined) {
+        effOB[obMap[key]].obDr += pre.dr;
+        effOB[obMap[key]].obCr += pre.cr;
+      } else {
+        effOB.push({ u: pre.u, as: pre.as, mh: '', sh: pre.sh, lg: pre.lg, obDr: pre.dr, obCr: pre.cr, cat: pre.cat });
+      }
+    });
+
+    return effOB;
+  }, [openingBalances, rawData, filterUnit, filterActivity, filterFrom]);
+
+  // Compute KPIs
+  const computeKPIs = useCallback(
+    (data, includeOB, customOB) => {
+      let revIncome = 0, revExp = 0, distExp = 0, curAssetDr = 0, curAssetCr = 0, curLiabDr = 0, curLiabCr = 0;
+      let capExpDr = 0, capExpCr = 0, capFundDr = 0, capFundCr = 0;
+
+      data.forEach((r) => {
+        if (r.cat === 'Revenue Income') revIncome += r.cr;
+        if (r.cat === 'Revenue Expenditure') revExp += r.dr;
+        if (r.cat === 'District Expenditure') distExp += r.dr;
+        if (r.cat === 'Current Assets') { curAssetDr += r.dr; curAssetCr += r.cr; }
+        if (r.cat === 'Current Liabilities') { curLiabDr += r.dr; curLiabCr += r.cr; }
+        if (r.cat === 'Capital Expenditure') { capExpDr += r.dr; capExpCr += r.cr; }
+        if (r.cat === 'Capital Funds') { capFundDr += r.dr; capFundCr += r.cr; }
+      });
+
+      if (includeOB !== false) {
+        const effOB = customOB || getEffectiveOB();
+        effOB.forEach((ob) => {
+          const dr = ob.obDr || 0, cr = ob.obCr || 0;
+          if (ob.cat === 'Current Assets') { curAssetDr += dr; curAssetCr += cr; }
+          else if (ob.cat === 'Current Liabilities') { curLiabDr += dr; curLiabCr += cr; }
+          else if (ob.cat === 'Capital Expenditure') { capExpDr += dr; capExpCr += cr; }
+          else if (ob.cat === 'Capital Funds') { capFundDr += dr; capFundCr += cr; }
+        });
+      }
+
+      const netProfit = revIncome - revExp - distExp;
+      const curAssets = curAssetDr - curAssetCr;
+      const curLiab = curLiabCr - curLiabDr;
+      const capExp = capExpDr - capExpCr;
+      const capFunds = capFundCr - capFundDr;
+      const netWorth = capExp + curAssets - capFunds;
+      const workingCapital = curAssets - curLiab;
+
+      return { revIncome, revExp, distExp, netProfit, curAssets, curLiab, capExp, capFunds, netWorth, workingCapital };
+    },
+    [getEffectiveOB]
+  );
+
+  const kpis = useMemo(() => computeKPIs(filteredData), [computeKPIs, filteredData]);
+
+  // Compute Unit KPIs for comparison
+  const computeUnitKPIs = useCallback((data, unitName) => {
+    let revIncome = 0, revExp = 0, distExp = 0;
+    data.forEach((r) => {
+      if (r.cat === 'Revenue Income') revIncome += r.cr;
+      if (r.cat === 'Revenue Expenditure') revExp += r.dr;
+      if (r.cat === 'District Expenditure') distExp += r.dr;
+    });
+    const netProfit = revIncome - revExp - distExp;
+    return { revIncome, revExp, distExp, netProfit };
+  }, []);
+
+  // Filter actions
+  const handleResetFilters = () => {
+    setFilterUnit('All');
+    setFilterActivity('All');
+    setFilterFrom('2025-04-01');
+    setFilterTo('2025-04-10');
+    setActiveMonth(null);
+  };
+
+  const handlePrevDay = () => {
+    const f = new Date(filterFrom);
+    const t = new Date(filterTo);
+    f.setDate(f.getDate() - 1);
+    t.setDate(t.getDate() - 1);
+    setFilterFrom(f.toISOString().slice(0, 10));
+    setFilterTo(t.toISOString().slice(0, 10));
+  };
+
+  const handleNextDay = () => {
+    const f = new Date(filterFrom);
+    const t = new Date(filterTo);
+    f.setDate(f.getDate() + 1);
+    t.setDate(t.getDate() + 1);
+    setFilterFrom(f.toISOString().slice(0, 10));
+    setFilterTo(t.toISOString().slice(0, 10));
+  };
+
+  const handleSetMonth = (m) => {
+    setActiveMonth(m);
+    const parts = fySelect.split('-');
+    const startYear = parseInt(parts[0]);
+    const year = m >= 4 ? startYear : startYear + 1;
+    const lastDay = new Date(year, m, 0).getDate();
+    const from = year + '-' + String(m).padStart(2, '0') + '-01';
+    const to = year + '-' + String(m).padStart(2, '0') + '-' + String(lastDay).padStart(2, '0');
+    setFilterFrom(from);
+    setFilterTo(to);
+  };
+
+  const handleSetFY = (fy) => {
+    setFySelect(fy);
+    setActiveMonth(null);
+    const parts = fy.split('-');
+    const startYear = parseInt(parts[0]);
+    setFilterFrom(startYear + '-04-01');
+    setFilterTo(startYear + 1 + '-03-31');
+  };
+
+  // Balance Card OB getter
+  const getBalTypeOB = useCallback(
+    (balType) => {
+      const effOB = getEffectiveOB();
+      if (balType === 'cash') {
+        return effOB.filter((ob) => cashSubHeads.includes(ob.sh) || (ob.mh && ob.mh.toLowerCase() === 'cash-in-hand'));
+      }
+      if (balType === 'bank') {
+        return effOB.filter(
+          (ob) =>
+            bankLedgers.includes(ob.lg) ||
+            (ob.sh && ob.sh.toLowerCase().includes('bank')) ||
+            (ob.mh && ob.mh.toLowerCase() === 'bank accounts')
+        );
+      }
+      if (balType === 'stock') {
+        return effOB.filter(
+          (ob) =>
+            (ob.mh && (ob.mh.toLowerCase().includes('stock') || ob.mh.toLowerCase().includes('inventory'))) ||
+            (ob.sh && (ob.sh.toLowerCase().includes('stock') || ob.sh.toLowerCase().includes('inventory')))
+        );
+      }
+      return [];
+    },
+    [getEffectiveOB, cashSubHeads, bankLedgers]
+  );
+
+  const handleOpenDrilldown = (category) => {
+    setDrilldownConfig({ type: 'category', category });
+    setDrilldownShow(true);
+  };
+
+  const handleOpenBalanceDrilldown = (balType) => {
+    setDrilldownConfig({ type: 'balance', balType });
+    setDrilldownShow(true);
+  };
+
+  const handleOpenUnitReport = (reportType) => {
+    setDrilldownConfig({ type: 'unitReport', reportType });
+    setDrilldownShow(true);
+  };
+
+  const handleOpenAuditModule = () => {
+    setDrilldownConfig({ type: 'audit' });
+    setDrilldownShow(true);
+  };
+
+  return (
+    <div>
+      <Header lastUpdated={lastUpdated} connected={liveConnected} />
+
+      <TallyBar
+        connected={liveConnected}
+        statusText={tallyStatusText}
+        company={tallyCompany}
+        onForceRefresh={forceRefresh}
+      />
+
+      <Filters
+        units={units}
+        activities={activities}
+        filterUnit={filterUnit}
+        setFilterUnit={setFilterUnit}
+        filterActivity={filterActivity}
+        setFilterActivity={setFilterActivity}
+        filterFrom={filterFrom}
+        setFilterFrom={setFilterFrom}
+        filterTo={filterTo}
+        setFilterTo={setFilterTo}
+        onReset={handleResetFilters}
+        onPrevDay={handlePrevDay}
+        onNextDay={handleNextDay}
+      />
+
+      <MonthRow
+        activeMonth={activeMonth}
+        fySelect={fySelect}
+        onSetMonth={handleSetMonth}
+        onSetFY={handleSetFY}
+      />
+
+      <div className="container">
+        <FinancialCards kpis={kpis} onOpenDrilldown={handleOpenDrilldown} />
+
+        <UnitReports
+          onOpenUnitReport={handleOpenUnitReport}
+          onOpenAuditModule={handleOpenAuditModule}
+        />
+
+        <ChartsSection
+          filteredData={filteredData}
+          chartPeriod={chartPeriod}
+          setChartPeriod={setChartPeriod}
+          cashSubHeads={cashSubHeads}
+        />
+
+        <CashBankBalances
+          filteredData={filteredData}
+          cashSubHeads={cashSubHeads}
+          bankLedgers={bankLedgers}
+          getBalTypeOB={getBalTypeOB}
+          onOpenBalanceDrilldown={handleOpenBalanceDrilldown}
+        />
+
+        <UnitComparison
+          rawData={rawData}
+          units={units}
+          cmpUnit1={cmpUnit1}
+          setCmpUnit1={setCmpUnit1}
+          cmpUnit2={cmpUnit2}
+          setCmpUnit2={setCmpUnit2}
+          filterFrom={filterFrom}
+          filterTo={filterTo}
+          computeUnitKPIs={computeUnitKPIs}
+        />
+
+        <LedgerTable filteredData={filteredData} />
+      </div>
+
+      <DrilldownModal
+        show={drilldownShow}
+        onClose={() => setDrilldownShow(false)}
+        drilldownConfig={drilldownConfig}
+        getFilteredData={getFilteredData}
+        getEffectiveOB={getEffectiveOB}
+        computeKPIs={computeKPIs}
+        rawData={rawData}
+        openingBalances={openingBalances}
+      />
+    </div>
+  );
+}
+
+export default function App() {
+  const { isAuthenticated } = useAuth();
+
+  if (!isAuthenticated) {
+    return <Login />;
+  }
+
+  return <TallyDashboard />;
+}
