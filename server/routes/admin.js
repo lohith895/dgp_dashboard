@@ -516,7 +516,9 @@ router.get("/available-units", async (req, res) => {
             req.app.locals.cachedData.meta.units.forEach(u => unitNamesSet.add(u));
         }
 
-        const sortedUnits = [...unitNamesSet].sort();
+        const sortedUnits = [...unitNamesSet]
+            .filter(u => u && String(u).trim().toUpperCase() !== "CITY POLICE SERVICE STATION")
+            .sort();
 
         res.json({
             success: true,

@@ -10,6 +10,7 @@ export default function UnitUserModal({ isOpen, onClose }) {
   // Form State
   const [editingUserId, setEditingUserId] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [activeMenuId, setActiveMenuId] = useState(null);
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -33,6 +34,7 @@ export default function UnitUserModal({ isOpen, onClose }) {
   function resetForm() {
     setEditingUserId(null);
     setConfirmDeleteId(null);
+    setActiveMenuId(null);
     setName('');
     setEmail('');
     setPhone('');
@@ -50,9 +52,12 @@ export default function UnitUserModal({ isOpen, onClose }) {
       const unitsRes = await fetch('/api/admin/available-units', { headers });
       const unitsData = await unitsRes.json();
       if (unitsData.success) {
-        setAvailableUnits(unitsData.units || []);
-        if (unitsData.units && unitsData.units.length > 0 && !selectedUnit) {
-          setSelectedUnit(unitsData.units[0]);
+        const filteredUnits = (unitsData.units || []).filter(
+          (u) => u && String(u).trim().toUpperCase() !== 'CITY POLICE SERVICE STATION'
+        );
+        setAvailableUnits(filteredUnits);
+        if (filteredUnits.length > 0 && !selectedUnit) {
+          setSelectedUnit(filteredUnits[0]);
         }
       }
 
@@ -76,14 +81,7 @@ export default function UnitUserModal({ isOpen, onClose }) {
     setEmail(u.email || '');
     setPhone(u.phone || '');
     setPassword(''); // leave blank unless updating
-
-    if (availableUnits.includes(u.unitName)) {
-      setSelectedUnit(u.unitName);
-      setCustomUnit('');
-    } else {
-      setSelectedUnit('CUSTOM');
-      setCustomUnit(u.unitName || '');
-    }
+    setSelectedUnit(u.unitName || (availableUnits[0] || ''));
   }
 
   async function executeDeleteUser(userToDelete) {
@@ -120,7 +118,7 @@ export default function UnitUserModal({ isOpen, onClose }) {
     setError('');
     setSuccessMsg('');
 
-    const targetUnit = selectedUnit === 'CUSTOM' ? customUnit.trim() : selectedUnit;
+    const targetUnit = selectedUnit;
 
     if (!name.trim() || !email.trim() || !targetUnit) {
       setError('Please fill in Full Name, Email, and Unit Name.');
@@ -304,32 +302,9 @@ export default function UnitUserModal({ isOpen, onClose }) {
                     {u}
                   </option>
                 ))}
-                <option value="CUSTOM">+ Type Custom Unit Name...</option>
               </select>
             </div>
           </div>
-
-          {selectedUnit === 'CUSTOM' && (
-            <div style={{ marginBottom: '14px' }}>
-              <label style={{ display: 'block', marginBottom: '6px', fontWeight: 600, fontSize: '13px', color: '#374151' }}>
-                Custom Unit Name *
-              </label>
-              <input
-                type="text"
-                placeholder="Enter exact Unit name (e.g. NTR District)"
-                value={customUnit}
-                onChange={(e) => setCustomUnit(e.target.value)}
-                style={{
-                  width: '100%',
-                  boxSizing: 'border-box',
-                  padding: '10px 12px',
-                  border: '1px solid #d0d5dd',
-                  borderRadius: '8px',
-                  fontSize: '14px'
-                }}
-              />
-            </div>
-          )}
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '14px' }}>
             <div>
@@ -466,7 +441,7 @@ export default function UnitUserModal({ isOpen, onClose }) {
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', position: 'relative' }}>
                     <span
                       style={{
                         padding: '2px 8px',
@@ -474,32 +449,11 @@ export default function UnitUserModal({ isOpen, onClose }) {
                         fontSize: '11px',
                         fontWeight: 700,
                         background: '#dcfce7',
-                        color: '#166534',
-                        marginRight: '4px'
+                        color: '#166534'
                       }}
                     >
                       Active
                     </span>
-
-                    <button
-                      type="button"
-                      onClick={() => startEditUser(u)}
-                      style={{
-                        padding: '5px 10px',
-                        borderRadius: '6px',
-                        border: '1px solid #bfdbfe',
-                        background: '#eff6ff',
-                        color: '#1d4ed8',
-                        fontSize: '12px',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px'
-                      }}
-                    >
-                      ✏️ Edit
-                    </button>
 
                     {confirmDeleteId === u._id ? (
                       <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
@@ -507,12 +461,12 @@ export default function UnitUserModal({ isOpen, onClose }) {
                           type="button"
                           onClick={() => executeDeleteUser(u)}
                           style={{
-                            padding: '5px 8px',
+                            padding: '4px 8px',
                             borderRadius: '6px',
                             border: 'none',
                             background: '#dc2626',
                             color: '#ffffff',
-                            fontSize: '12px',
+                            fontSize: '11px',
                             fontWeight: 700,
                             cursor: 'pointer'
                           }}
@@ -523,12 +477,12 @@ export default function UnitUserModal({ isOpen, onClose }) {
                           type="button"
                           onClick={() => setConfirmDeleteId(null)}
                           style={{
-                            padding: '5px 8px',
+                            padding: '4px 8px',
                             borderRadius: '6px',
                             border: '1px solid #d0d5dd',
                             background: '#ffffff',
                             color: '#4b5563',
-                            fontSize: '12px',
+                            fontSize: '11px',
                             cursor: 'pointer'
                           }}
                         >
@@ -536,25 +490,99 @@ export default function UnitUserModal({ isOpen, onClose }) {
                         </button>
                       </div>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteId(u._id)}
-                        style={{
-                          padding: '5px 10px',
-                          borderRadius: '6px',
-                          border: '1px solid #fca5a5',
-                          background: '#fef2f2',
-                          color: '#b42318',
-                          fontSize: '12px',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '4px'
-                        }}
-                      >
-                        🗑️ Delete
-                      </button>
+                      <div style={{ position: 'relative' }}>
+                        <button
+                          type="button"
+                          onClick={() => setActiveMenuId(activeMenuId === u._id ? null : u._id)}
+                          title="More options"
+                          style={{
+                            background: '#f9fafb',
+                            border: '1px solid #d1d5db',
+                            borderRadius: '6px',
+                            padding: '3px 8px',
+                            fontSize: '16px',
+                            fontWeight: 'bold',
+                            color: '#374151',
+                            cursor: 'pointer',
+                            lineHeight: '1',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center'
+                          }}
+                        >
+                          &#8942;
+                        </button>
+
+                        {activeMenuId === u._id && (
+                          <div
+                            style={{
+                              position: 'absolute',
+                              right: 0,
+                              top: '100%',
+                              marginTop: '4px',
+                              background: '#ffffff',
+                              border: '1px solid #e5e7eb',
+                              borderRadius: '8px',
+                              boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
+                              zIndex: 50,
+                              minWidth: '120px',
+                              overflow: 'hidden'
+                            }}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveMenuId(null);
+                                startEditUser(u);
+                              }}
+                              style={{
+                                width: '100%',
+                                textAlign: 'left',
+                                padding: '8px 12px',
+                                border: 'none',
+                                background: 'transparent',
+                                fontSize: '13px',
+                                fontWeight: 600,
+                                color: '#2563eb',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px'
+                              }}
+                              onMouseEnter={(e) => (e.target.style.background = '#eff6ff')}
+                              onMouseLeave={(e) => (e.target.style.background = 'transparent')}
+                            >
+                              ✏️ Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveMenuId(null);
+                                setConfirmDeleteId(u._id);
+                              }}
+                              style={{
+                                width: '100%',
+                                textAlign: 'left',
+                                padding: '8px 12px',
+                                border: 'none',
+                                borderTop: '1px solid #f3f4f6',
+                                background: 'transparent',
+                                fontSize: '13px',
+                                fontWeight: 600,
+                                color: '#dc2626',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px'
+                              }}
+                              onMouseEnter={(e) => (e.target.style.background = '#fef2f2')}
+                              onMouseLeave={(e) => (e.target.style.background = 'transparent')}
+                            >
+                              🗑️ Delete
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
                 </div>

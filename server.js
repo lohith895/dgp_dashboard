@@ -183,7 +183,9 @@ async function fetchFromTally(triggerSource = "periodic") {
                 cashSubHeads.add("Cash-in-Hand");
             }
 
-            if (unitName) units.add(unitName);
+            if (unitName && String(unitName).trim().toUpperCase() !== "CITY POLICE SERVICE STATION") {
+                units.add(unitName);
+            }
             if (dateFormatted) dates.add(dateFormatted);
 
             rows.push({
@@ -367,14 +369,26 @@ app.get("/api/data", authenticate, async (req, res) => {
         const userUnitName = req.user.unitName ? String(req.user.unitName).trim() : null;
 
         const allowedTallyUnitNames = new Set();
-
-        if (userUnitName) {
-            allowedTallyUnitNames.add(userUnitName.toLowerCase());
-        }
-
         let authorizedUnits = [];
 
-        if (businessId && districtId) {
+        if (userUnitName) {
+            // Strictly fetch data for the assigned unit only
+            allowedTallyUnitNames.add(userUnitName.toLowerCase());
+
+            const unitDoc = await Unit.findOne({
+                $or: [
+                    { name: { $regex: new RegExp("^" + userUnitName.replace(/[-\/\\^$*+?.()|[\]{}]/g, "\\$&") + "$", "i") } },
+                    { tallyUnitName: { $regex: new RegExp("^" + userUnitName.replace(/[-\/\\^$*+?.()|[\]{}]/g, "\\$&") + "$", "i") } }
+                ]
+            }).lean();
+
+            if (unitDoc) {
+                if (unitDoc.name) allowedTallyUnitNames.add(String(unitDoc.name).trim().toLowerCase());
+                if (unitDoc.tallyUnitName) allowedTallyUnitNames.add(String(unitDoc.tallyUnitName).trim().toLowerCase());
+                authorizedUnits = [unitDoc];
+            }
+        } else if (businessId && districtId) {
+            // Fallback for legacy district-wide accounts
             authorizedUnits = await Unit.find({
                 business: businessId,
                 district: districtId,
@@ -448,7 +462,8 @@ app.get("/api/data", authenticate, async (req, res) => {
             },
 
             accessScope: {
-                type: "district",
+                type: userUnitName ? "unit" : "district",
+                unitName: userUnitName,
                 businessId,
                 districtId,
                 authorizedUnits: authorizedUnits.map(unit => ({

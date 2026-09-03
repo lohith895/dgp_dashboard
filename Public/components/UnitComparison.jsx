@@ -118,11 +118,13 @@ export default function UnitComparison({
             value={cmpUnit1}
             onChange={(e) => setCmpUnit1(e.target.value)}
           >
-            {units.map((u) => (
-              <option key={u} value={u}>
-                {u}
-              </option>
-            ))}
+            {units
+              .filter((u) => u && String(u).trim().toUpperCase() !== 'CITY POLICE SERVICE STATION')
+              .map((u) => (
+                <option key={u} value={u}>
+                  {u}
+                </option>
+              ))}
           </select>
         </div>
 
@@ -133,11 +135,13 @@ export default function UnitComparison({
             value={cmpUnit2}
             onChange={(e) => setCmpUnit2(e.target.value)}
           >
-            {units.map((u) => (
-              <option key={u} value={u}>
-                {u}
-              </option>
-            ))}
+            {units
+              .filter((u) => u && String(u).trim().toUpperCase() !== 'CITY POLICE SERVICE STATION')
+              .map((u) => (
+                <option key={u} value={u}>
+                  {u}
+                </option>
+              ))}
           </select>
         </div>
       </div>

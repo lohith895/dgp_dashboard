@@ -25,11 +25,13 @@ export default function Filters({
           onChange={(e) => setFilterUnit(e.target.value)}
         >
           <option value="All">All Units</option>
-          {units.map((u) => (
-            <option key={u} value={u}>
-              {u}
-            </option>
-          ))}
+          {units
+            .filter((u) => u && String(u).trim().toUpperCase() !== 'CITY POLICE SERVICE STATION')
+            .map((u) => (
+              <option key={u} value={u}>
+                {u}
+              </option>
+            ))}
         </select>
       </div>
 

@@ -10,9 +10,11 @@ export default function TallyBar({ connected, statusText, company, onForceRefres
         <span id="tallyStatusText">{statusText}</span>
       </div>
       <div>
-        <span id="tallyCompany" style={{ marginRight: '15px', fontWeight: 600 }}>
-          {company}
-        </span>
+        {company && String(company).trim().toUpperCase() !== 'CITY POLICE SERVICE STATION' && (
+          <span id="tallyCompany" style={{ marginRight: '15px', fontWeight: 600 }}>
+            {company}
+          </span>
+        )}
         <button onClick={onForceRefresh}>↻ Refresh Now</button>
       </div>
     </div>
