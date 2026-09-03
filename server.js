@@ -318,7 +318,7 @@ app.get("/api/status", (req, res) => {
     }
 
     res.json({
-        connected: true,
+        connected: tallyConnected,
         ready: true,
         modTime: cachedData.modTime,
         fileName: cachedData.fileName,
