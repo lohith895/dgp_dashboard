@@ -38,7 +38,7 @@ const PORT         = process.env.PORT         || 3000;
 const TALLY_HOST   = process.env.TALLY_HOST   || "localhost";   // Change to Tally PC's IP for remote
 const TALLY_PORT   = parseInt(process.env.TALLY_PORT) || 9000;
 const TALLY_URL    = `http://${TALLY_HOST}:${TALLY_PORT}`;
-const POLL_INTERVAL = 30000;      // Refresh from Tally every 30 seconds
+const POLL_INTERVAL = 10000;      // Refresh from Tally every 10 seconds for real-time status
 
 // ===== AUDIT LOGGER =====
 const AUDIT_LOG_FILE = path.join(__dirname, "audit.log");
@@ -172,7 +172,7 @@ async function fetchFromTally(triggerSource = "periodic") {
             }
 
             // Classify into dashboard category
-            const cat = classifyMainHead(mainGroup);
+            const cat = classifyMainHead(mainGroup, ledgerGroup, ledgerName);
 
             // Track bank/cash
             const lgLower = ledgerName.toLowerCase();
@@ -282,21 +282,20 @@ function parseTallyDate(dateStr) {
     return s;
 }
 
-/** Classify Main Group / Main Head into the 7 dashboard categories */
-function classifyMainHead(mh) {
+/** Classify Main Group / Main Head / Ledger Name into the 7 dashboard categories */
+function classifyMainHead(mh, sh, lg) {
     const m = (mh || "").toLowerCase().replace(/\r\n/g, "").replace(/\n/g, "").trim();
+    const s = (sh || "").toLowerCase().replace(/\r\n/g, "").replace(/\n/g, "").trim();
+    const l = (lg || "").toLowerCase().replace(/\r\n/g, "").replace(/\n/g, "").trim();
+    const comb = `${m} ${s} ${l}`;
 
-    if (m.includes("revenue income") || m === "revenue incomes") return "Revenue Income";
-    if (m.includes("district expenditure") || m.includes("dist expenditure") ||
-        m.includes("district exp") || m.includes("dist exp")) return "District Expenditure";
-    if (m.includes("revenue expenditure")) return "Revenue Expenditure";
-    if (m.includes("capital expenditure") || m.includes("capital exp") ||
-        m.includes("fixed asset")) return "Capital Expenditure";
-    if (m.includes("capital fund") || m.includes("capital receipt") ||
-        m.includes("capital liab")) return "Capital Funds";
-    if (m.includes("current assets") || m === "cash-in-hand" ||
-        m === "bank accounts" || m === "sundry debtors") return "Current Assets";
-    if (m.includes("current liabilities") || m === "sundry creditors") return "Current Liabilities";
+    if (comb.includes("district expenditure") || comb.includes("dist expenditure") || comb.includes("district exp") || comb.includes("dist exp") || comb.includes("district expense")) return "District Expenditure";
+    if (comb.includes("capital fund") || comb.includes("capital receipt") || comb.includes("capital account") || comb.includes("capital reserve") || comb.includes("reserves & surplus") || comb.includes("reserves and surplus") || comb.includes("reserve & surplus") || comb.includes("reserve and surplus") || comb.includes("corpus fund") || comb.includes("capital liab") || comb.includes("retained earnings") || comb.includes("share capital") || comb.includes("equity capital")) return "Capital Funds";
+    if (comb.includes("revenue income") || comb.includes("revenue receipts") || comb.includes("revenue receipt") || m === "revenue incomes" || s.includes("sales income") || comb.includes("direct incomes") || comb.includes("direct income") || comb.includes("indirect incomes") || comb.includes("indirect income") || comb.includes("sales accounts") || comb.includes("sales account")) return "Revenue Income";
+    if (comb.includes("revenue expenditure") || comb.includes("revenue exp") || comb.includes("indirect expenses") || comb.includes("indirect expense") || comb.includes("direct expenses") || comb.includes("direct expense") || comb.includes("operating expenses") || comb.includes("purchase accounts")) return "Revenue Expenditure";
+    if (comb.includes("capital expenditure") || comb.includes("capital exp") || comb.includes("fixed asset") || comb.includes("fixed assets") || comb.includes("investments") || comb.includes("investment")) return "Capital Expenditure";
+    if (comb.includes("current liabilities") || comb.includes("current liability") || comb.includes("sundry creditors") || comb.includes("duties & taxes") || comb.includes("duties and taxes") || comb.includes("provisions") || comb.includes("unsecured loans") || comb.includes("secured loans")) return "Current Liabilities";
+    if (comb.includes("current assets") || comb.includes("current asset") || comb.includes("cash-in-hand") || comb.includes("bank accounts") || comb.includes("bank account") || comb.includes("sundry debtors") || comb.includes("loans & advances") || comb.includes("loans and advances") || comb.includes("deposits (asset)")) return "Current Assets";
 
     return "Current Assets";
 }

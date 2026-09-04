@@ -83,7 +83,7 @@ function TallyDashboard() {
 
     const checkServer = async () => {
       try {
-        const res = await fetch(LIVE_API + '/status', { signal: AbortSignal.timeout(3000) });
+        const res = await fetch(LIVE_API + '/status');
         if (!res.ok) return false;
         return await res.json();
       } catch (e) {
@@ -122,6 +122,13 @@ function TallyDashboard() {
       }
 
       setTallyCompany(status.tallyCompany || '');
+
+      // Check if Root Tally is connected in real-time
+      if (!status.connected) {
+        setLiveConnected(false);
+        setTallyStatusText('Server disconnected.....');
+        return;
+      }
 
       if (status.modTime !== lastModTime) {
         setTallyStatusText('Updating data...');
