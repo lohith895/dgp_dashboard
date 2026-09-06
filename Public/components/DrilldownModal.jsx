@@ -108,41 +108,72 @@ export default function DrilldownModal({
     link.click();
   };
 
-  const printTable = (title) => {
-    window.print();
+  const exportExcel = (filename, tableId) => {
+    const table = document.getElementById(tableId);
+    if (!table) return;
+    if (window.XLSX) {
+      const wb = window.XLSX.utils.table_to_book(table, { sheet: 'Audit Report' });
+      window.XLSX.writeFile(wb, `${filename}.xlsx`);
+    } else {
+      exportCSV(filename, tableId);
+    }
   };
 
   const renderExportToolbar = (title, tableId) => (
-    <div style={{ display: 'flex', gap: '10px', marginBottom: '12px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+    <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', flexWrap: 'wrap', alignItems: 'center' }}>
       <button
-        onClick={() => exportCSV(title, tableId)}
+        onClick={() => exportExcel(title, tableId)}
         style={{
-          padding: '6px 14px',
-          background: '#059669',
+          padding: '6px 16px',
+          background: '#10b981',
           color: '#fff',
           border: 'none',
-          borderRadius: '4px',
+          borderRadius: '6px',
           cursor: 'pointer',
           fontSize: '12px',
-          fontWeight: 600
+          fontWeight: 700,
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '6px'
         }}
       >
-        📥 Export CSV
+        📥 Excel
       </button>
       <button
         onClick={() => printTable(title)}
         style={{
-          padding: '6px 14px',
-          background: '#475569',
+          padding: '6px 16px',
+          background: '#ef4444',
           color: '#fff',
           border: 'none',
-          borderRadius: '4px',
+          borderRadius: '6px',
           cursor: 'pointer',
           fontSize: '12px',
-          fontWeight: 600
+          fontWeight: 700,
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '6px'
         }}
       >
-        🖨️ Print / PDF
+        📄 PDF
+      </button>
+      <button
+        onClick={() => printTable(title)}
+        style={{
+          padding: '6px 16px',
+          background: '#3b82f6',
+          color: '#fff',
+          border: 'none',
+          borderRadius: '6px',
+          cursor: 'pointer',
+          fontSize: '12px',
+          fontWeight: 700,
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '6px'
+        }}
+      >
+        🖨️ Print
       </button>
     </div>
   );
@@ -2053,7 +2084,7 @@ export default function DrilldownModal({
       // 5A. Audit Main Dashboard (Card Selection Grid)
       if (!auditSubView) {
         const audits = [
-          { id: 'bank', icon: '🏦', title: 'Bank Reconciliation', desc: 'Match bank statement entries with book transactions. Upload statement to auto-match.', tags: ['Statement Upload', 'Auto-Match'], color: '#3b82f6', bg: '#eff6ff' },
+          { id: 'bank', icon: '🏦', title: 'Bank Reconciliation', desc: 'Match bank statement entries with book transactions. Upload bank statement to auto-match.', tags: ['Statement Upload', 'Auto-Match'], color: '#3b82f6', bg: '#eff6ff' },
           { id: 'sales', icon: '📋', title: 'Sales vs GSTR-1', desc: 'Compare monthly sales values against GSTR-1 filed returns.', tags: ['Monthly', 'GST Match'], color: '#059669', bg: '#ecfdf5' },
           { id: 'purchase', icon: '🛒', title: 'Purchase Audit', desc: 'Verify party-wise purchase ledger on monthly basis.', tags: ['Party-wise', 'Monthly'], color: '#7c3aed', bg: '#f5f3ff' },
           { id: 'cash', icon: '💰', title: 'Cash Verification', desc: 'Verify physical cash counts against book balance daily/weekly.', tags: ['Daily Count', 'Shortage'], color: '#d97706', bg: '#fffbeb' },
@@ -2064,7 +2095,7 @@ export default function DrilldownModal({
 
         return (
           <div>
-            {renderExportToolbar('Audit Module Suite', 'ddAuditMainTable')}
+            {renderExportToolbar('Audit Module', 'ddAuditMainTable')}
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '16px', marginBottom: '20px' }}>
               {audits.map((a) => (
@@ -2282,7 +2313,7 @@ export default function DrilldownModal({
         return (
           <div>
             <button className="dd-back-btn" onClick={() => setAuditSubView(null)}>
-              ← Back to Audit Suite
+              ← Back to Audit
             </button>
 
             {renderExportToolbar('Bank Reconciliation', 'auditBankRecTable')}
@@ -2291,7 +2322,7 @@ export default function DrilldownModal({
               <div style={{ border: '2px dashed #7c3aed', borderRadius: '12px', padding: '24px', textAlign: 'center', background: '#f5f3ff' }}>
                 <div style={{ fontSize: '28px', marginBottom: '8px' }}>📄</div>
                 <div style={{ fontWeight: 600, color: '#7c3aed', marginBottom: '4px' }}>Upload Bank Statement</div>
-                <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '12px' }}>Upload Excel/CSV statement to run 4-pass auto-matching</div>
+                <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '12px' }}>Drop Excel/CSV file here or click to browse</div>
                 <label style={{ background: '#7c3aed', color: '#fff', padding: '6px 14px', borderRadius: '6px', cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}>
                   Browse File
                   <input
@@ -2309,12 +2340,12 @@ export default function DrilldownModal({
               </div>
 
               <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '16px', fontSize: '12px' }}>
-                <div style={{ fontWeight: 700, color: '#1e293b', marginBottom: '8px', fontSize: '13px' }}>📝 Smart 4-Pass Matching Engine</div>
+                <div style={{ fontWeight: 700, color: '#1e293b', marginBottom: '8px', fontSize: '13px' }}>📝 Smart Matching — How it works</div>
                 <div style={{ color: '#475569', lineHeight: 1.6 }}>
-                  <div><strong style={{ color: '#166534' }}>Pass 1: UTR / Ref No</strong> — Exact reference match</div>
-                  <div><strong style={{ color: '#1e40af' }}>Pass 2: UPI ID + Amount</strong> — Exact UPI ID match</div>
-                  <div><strong style={{ color: '#92400e' }}>Pass 3: Amount + Date</strong> — Amount match (±3 days)</div>
-                  <div><strong style={{ color: '#6b21a8' }}>Pass 4: Description</strong> — Similarity score + amount</div>
+                  <div><strong style={{ color: '#166534' }}>PASS 1: UTR / Ref No</strong> — exact reference match</div>
+                  <div><strong style={{ color: '#1e40af' }}>PASS 2: UPI ID</strong> + amount match</div>
+                  <div><strong style={{ color: '#92400e' }}>PASS 3: Amount + Date</strong> (exact & ±3 days)</div>
+                  <div><strong style={{ color: '#6b21a8' }}>PASS 4: Description</strong> similarity + amount</div>
                 </div>
               </div>
             </div>
@@ -2328,6 +2359,7 @@ export default function DrilldownModal({
                 onChange={(e) => setAuditBankSelect(e.target.value)}
                 style={{ padding: '8px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px', minWidth: '260px' }}
               >
+                <option value="">-- Select Account --</option>
                 {bankAccts.map((a, i) => (
                   <option key={i} value={a}>{a}</option>
                 ))}
@@ -2345,7 +2377,7 @@ export default function DrilldownModal({
               <div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', margin: '15px 0' }}>
                   <div className="audit-summary-card" style={{ border: '2px solid #059669' }}><div className="label">✅ Matched</div><div className="value" style={{ color: '#059669' }}>{matched.length}</div></div>
-                  <div className="audit-summary-card" style={{ border: '2px solid #dc2626' }}><div className="label">❌ Not in Stmt</div><div class="value" style={{ color: '#dc2626' }}>{unmatchedBook.length}</div></div>
+                  <div className="audit-summary-card" style={{ border: '2px solid #dc2626' }}><div className="label">❌ Not in Statement</div><div className="value" style={{ color: '#dc2626' }}>{unmatchedBook.length}</div></div>
                   <div className="audit-summary-card" style={{ border: '2px solid #d97706' }}><div className="label">⚠️ Not in Books</div><div className="value" style={{ color: '#d97706' }}>{unmatchedStmt.length}</div></div>
                   <div className="audit-summary-card" style={{ border: '2px solid #3b82f6' }}><div className="label">📊 Total Entries</div><div className="value" style={{ color: '#3b82f6' }}>{bookTxns.length + auditUploadedData.rows.length}</div></div>
                 </div>
@@ -2367,7 +2399,7 @@ export default function DrilldownModal({
                       <th>UPI ID</th>
                       <th style={{ textAlign: 'right' }}>Book Amt (₹)</th>
                       <th style={{ textAlign: 'right' }}>Bank Amt (₹)</th>
-                      <th style={{ textAlign: 'center' }}>Match Method</th>
+                      <th style={{ textAlign: 'center' }}>Match</th>
                       <th style={{ textAlign: 'center' }}>Status</th>
                     </tr>
                   </thead>
@@ -2427,32 +2459,35 @@ export default function DrilldownModal({
                 </table>
               </div>
             ) : (
-              <table className="dd-account-table" id="auditBankRecTable">
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Ledger / Account</th>
-                    <th>Voucher Type</th>
-                    <th style={{ textAlign: 'right' }}>Debit (₹)</th>
-                    <th style={{ textAlign: 'right' }}>Credit (₹)</th>
-                    <th style={{ textAlign: 'center' }}>Reconciliation Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {bookTxns.map((r, i) => (
-                    <tr key={i}>
-                      <td>{formatDate(r.d)}</td>
-                      <td className="acct-name">{r.lg}</td>
-                      <td>{r.vt}</td>
-                      <td style={{ textAlign: 'right', color: '#dc2626' }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
-                      <td style={{ textAlign: 'right', color: '#059669' }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
-                      <td style={{ textAlign: 'center' }}>
-                        <span className="audit-tag audit-status-matched">✓ Book Synced</span>
-                      </td>
+              <div>
+                <div style={{ fontSize: '13px', color: '#64748b', margin: '10px 0' }}>📋 Book transactions summary for <strong>{activeAcct}</strong>. Upload bank statement above to reconcile.</div>
+                <table className="dd-account-table" id="auditBankRecTable">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Description</th>
+                      <th>Vch No</th>
+                      <th>Vch Type</th>
+                      <th style={{ textAlign: 'right' }}>Debit (₹)</th>
+                      <th style={{ textAlign: 'right' }}>Credit (₹)</th>
+                      <th style={{ textAlign: 'right' }}>Running Bal</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {bookTxns.map((r, i) => (
+                      <tr key={i}>
+                        <td>{formatDate(r.d)}</td>
+                        <td className="acct-name">{r.di || r.lg}</td>
+                        <td style={{ fontSize: '11px', color: '#6366f1' }}>{r.vn || '-'}</td>
+                        <td>{r.vt}</td>
+                        <td style={{ textAlign: 'right', color: '#dc2626' }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
+                        <td style={{ textAlign: 'right', color: '#059669' }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 600 }}>{fmtINR(bookOB + bookTxns.slice(0, i + 1).reduce((s, x) => s + x.dr - x.cr, 0))}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </div>
         );
@@ -2518,10 +2553,25 @@ export default function DrilldownModal({
 
         const allMonths = [...new Set([...Object.keys(monthMap), ...Object.keys(gstr1Monthly)])].sort();
 
+        let totalBook = 0, totalGSTR1 = 0;
+        let matchCount = 0, mismatchCount = 0, missingCount = 0;
+        allMonths.forEach((m) => {
+          const book = monthMap[m] ? monthMap[m].bookSales : 0;
+          const gst = gstr1Monthly[m] || 0;
+          const diff = book - gst;
+          totalBook += book;
+          totalGSTR1 += gst;
+          const tolerance = Math.max(book, gst) * 0.001;
+          if (!monthMap[m] || !gstr1Monthly[m]) missingCount++;
+          else if (Math.abs(diff) <= tolerance) matchCount++;
+          else mismatchCount++;
+        });
+        const hasGstData = auditUploadedData && auditUploadedData.rows && auditUploadedData.rows.length > 0;
+
         return (
           <div>
             <button className="dd-back-btn" onClick={() => setAuditSubView(null)}>
-              ← Back to Audit Suite
+              ← Back to Audit
             </button>
 
             {renderExportToolbar('Sales vs GSTR-1 Audit', 'auditSalesTable')}
@@ -2529,8 +2579,8 @@ export default function DrilldownModal({
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px', margin: '15px 0' }}>
               <div style={{ border: '2px dashed #059669', borderRadius: '12px', padding: '24px', textAlign: 'center', background: '#ecfdf5' }}>
                 <div style={{ fontSize: '28px', marginBottom: '8px' }}>📋</div>
-                <div style={{ fontWeight: 600, color: '#059669', marginBottom: '4px' }}>Upload GSTR-1 Return File</div>
-                <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '12px' }}>Upload Monthly Summary or Invoice-wise GSTR-1 Excel</div>
+                <div style={{ fontWeight: 600, color: '#059669', marginBottom: '4px' }}>Upload GSTR-1 Report</div>
+                <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '12px' }}>Excel/CSV — drag & drop or click</div>
                 <div style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
                   <label style={{ background: '#059669', color: '#fff', padding: '6px 14px', borderRadius: '6px', cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}>
                     Upload GSTR-1
@@ -2545,7 +2595,7 @@ export default function DrilldownModal({
                     onClick={downloadGSTR1Template}
                     style={{ background: '#fff', color: '#059669', border: '1px solid #059669', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}
                   >
-                    ⬇ Sample Template
+                    ⬇ Download Sample Template
                   </button>
                 </div>
                 {auditUploadedData && (
@@ -2556,27 +2606,46 @@ export default function DrilldownModal({
               </div>
 
               <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '16px', fontSize: '12px' }}>
-                <div style={{ fontWeight: 700, color: '#1e293b', marginBottom: '8px', fontSize: '13px' }}>📝 GSTR-1 Compliance Audit</div>
+                <div style={{ fontWeight: 700, color: '#1e293b', marginBottom: '8px', fontSize: '13px' }}>📝 Accepted Formats</div>
                 <div style={{ color: '#475569', lineHeight: 1.6 }}>
-                  Validates month-wise Revenue Sales in Root Tally Prime against GST portal GSTR-1 returns to flag unrecorded or mismatched tax invoices.
+                  <div style={{ fontWeight: 600, color: '#059669', marginBottom: '2px' }}>Option 1: Monthly Summary (Recommended)</div>
+                  <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '4px', padding: '4px 8px', fontSize: '11px', fontFamily: 'monospace', marginBottom: '6px' }}>
+                    Month | Taxable Value | IGST | CGST | SGST | Total
+                  </div>
+                  <div style={{ fontWeight: 600, color: '#3b82f6', marginBottom: '2px' }}>Option 2: Invoice-wise Detail</div>
+                  <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '4px', padding: '4px 8px', fontSize: '11px', fontFamily: 'monospace', marginBottom: '6px' }}>
+                    Invoice No | Date | Party | Taxable | Total
+                  </div>
+                  <div style={{ color: '#64748b', fontSize: '11px' }}>Also accepts: GST Portal downloads, Tally GSTR-1 export, ClearTax export</div>
                 </div>
               </div>
             </div>
 
-            <div className="dd-summary">
-              <div className="dd-summary-card"><div className="dd-sum-label">Total Book Sales</div><div className="dd-sum-val dd-bal-positive">{fmtINR(totalSales)}</div></div>
-              <div className="dd-summary-card"><div className="dd-sum-label">Total Months</div><div className="dd-sum-val" style={{ color: '#3b82f6' }}>{allMonths.length}</div></div>
-              <div className="dd-summary-card"><div className="dd-sum-label">Vouchers</div><div className="dd-sum-val" style={{ color: '#64748b' }}>{salesTxns.length}</div></div>
-            </div>
+            {hasGstData ? (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', margin: '15px 0' }}>
+                <div className="audit-summary-card" style={{ borderLeft: '3px solid #059669' }}><div className="label">✅ Matched</div><div className="value" style={{ color: '#059669', fontSize: '18px' }}>{matchCount}</div></div>
+                <div className="audit-summary-card" style={{ borderLeft: '3px solid #dc2626' }}><div className="label">✗ Mismatch</div><div className="value" style={{ color: '#dc2626', fontSize: '18px' }}>{mismatchCount}</div></div>
+                <div className="audit-summary-card" style={{ borderLeft: '3px solid #94a3b8' }}><div className="label">⚠ Missing</div><div className="value" style={{ color: '#64748b', fontSize: '18px' }}>{missingCount}</div></div>
+                <div className="audit-summary-card" style={{ borderLeft: '3px solid #7c3aed' }}><div className="label">Net Difference</div><div className="value" style={{ color: Math.abs(totalBook - totalGSTR1) <= totalBook * 0.001 ? '#059669' : '#dc2626', fontSize: '16px' }}>{fmtINR(totalBook - totalGSTR1)}</div></div>
+              </div>
+            ) : (
+              <div className="dd-summary">
+                <div className="dd-summary-card"><div className="dd-sum-label">Total Book Sales</div><div className="dd-sum-val dd-bal-positive">{fmtINR(totalSales)}</div></div>
+                <div className="dd-summary-card"><div className="dd-sum-label">Months</div><div className="dd-sum-val" style={{ color: '#3b82f6' }}>{allMonths.length}</div></div>
+                <div className="dd-summary-card"><div className="dd-sum-label">Total Transactions</div><div className="dd-sum-val" style={{ color: '#64748b' }}>{salesTxns.length}</div></div>
+              </div>
+            )}
+
+            <div style={{ fontSize: '13px', color: '#64748b', margin: '10px 0' }}>📋 Monthly book sales summary. Upload GSTR-1 data to compare.</div>
 
             <table className="dd-account-table" id="auditSalesTable">
               <thead>
                 <tr>
                   <th>Month</th>
                   <th style={{ textAlign: 'right' }}>Book Sales (₹)</th>
-                  <th style={{ textAlign: 'right' }}>GSTR-1 Sales (₹)</th>
+                  <th style={{ textAlign: 'right' }}>GSTR-1 (₹)</th>
                   <th style={{ textAlign: 'right' }}>Difference (₹)</th>
-                  <th style={{ textAlign: 'center' }}>GST Status</th>
+                  <th style={{ textAlign: 'center' }}>Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -2592,7 +2661,9 @@ export default function DrilldownModal({
                   let statusColor = '#64748b';
 
                   if (hasGst) {
-                    if (Math.abs(diff) <= tolerance) {
+                    if (!monthMap[m]) {
+                      statusText = 'Not in Books'; statusBg = '#fee2e2'; statusColor = '#991b1b';
+                    } else if (Math.abs(diff) <= tolerance) {
                       statusText = '✓ Matched'; statusBg = '#dcfce7'; statusColor = '#166534';
                     } else {
                       statusText = '✗ Mismatch'; statusBg = '#fee2e2'; statusColor = '#991b1b';
@@ -2602,9 +2673,9 @@ export default function DrilldownModal({
                   return (
                     <tr key={i}>
                       <td style={{ fontWeight: 600 }}>{formatMonthLabel(m)}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 600, color: '#059669' }}>{fmtINR(book)}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 600 }}>{fmtINR(book)}</td>
                       <td style={{ textAlign: 'right', color: hasGst ? '#3b82f6' : '#94a3b8', fontWeight: 600 }}>{hasGst ? fmtINR(gst) : '—'}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 700, color: Math.abs(diff) <= tolerance ? '#059669' : '#dc2626' }}>{hasGst ? fmtINR(diff) : '—'}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 700, color: hasGst ? (Math.abs(diff) <= tolerance ? '#059669' : '#dc2626') : '#94a3b8' }}>{hasGst ? fmtINR(diff) : '—'}</td>
                       <td style={{ textAlign: 'center' }}>
                         <span className="audit-tag" style={{ background: statusBg, color: statusColor }}>{statusText}</span>
                       </td>
@@ -2681,37 +2752,76 @@ export default function DrilldownModal({
               <div className="dd-summary">
                 <div className="dd-summary-card"><div className="dd-sum-label">Report Filter</div><div className="dd-sum-val" style={{ fontSize: '14px', color: '#1e293b' }}>{statusLabels[filterSt]}</div></div>
                 <div className="dd-summary-card"><div className="dd-sum-label">Total Amount</div><div className="dd-sum-val" style={{ color: '#7c3aed' }}>{fmtINR(matchedRows.reduce((s, m) => s + m.r.dr, 0))}</div></div>
-                <div className="dd-summary-card"><div className="dd-sum-label">Vouchers</div><div className="dd-sum-val" style={{ color: '#3b82f6' }}>{matchedRows.length}</div></div>
+                <div className="dd-summary-card"><div className="dd-sum-label">Transactions</div><div className="dd-sum-val" style={{ color: '#3b82f6' }}>{matchedRows.length}</div></div>
               </div>
 
-              {renderExportToolbar(`${statusLabels[filterSt]} Vouchers Report`, 'auditVerifyReportTable')}
+              {renderExportToolbar(`${statusLabels[filterSt]} Report`, 'auditVerifyReportTable')}
 
-              <table className="dd-account-table" id="auditVerifyReportTable">
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Party Name</th>
-                    <th>Voucher Type</th>
-                    <th>Vch No</th>
-                    <th>Sub Head / Narration</th>
-                    <th style={{ textAlign: 'right' }}>Debit (₹)</th>
-                    <th>Remarks</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {matchedRows.map((m, i) => (
-                    <tr key={i}>
-                      <td>{formatDate(m.r.d)}</td>
-                      <td className="acct-name">{m.party}</td>
-                      <td>{m.r.vt}</td>
-                      <td style={{ fontSize: '11px', color: '#6366f1' }}>{m.r.vn || '-'}</td>
-                      <td style={{ fontSize: '12px' }}>{m.r.sh}</td>
-                      <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{fmtINR(m.r.dr)}</td>
-                      <td style={{ fontSize: '12px', color: '#64748b' }}>{m.remark || '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              {matchedRows.length === 0 ? (
+                <div style={{ padding: '40px', textAlign: 'center', color: '#64748b', background: '#f8fafc', borderRadius: '10px', margin: '15px 0' }}>
+                  <div style={{ fontSize: '28px', marginBottom: '8px' }}>📭</div>
+                  <div style={{ fontSize: '14px' }}>No transactions with <strong>{statusLabels[filterSt]}</strong> status found.</div>
+                </div>
+              ) : (
+                <div>
+                  <div style={{ fontSize: '13px', fontWeight: 600, color: '#1e293b', margin: '15px 0 8px 0' }}>Party Summary</div>
+                  <table className="dd-account-table" id="auditVerifyReportPartyTable">
+                    <thead>
+                      <tr>
+                        <th>Party / Ledger</th>
+                        <th style={{ textAlign: 'right' }}>Txns</th>
+                        <th style={{ textAlign: 'right' }}>Amount (₹)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {Object.entries(
+                        matchedRows.reduce((acc, m) => {
+                          if (!acc[m.party]) acc[m.party] = { count: 0, total: 0 };
+                          acc[m.party].count++;
+                          acc[m.party].total += m.r.dr;
+                          return acc;
+                        }, {})
+                      ).sort((a, b) => b[1].total - a[1].total).map(([pn, ps], i) => (
+                        <tr key={i}>
+                          <td className="acct-name">{pn}</td>
+                          <td style={{ textAlign: 'right' }}>{ps.count}</td>
+                          <td style={{ textAlign: 'right', fontWeight: 600, color: '#7c3aed' }}>{fmtINR(ps.total)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+
+                  <div style={{ fontSize: '13px', fontWeight: 600, color: '#1e293b', margin: '15px 0 8px 0' }}>Transaction Details</div>
+                  <table className="dd-account-table" id="auditVerifyReportTable">
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>Party / Ledger</th>
+                        <th>Description</th>
+                        <th>Vch Type</th>
+                        <th>Vch No</th>
+                        <th style={{ textAlign: 'right' }}>Debit (₹)</th>
+                        <th style={{ textAlign: 'right' }}>Credit (₹)</th>
+                        {filterSt !== 'pending' && <th>Remark</th>}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {matchedRows.map((m, i) => (
+                        <tr key={i}>
+                          <td>{formatDate(m.r.d)}</td>
+                          <td className="acct-name">{m.party}</td>
+                          <td>{m.r.di || m.r.sh || ''}</td>
+                          <td>{m.r.vt}</td>
+                          <td style={{ fontSize: '11px', color: '#6366f1' }}>{m.r.vn || '-'}</td>
+                          <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{m.r.dr > 0 ? fmtINR(m.r.dr) : '-'}</td>
+                          <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{m.r.cr > 0 ? fmtINR(m.r.cr) : '-'}</td>
+                          {filterSt !== 'pending' && <td style={{ fontSize: '12px', color: '#64748b' }}>{m.remark || '—'}</td>}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           );
         }
@@ -2725,7 +2835,11 @@ export default function DrilldownModal({
           const handleStatusChange = (idx, statusVal) => {
             const next = { ...verifyStore };
             if (!next[partyName]) next[partyName] = {};
-            next[partyName][idx] = { ...(next[partyName][idx] || {}), status: statusVal };
+            if (!statusVal) {
+              delete next[partyName][idx];
+            } else {
+              next[partyName][idx] = { ...(next[partyName][idx] || {}), status: statusVal };
+            }
             if (isDistExp) setDistExpVerifyData(next); else setPurchaseVerifyData(next);
           };
 
@@ -2740,25 +2854,32 @@ export default function DrilldownModal({
             const next = { ...verifyStore };
             if (!next[partyName]) next[partyName] = {};
             pTxns.forEach((_, idx) => {
-              next[partyName][idx] = { ...(next[partyName][idx] || {}), status: statusVal };
+              if (!statusVal) {
+                delete next[partyName][idx];
+              } else {
+                next[partyName][idx] = { ...(next[partyName][idx] || {}), status: statusVal };
+              }
             });
             if (isDistExp) setDistExpVerifyData(next); else setPurchaseVerifyData(next);
           };
 
+          const parentLabel = isDistExp ? 'District Expenditure' : 'Purchase Audit';
+
           return (
             <div>
               <button className="dd-back-btn" onClick={() => setAuditPartyView(null)}>
-                ← Back to Party Summary
+                ← Back to {parentLabel}
               </button>
 
               <div className="dd-summary">
-                <div className="dd-summary-card"><div className="dd-sum-label">Party</div><div className="dd-sum-val" style={{ fontSize: '14px', color: '#1e293b' }}>{(partyName || '').replace(/&#13;&#10;/g, ' ').replace(/_x000D_/g, '').replace(/[\r\n]+/g, ' ').trim()}</div></div>
-                <div className="dd-summary-card"><div className="dd-sum-label">Total Purchases</div><div className="dd-sum-val" style={{ color: '#7c3aed' }}>{fmtINR(pTxns.reduce((s, r) => s + r.dr, 0))}</div></div>
-                <div className="dd-summary-card"><div className="dd-sum-label">Vouchers</div><div className="dd-sum-val" style={{ color: '#3b82f6' }}>{pTxns.length}</div></div>
+                <div className="dd-summary-card"><div className="dd-sum-label">Total Amount</div><div className="dd-sum-val" style={{ color: isDistExp ? '#0891b2' : '#7c3aed' }}>{fmtINR(pTxns.reduce((s, r) => s + r.dr, 0))}</div></div>
+                <div className="dd-summary-card" style={{ borderLeft: '3px solid #059669' }}><div className="dd-sum-label">✅ Verified</div><div className="dd-sum-val" style={{ color: '#059669' }}>{Object.values(pStore).filter(x => x.status === 'verified').length}</div></div>
+                <div className="dd-summary-card" style={{ borderLeft: '3px solid #d97706' }}><div className="dd-sum-label">🔍 Observation</div><div className="dd-sum-val" style={{ color: '#d97706' }}>{Object.values(pStore).filter(x => x.status === 'observation').length}</div></div>
+                <div className="dd-summary-card" style={{ borderLeft: '3px solid #dc2626' }}><div className="dd-sum-label">❌ Non Genuine</div><div className="dd-sum-val" style={{ color: '#dc2626' }}>{Object.values(pStore).filter(x => x.status === 'nongenuine').length}</div></div>
               </div>
 
               <div style={{ display: 'flex', gap: '8px', marginBottom: '12px', alignItems: 'center' }}>
-                <span style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>Bulk Actions:</span>
+                <span style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>Bulk:</span>
                 <button onClick={() => handleBulkVerify('verified')} style={{ padding: '4px 10px', background: '#059669', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '11px', fontWeight: 600 }}>
                   ✅ Mark All Verified
                 </button>
@@ -2770,18 +2891,19 @@ export default function DrilldownModal({
                 </button>
               </div>
 
-              {renderExportToolbar(`${partyName} - Verification`, 'auditPartyTxnTable')}
+              {renderExportToolbar(`${partyName} - Transactions`, 'auditPartyTxnTable')}
 
               <table className="dd-account-table" id="auditPartyTxnTable">
                 <thead>
                   <tr>
                     <th>Date</th>
-                    <th>Voucher Type</th>
+                    <th>Description</th>
+                    <th>Vch Type</th>
                     <th>Vch No</th>
-                    <th>Sub Head / Narration</th>
                     <th style={{ textAlign: 'right' }}>Debit (₹)</th>
-                    <th style={{ textAlign: 'center' }}>Audit Status</th>
-                    <th>Remarks</th>
+                    <th style={{ textAlign: 'right' }}>Credit (₹)</th>
+                    <th style={{ textAlign: 'center' }}>Verify</th>
+                    <th>Remark</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2791,10 +2913,11 @@ export default function DrilldownModal({
                     return (
                       <tr key={idx}>
                         <td>{formatDate(r.d)}</td>
-                        <td>{r.vt}</td>
+                        <td>{r.di || r.sh || ''}</td>
+                        <td style={{ fontSize: '12px' }}>{r.vt}</td>
                         <td style={{ fontSize: '11px', color: '#6366f1' }}>{r.vn || '-'}</td>
-                        <td style={{ fontSize: '12px' }}>{r.sh}</td>
-                        <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{fmtINR(r.dr)}</td>
+                        <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
+                        <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
                         <td style={{ textAlign: 'center' }}>
                           <select
                             value={st}
@@ -2811,7 +2934,7 @@ export default function DrilldownModal({
                             <option value="">-- Select --</option>
                             <option value="verified">✅ Verified</option>
                             <option value="observation">🔍 Observation</option>
-                            <option value="nongenuine">❌ Non-Genuine</option>
+                            <option value="nongenuine">❌ Non Genuine</option>
                           </select>
                         </td>
                         <td>
@@ -2833,69 +2956,184 @@ export default function DrilldownModal({
         }
 
         const parties = Object.entries(partyMap).sort((a, b) => b[1].dr - a[1].dr);
+        const totalTxnCount = purchaseTxns.length;
+        const partyCount = parties.length;
+
+        // Monthly breakdown map for Dist Exp
+        const monthMap = {};
+        if (isDistExp) {
+          purchaseTxns.forEach((r) => {
+            const m = (r.d || '').substring(0, 7);
+            if (!monthMap[m]) monthMap[m] = { dr: 0, count: 0 };
+            monthMap[m].dr += r.dr;
+            monthMap[m].count++;
+          });
+        }
+
+        const unitMap = {};
+        if (isDistExp) {
+          purchaseTxns.forEach((r) => {
+            if (!unitMap[r.u]) unitMap[r.u] = true;
+          });
+        }
 
         return (
           <div>
-            <button className="dd-back-btn" onClick={() => setAuditSubView(null)}>
-              ← Back to Audit Suite
-            </button>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
+              <button
+                className="dd-back-btn"
+                onClick={() => setAuditSubView(null)}
+                style={{
+                  background: '#3b82f6',
+                  color: '#ffffff',
+                  border: 'none',
+                  padding: '8px 18px',
+                  borderRadius: '6px',
+                  fontSize: '13px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  margin: 0
+                }}
+              >
+                ← Back to Audit
+              </button>
+            </div>
 
-            {renderExportToolbar(isDistExp ? 'District Expenditure Audit' : 'Purchase Audit', 'auditPartySummaryTable')}
+            {renderExportToolbar(isDistExp ? 'District Expenditure Audit' : 'Purchase Audit - Party Wise', 'auditPartySummaryTable')}
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', margin: '15px 0' }}>
-              <div className="audit-summary-card" style={{ borderLeft: '3px solid #059669', cursor: 'pointer' }} onClick={() => setAuditVerifyReportFilter({ auditType: auditSubView, filterStatus: 'verified' })}>
-                <div className="label">✅ Verified</div><div className="value" style={{ color: '#059669', fontSize: '18px' }}>{vCount}</div>
+            {/* Summary KPI Cards */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '16px' }}>
+              <div className="audit-summary-card">
+                <div className="label">{isDistExp ? 'Total Dist. Expenditure' : 'Total Purchases'}</div>
+                <div className="value" style={{ color: isDistExp ? '#0891b2' : '#7c3aed' }}>{fmtINR(totalPurchase)}</div>
               </div>
-              <div className="audit-summary-card" style={{ borderLeft: '3px solid #d97706', cursor: 'pointer' }} onClick={() => setAuditVerifyReportFilter({ auditType: auditSubView, filterStatus: 'observation' })}>
-                <div className="label">🔍 Observation</div><div className="value" style={{ color: '#d97706', fontSize: '18px' }}>{oCount}</div>
+              {isDistExp && (
+                <div className="audit-summary-card">
+                  <div className="label">Units</div>
+                  <div className="value" style={{ color: '#3b82f6' }}>{Object.keys(unitMap).length}</div>
+                </div>
+              )}
+              <div className="audit-summary-card">
+                <div className="label">Parties</div>
+                <div className="value" style={{ color: isDistExp ? '#7c3aed' : '#3b82f6' }}>{partyCount}</div>
               </div>
-              <div className="audit-summary-card" style={{ borderLeft: '3px solid #dc2626', cursor: 'pointer' }} onClick={() => setAuditVerifyReportFilter({ auditType: auditSubView, filterStatus: 'nongenuine' })}>
-                <div className="label">❌ Non Genuine</div><div className="value" style={{ color: '#dc2626', fontSize: '18px' }}>{nCount}</div>
-              </div>
-              <div className="audit-summary-card" style={{ borderLeft: '3px solid #94a3b8', cursor: 'pointer' }} onClick={() => setAuditVerifyReportFilter({ auditType: auditSubView, filterStatus: 'pending' })}>
-                <div className="label">⏳ Pending</div><div className="value" style={{ color: '#64748b', fontSize: '18px' }}>{pCount}</div>
+              <div className="audit-summary-card">
+                <div className="label">Transactions</div>
+                <div className="value" style={{ color: '#64748b' }}>{totalTxnCount}</div>
               </div>
             </div>
 
-            <table className="dd-account-table" id="auditPartySummaryTable">
-              <thead>
-                <tr>
-                  <th>Party Name</th>
-                  <th style={{ textAlign: 'right' }}>Total Purchase (₹)</th>
-                  <th style={{ textAlign: 'right' }}>Txns</th>
-                  <th style={{ textAlign: 'right' }}>% Share</th>
-                  <th style={{ textAlign: 'center' }}>Audit Verification</th>
-                </tr>
-              </thead>
-              <tbody>
-                {parties.map(([pName, v], idx) => {
-                  const pct = totalPurchase > 0 ? ((v.dr / totalPurchase) * 100).toFixed(1) : '0';
-                  const pd = verifyStore[pName] || {};
-                  const pdVals = Object.values(pd);
-                  let pSt = 'Pending';
-                  if (pdVals.length > 0) {
-                    const verifiedCount = pdVals.filter(x => x.status === 'verified').length;
-                    pSt = verifiedCount === v.count ? '✓ All Verified' : `${verifiedCount}/${v.count} Checked`;
-                  }
+            {/* Verification Status Filter Cards */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '16px' }}>
+              <div
+                className="audit-summary-card"
+                style={{ borderLeft: '3px solid #059669', cursor: 'pointer' }}
+                onClick={() => setAuditVerifyReportFilter({ auditType: auditSubView, filterStatus: 'verified' })}
+              >
+                <div className="label">✅ Verified</div>
+                <div className="value" style={{ color: '#059669', fontSize: '18px' }}>{vCount}</div>
+              </div>
 
-                  const cleanPartyName = (pName || '').replace(/&#13;&#10;/g, ' ').replace(/_x000D_/g, '').replace(/[\r\n]+/g, ' ').trim();
+              <div
+                className="audit-summary-card"
+                style={{ borderLeft: '3px solid #d97706', cursor: 'pointer' }}
+                onClick={() => setAuditVerifyReportFilter({ auditType: auditSubView, filterStatus: 'observation' })}
+              >
+                <div className="label">🔍 Observation</div>
+                <div className="value" style={{ color: '#d97706', fontSize: '18px' }}>{oCount}</div>
+              </div>
 
-                  return (
-                    <tr key={idx} onClick={() => setAuditPartyView({ auditType: auditSubView, partyName: pName })}>
-                      <td className="acct-name" style={{ color: '#7c3aed' }}>{cleanPartyName} →</td>
-                      <td style={{ textAlign: 'right', fontWeight: 600 }}>{fmtINR(v.dr)}</td>
-                      <td style={{ textAlign: 'right' }}>{v.count}</td>
-                      <td style={{ textAlign: 'right', color: '#6366f1', fontWeight: 600 }}>{pct}%</td>
-                      <td style={{ textAlign: 'center' }}>
-                        <span className="audit-tag" style={{ background: pSt.includes('All') ? '#dcfce7' : '#fef3c7', color: pSt.includes('All') ? '#166534' : '#92400e' }}>
-                          {pSt}
-                        </span>
-                      </td>
+              <div
+                className="audit-summary-card"
+                style={{ borderLeft: '3px solid #dc2626', cursor: 'pointer' }}
+                onClick={() => setAuditVerifyReportFilter({ auditType: auditSubView, filterStatus: 'nongenuine' })}
+              >
+                <div className="label">❌ Non Genuine</div>
+                <div className="value" style={{ color: '#dc2626', fontSize: '18px' }}>{nCount}</div>
+              </div>
+
+              <div
+                className="audit-summary-card"
+                style={{ borderLeft: '3px solid #94a3b8', cursor: 'pointer' }}
+                onClick={() => setAuditVerifyReportFilter({ auditType: auditSubView, filterStatus: 'pending' })}
+              >
+                <div className="label">⏳ Pending</div>
+                <div className="value" style={{ color: '#64748b', fontSize: '18px' }}>{pCount}</div>
+              </div>
+            </div>
+
+            {isDistExp && (
+              <div>
+                <div style={{ fontSize: '13px', fontWeight: 600, color: '#1e293b', margin: '15px 0 8px 0' }}>Monthly Breakdown</div>
+                <table className="dd-account-table" id="auditDistExpMonthlyTable">
+                  <thead>
+                    <tr>
+                      <th>Month</th>
+                      <th style={{ textAlign: 'right' }}>Expenditure (₹)</th>
+                      <th style={{ textAlign: 'right' }}>Txns</th>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                  </thead>
+                  <tbody>
+                    {Object.keys(monthMap).sort().map((m, i) => (
+                      <tr key={i}>
+                        <td>{formatMonthLabel(m)}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 600, color: '#0891b2' }}>{fmtINR(monthMap[m].dr)}</td>
+                        <td style={{ textAlign: 'right' }}>{monthMap[m].count}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <div style={{ fontSize: '13px', fontWeight: 600, color: '#1e293b', margin: '15px 0 8px 0' }}>
+              {isDistExp ? 'Party Wise Expenditure — click to verify transactions' : '🔎 Click on any party to see all transactions and verify each one individually.'}
+            </div>
+
+            <div className="dd-table-container">
+              <table className="dd-account-table" id="auditPartySummaryTable">
+                <thead>
+                  <tr>
+                    <th>Party / Ledger</th>
+                    <th style={{ textAlign: 'right' }}>{isDistExp ? 'Total (₹)' : 'Total Purchase (₹)'}</th>
+                    <th style={{ textAlign: 'right' }}>Txns</th>
+                    <th style={{ textAlign: 'right' }}>% Share</th>
+                    <th style={{ textAlign: 'center' }}>{isDistExp ? 'Status' : 'Verification'}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {parties.map(([pName, v], idx) => {
+                    const pct = totalPurchase > 0 ? ((v.dr / totalPurchase) * 100).toFixed(1) : '0';
+                    const pd = verifyStore[pName] || {};
+                    const pdVals = Object.values(pd);
+                    let pSt = '';
+                    if (pdVals.length === 0) {
+                      pSt = 'Pending';
+                    } else if (pdVals.length === v.count && pdVals.every(x => x.status === 'verified')) {
+                      pSt = '✓ All Verified';
+                    } else {
+                      pSt = `${pdVals.length}/${v.count} checked`;
+                    }
+
+                    const cleanPartyName = (pName || '').replace(/&#13;&#10;/g, ' ').replace(/_x000D_/g, '').replace(/[\r\n]+/g, ' ').trim();
+
+                    return (
+                      <tr key={idx} style={{ cursor: 'pointer' }} onClick={() => setAuditPartyView({ auditType: auditSubView, partyName: pName })}>
+                        <td className="acct-name">{cleanPartyName}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 600, color: isDistExp ? '#0891b2' : 'inherit' }}>{fmtINR(v.dr)}</td>
+                        <td style={{ textAlign: 'right' }}>{v.count}</td>
+                        <td style={{ textAlign: 'right', color: '#6366f1', fontWeight: 600 }}>{pct}%</td>
+                        <td style={{ textAlign: 'center' }}>
+                          <span className="audit-tag" style={{ background: pSt === 'Pending' ? '#f1f5f9' : pSt.includes('All') ? '#dcfce7' : '#fef3c7', color: pSt === 'Pending' ? '#64748b' : pSt.includes('All') ? '#166534' : '#92400e' }}>
+                            {pSt}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         );
       }
@@ -2952,29 +3190,44 @@ export default function DrilldownModal({
           return true;
         });
 
+        const totalDays = days.length;
+
         return (
           <div>
             <button className="dd-back-btn" onClick={() => setAuditSubView(null)}>
-              ← Back to Audit Suite
+              ← Back to Audit
             </button>
 
-            {renderExportToolbar('Daily Cash Count Verification', 'auditCashTable')}
+            {renderExportToolbar('Cash Verification', 'auditCashTable')}
 
             <div className="dd-summary">
-              <div className="dd-summary-card"><div className="dd-sum-label">Opening Cash</div><div className="dd-sum-val" style={{ color: '#6366f1' }}>{fmtINR(cashOB)}</div></div>
+              <div className="dd-summary-card"><div className="dd-sum-label">Opening Balance</div><div className="dd-sum-val" style={{ color: '#6366f1' }}>{fmtINR(cashOB)}</div></div>
               <div className="dd-summary-card"><div className="dd-sum-label">Total Receipts</div><div className="dd-sum-val" style={{ color: '#059669' }}>{fmtINR(cashTxns.reduce((s, r) => s + r.dr, 0))}</div></div>
               <div className="dd-summary-card"><div className="dd-sum-label">Total Payments</div><div className="dd-sum-val" style={{ color: '#dc2626' }}>{fmtINR(cashTxns.reduce((s, r) => s + r.cr, 0))}</div></div>
-              <div className="dd-summary-card"><div className="dd-sum-label">Closing Cash</div><div className={`dd-sum-val ${runBal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>{fmtINR(runBal)}</div></div>
+              <div className="dd-summary-card"><div className="dd-sum-label">Closing Balance</div><div className={`dd-sum-val ${runBal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>{fmtINR(runBal)}</div></div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px', margin: '0 0 12px 0' }}>
-              <div className="audit-summary-card" style={{ borderLeft: '3px solid #059669' }}><div className="label">✅ Verified</div><div className="value" style={{ color: '#059669', fontSize: '18px' }}>{verifiedCount}</div></div>
-              <div className="audit-summary-card" style={{ borderLeft: '3px solid #dc2626' }}><div className="label">⚠️ Discrepancy</div><div className="value" style={{ color: '#dc2626', fontSize: '18px' }}>{discrepancyCount}</div></div>
-              <div className="audit-summary-card" style={{ borderLeft: '3px solid #94a3b8' }}><div className="label">⏳ Pending</div><div className="value" style={{ color: '#64748b', fontSize: '18px' }}>{pendingCount}</div></div>
+              <div className="audit-summary-card" style={{ borderLeft: '3px solid #059669' }}>
+                <div className="label">✅ Verified</div>
+                <div className="value" style={{ color: '#059669', fontSize: '20px' }}>{verifiedCount} <span style={{ fontSize: '12px', color: '#64748b' }}>/ {totalDays} days</span></div>
+              </div>
+              <div className="audit-summary-card" style={{ borderLeft: '3px solid #dc2626' }}>
+                <div className="label">⚠️ Discrepancy</div>
+                <div className="value" style={{ color: '#dc2626', fontSize: '20px' }}>{discrepancyCount} <span style={{ fontSize: '12px', color: '#64748b' }}>/ {totalDays} days</span></div>
+              </div>
+              <div className="audit-summary-card" style={{ borderLeft: '3px solid #94a3b8' }}>
+                <div className="label">⏳ Pending</div>
+                <div className="value" style={{ color: '#64748b', fontSize: '20px' }}>{pendingCount} <span style={{ fontSize: '12px', color: '#64748b' }}>/ {totalDays} days</span></div>
+              </div>
+            </div>
+
+            <div style={{ fontSize: '13px', color: '#64748b', margin: '0 0 10px 0' }}>
+              💰 Click <strong>Verify</strong> to enter the physical cash count for each day. The system will compare it with book balance automatically.
             </div>
 
             <div style={{ display: 'flex', gap: '8px', margin: '0 0 12px 0' }}>
-              <button className={`audit-filter-btn ${auditFilter === 'all' ? 'active' : ''}`} onClick={() => setAuditFilter('all')}>All ({days.length})</button>
+              <button className={`audit-filter-btn ${auditFilter === 'all' ? 'active' : ''}`} onClick={() => setAuditFilter('all')}>All ({totalDays})</button>
               <button className={`audit-filter-btn ${auditFilter === 'pending' ? 'active' : ''}`} onClick={() => setAuditFilter('pending')}>Pending ({pendingCount})</button>
               <button className={`audit-filter-btn ${auditFilter === 'verified' ? 'active' : ''}`} onClick={() => setAuditFilter('verified')}>Verified ({verifiedCount})</button>
               <button className={`audit-filter-btn ${auditFilter === 'discrepancy' ? 'active' : ''}`} onClick={() => setAuditFilter('discrepancy')}>Discrepancy ({discrepancyCount})</button>
@@ -2986,9 +3239,9 @@ export default function DrilldownModal({
                   <th>Date</th>
                   <th style={{ textAlign: 'right' }}>Receipts (₹)</th>
                   <th style={{ textAlign: 'right' }}>Payments (₹)</th>
-                  <th style={{ textAlign: 'right' }}>Book Cash Bal (₹)</th>
-                  <th style={{ textAlign: 'right' }}>Physical Count (₹)</th>
-                  <th style={{ textAlign: 'center' }}>Daily Status</th>
+                  <th style={{ textAlign: 'right' }}>Book Balance (₹)</th>
+                  <th style={{ textAlign: 'right' }}>Physical Cash (₹)</th>
+                  <th style={{ textAlign: 'center' }}>Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -3017,7 +3270,12 @@ export default function DrilldownModal({
                             autoFocus
                           />
                         ) : (
-                          ver ? <span style={{ fontWeight: 600, color: ver.status === 'verified' ? '#059669' : '#dc2626' }}>{fmtINR(ver.physicalCash)}</span> : '—'
+                          ver ? (
+                            <div>
+                              <span style={{ fontWeight: 600, color: ver.status === 'verified' ? '#059669' : '#dc2626' }}>{fmtINR(ver.physicalCash)}</span>
+                              {ver.status === 'discrepancy' && <div style={{ fontSize: '10px', color: '#dc2626' }}>Diff: {fmtINR(ver.diff)}</div>}
+                            </div>
+                          ) : '—'
                         )}
                       </td>
                       <td style={{ textAlign: 'center' }}>
@@ -3031,7 +3289,7 @@ export default function DrilldownModal({
                             className={`audit-tag ${ver.status === 'verified' ? 'audit-status-matched' : 'audit-status-unmatched'}`}
                             style={{ cursor: 'pointer' }}
                           >
-                            {ver.status === 'verified' ? '✓ Verified' : `✗ Diff: ${fmtINR(Math.abs(ver.diff))}`}
+                            {ver.status === 'verified' ? '✓ Verified' : `✗ ${fmtINR(Math.abs(ver.diff))} diff`}
                           </span>
                         ) : (
                           <button
@@ -3063,7 +3321,7 @@ export default function DrilldownModal({
         return (
           <div>
             <button className="dd-back-btn" onClick={() => setAuditSubView(null)}>
-              ← Back to Audit Suite
+              ← Back to Audit
             </button>
 
             {renderExportToolbar('TDS/TCS Compliance', 'auditTDSTable')}
@@ -3071,7 +3329,7 @@ export default function DrilldownModal({
             <div style={{ border: '2px dashed #dc2626', borderRadius: '12px', padding: '24px', textAlign: 'center', background: '#fef2f2', margin: '15px 0' }}>
               <div style={{ fontSize: '28px', marginBottom: '8px' }}>📊</div>
               <div style={{ fontWeight: 600, color: '#dc2626', marginBottom: '4px' }}>Upload 26AS / TDS Certificate</div>
-              <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '12px' }}>Excel/CSV with TDS/TCS details from TRACES portal</div>
+              <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '12px' }}>Excel/CSV with TDS/TCS details from TRACES</div>
               <label style={{ background: '#dc2626', color: '#fff', padding: '6px 14px', borderRadius: '6px', cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}>
                 Upload 26AS
                 <input
@@ -3088,35 +3346,42 @@ export default function DrilldownModal({
               )}
             </div>
 
-            <div className="dd-summary">
-              <div className="dd-summary-card"><div className="dd-sum-label">TDS/TCS Entries</div><div className="dd-sum-val" style={{ color: '#dc2626' }}>{tdsTxns.length}</div></div>
-              <div className="dd-summary-card"><div className="dd-sum-label">Total Amount</div><div className="dd-sum-val" style={{ color: '#dc2626' }}>{fmtINR(totalTDS)}</div></div>
-            </div>
+            {tdsTxns.length > 0 ? (
+              <div>
+                <div className="dd-summary">
+                  <div className="dd-summary-card"><div className="dd-sum-label">TDS/TCS Entries Found</div><div className="dd-sum-val" style={{ color: '#dc2626' }}>{tdsTxns.length}</div></div>
+                  <div className="dd-summary-card"><div className="dd-sum-label">Total Amount</div><div className="dd-sum-val" style={{ color: '#dc2626' }}>{fmtINR(totalTDS)}</div></div>
+                </div>
 
-            <table className="dd-account-table" id="auditTDSTable">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Sub Head</th>
-                  <th>Ledger Account</th>
-                  <th style={{ textAlign: 'right' }}>Debit (₹)</th>
-                  <th style={{ textAlign: 'right' }}>Credit (₹)</th>
-                  <th style={{ textAlign: 'center' }}>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {tdsTxns.map((r, i) => (
-                  <tr key={i}>
-                    <td>{formatDate(r.d)}</td>
-                    <td>{r.sh}</td>
-                    <td className="acct-name">{r.lg}</td>
-                    <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
-                    <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
-                    <td style={{ textAlign: 'center' }}><span className="audit-tag audit-status-matched">✓ Recorded</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                <table className="dd-account-table" id="auditTDSTable">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Sub Head</th>
+                      <th>Ledger</th>
+                      <th style={{ textAlign: 'right' }}>Debit (₹)</th>
+                      <th style={{ textAlign: 'right' }}>Credit (₹)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {tdsTxns.map((r, i) => (
+                      <tr key={i}>
+                        <td>{formatDate(r.d)}</td>
+                        <td>{r.sh}</td>
+                        <td className="acct-name">{r.lg}</td>
+                        <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
+                        <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div style={{ padding: '30px', textAlign: 'center', color: '#64748b', background: '#f8fafc', borderRadius: '8px', margin: '15px 0' }}>
+                <div style={{ fontSize: '24px', marginBottom: '8px' }}>📭</div>
+                <div>No TDS/TCS transactions found in current data. Upload 26AS data to check compliance.</div>
+              </div>
+            )}
           </div>
         );
       }
@@ -3149,10 +3414,10 @@ export default function DrilldownModal({
         return (
           <div>
             <button className="dd-back-btn" onClick={() => setAuditSubView(null)}>
-              ← Back to Audit Suite
+              ← Back to Audit
             </button>
 
-            {renderExportToolbar('Stock & Inventory Audit', 'auditStockTable')}
+            {renderExportToolbar('Stock Audit', 'auditStockTable')}
 
             <div className="dd-summary">
               <div className="dd-summary-card"><div className="dd-sum-label">Opening Stock</div><div className="dd-sum-val" style={{ color: '#6366f1' }}>{fmtINR(stockOB)}</div></div>
@@ -3161,31 +3426,40 @@ export default function DrilldownModal({
               <div className="dd-summary-card"><div className="dd-sum-label">Book Stock Value</div><div className={`dd-sum-val ${bookStock >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>{fmtINR(bookStock)}</div></div>
             </div>
 
-            <table className="dd-account-table" id="auditStockTable">
-              <thead>
-                <tr>
-                  <th>Stock Item / Ledger</th>
-                  <th style={{ textAlign: 'right' }}>Stock In (₹)</th>
-                  <th style={{ textAlign: 'right' }}>Stock Out (₹)</th>
-                  <th style={{ textAlign: 'right' }}>Book Value (₹)</th>
-                  <th style={{ textAlign: 'center' }}>Physical Verification</th>
-                </tr>
-              </thead>
-              <tbody>
-                {Object.entries(stockItems).sort((a, b) => (b[1].dr - b[1].cr) - (a[1].dr - a[1].cr)).map(([name, v], i) => {
-                  const bal = v.dr - v.cr;
-                  return (
-                    <tr key={i}>
-                      <td className="acct-name">{name}</td>
-                      <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(v.dr)}</td>
-                      <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{fmtINR(v.cr)}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 700 }} className={bal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>{fmtINR(bal)}</td>
-                      <td style={{ textAlign: 'center' }}><span className="audit-tag" style={{ background: '#f1f5f9', color: '#64748b' }}>Pending Count</span></td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <div style={{ fontSize: '13px', color: '#64748b', margin: '10px 0' }}>📦 Book stock values by item. Conduct physical count and compare.</div>
+
+            {stockTxns.length > 0 ? (
+              <table className="dd-account-table" id="auditStockTable">
+                <thead>
+                  <tr>
+                    <th>Stock Item</th>
+                    <th style={{ textAlign: 'right' }}>Stock In (₹)</th>
+                    <th style={{ textAlign: 'right' }}>Stock Out (₹)</th>
+                    <th style={{ textAlign: 'right' }}>Book Value (₹)</th>
+                    <th style={{ textAlign: 'center' }}>Physical Count</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(stockItems).sort((a, b) => (b[1].dr - b[1].cr) - (a[1].dr - a[1].cr)).map(([name, v], i) => {
+                    const bal = v.dr - v.cr;
+                    return (
+                      <tr key={i}>
+                        <td className="acct-name">{name}</td>
+                        <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(v.dr)}</td>
+                        <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{fmtINR(v.cr)}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 700 }} className={bal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>{fmtINR(bal)}</td>
+                        <td style={{ textAlign: 'center' }}><span className="audit-tag" style={{ background: '#f1f5f9', color: '#64748b' }}>Pending</span></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            ) : (
+              <div style={{ padding: '30px', textAlign: 'center', color: '#64748b', background: '#f8fafc', borderRadius: '8px', margin: '15px 0' }}>
+                <div style={{ fontSize: '24px', marginBottom: '8px' }}>📭</div>
+                <div>No stock transactions found in current data.</div>
+              </div>
+            )}
           </div>
         );
       }
@@ -3245,7 +3519,45 @@ export default function DrilldownModal({
     }
 
     if (type === 'audit') {
-      return <><span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> → <strong>Audit Module Suite</strong></>;
+      if (!auditSubView) {
+        return <><span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> → <strong>Audit</strong></>;
+      }
+      const titles = {
+        bank: 'Bank Reconciliation',
+        sales: 'Sales vs GSTR-1',
+        purchase: 'Purchase Audit',
+        cash: 'Cash Verification',
+        tds: 'TDS/TCS Compliance',
+        stock: 'Stock Audit',
+        distexp: 'District Expenditure'
+      };
+      if (auditPartyView) {
+        const parentLabel = auditSubView === 'distexp' ? 'District Expenditure' : 'Purchase Audit';
+        return (
+          <>
+            <span onClick={() => { setAuditSubView(null); setAuditPartyView(null); setAuditVerifyReportFilter(null); }} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Audit</span> →{' '}
+            <span onClick={() => setAuditPartyView(null)} style={{ cursor: 'pointer', textDecoration: 'underline', color: '#60a5fa' }}>{parentLabel}</span> →{' '}
+            <strong>{auditPartyView.partyName}</strong>
+          </>
+        );
+      }
+      if (auditVerifyReportFilter) {
+        const parentLabel = auditSubView === 'distexp' ? 'District Expenditure Audit' : 'Purchase Audit';
+        const statusLabels = { verified: '✅ Verified', observation: '🔍 Observation', nongenuine: '❌ Non Genuine', pending: '⏳ Pending' };
+        return (
+          <>
+            <span onClick={() => { setAuditSubView(null); setAuditPartyView(null); setAuditVerifyReportFilter(null); }} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Audit</span> →{' '}
+            <span onClick={() => setAuditVerifyReportFilter(null)} style={{ cursor: 'pointer', textDecoration: 'underline' }}>{parentLabel}</span> →{' '}
+            <strong>{statusLabels[auditVerifyReportFilter.filterStatus]}</strong>
+          </>
+        );
+      }
+      return (
+        <>
+          <span onClick={() => { setAuditSubView(null); setAuditPartyView(null); setAuditVerifyReportFilter(null); }} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Audit</span> →{' '}
+          <strong>{titles[auditSubView] || 'Audit Module'}</strong>
+        </>
+      );
     }
 
     if (ledger) {
@@ -3287,7 +3599,31 @@ export default function DrilldownModal({
       if (reportType === 'working' || reportType === 'unitWorking') return '📊 Unit Wise Working Capital Report';
     }
 
-    if (type === 'audit') return '🔍 Audit Verification & Reconciliation Suite';
+    if (type === 'audit') {
+      if (!auditSubView) return 'Audit Module';
+      if (auditSubView === 'bank') return 'Bank Reconciliation';
+      if (auditSubView === 'sales') return 'Sales vs GSTR-1 Audit';
+      if (auditSubView === 'purchase') {
+        if (auditPartyView) return auditPartyView.partyName || 'Party Transactions';
+        if (auditVerifyReportFilter) {
+          const statusLabels = { verified: '✅ Verified', observation: '🔍 Observation', nongenuine: '❌ Non Genuine', pending: '⏳ Pending' };
+          return `${statusLabels[auditVerifyReportFilter.filterStatus]} — Report`;
+        }
+        return 'Purchase Audit';
+      }
+      if (auditSubView === 'cash') return 'Cash Verification';
+      if (auditSubView === 'tds') return 'TDS/TCS Compliance';
+      if (auditSubView === 'stock') return 'Stock Audit';
+      if (auditSubView === 'distexp') {
+        if (auditPartyView) return auditPartyView.partyName || 'Party Transactions';
+        if (auditVerifyReportFilter) {
+          const statusLabels = { verified: '✅ Verified', observation: '🔍 Observation', nongenuine: '❌ Non Genuine', pending: '⏳ Pending' };
+          return `${statusLabels[auditVerifyReportFilter.filterStatus]} — Report`;
+        }
+        return 'District Expenditure Audit';
+      }
+      return 'Audit Module';
+    }
 
     return ledger || category || 'Financial Drilldown';
   };
