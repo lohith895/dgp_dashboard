@@ -329,6 +329,7 @@ export default function Login() {
 
                 <form onSubmit={handleSubmit}>
                     <label
+                        htmlFor="email"
                         style={{
                             display: "block",
                             marginBottom: "7px",
@@ -339,6 +340,7 @@ export default function Login() {
                     </label>
 
                     <input
+                        id="email"
                         type="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
@@ -356,6 +358,7 @@ export default function Login() {
                     />
 
                     <label
+                        htmlFor="password"
                         style={{
                             display: "block",
                             marginBottom: "7px",
@@ -366,6 +369,7 @@ export default function Login() {
                     </label>
 
                     <input
+                        id="password"
                         type="password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}

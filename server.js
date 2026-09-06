@@ -23,9 +23,10 @@ const fs = require("fs");
 const path = require("path");
 
 // ===== DB & AUTH =====
-const connectDB   = require("./server/db/database");
-const authRoutes  = require("./server/routes/auth");
-const adminRoutes = require("./server/routes/admin");
+const connectDB    = require("./server/db/database");
+const authRoutes   = require("./server/routes/auth");
+const adminRoutes  = require("./server/routes/admin");
+const assetsRoutes = require("./server/routes/assets");
 
 const Unit = require("./server/models/Unit");
 const { authenticate } = require("./server/middleware/auth");
@@ -75,9 +76,10 @@ app.use((req, res, next) => {
     next();
 });
 
-// ===== AUTH & ADMIN ROUTES =====
+// ===== AUTH, ADMIN & ASSET ROUTES =====
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/assets", assetsRoutes);
 
 // ===== SERVE STATIC FILES (from Public folder) =====
 app.use(express.static(path.join(__dirname, "Public")));

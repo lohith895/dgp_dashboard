@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import UnitUserModal from './UnitUserModal';
 
-export default function Header({ lastUpdated, connected }) {
+export default function Header({ lastUpdated, connected, onOpenAssetMaster }) {
   const { user, logout } = useAuth();
   const [unitModalOpen, setUnitModalOpen] = useState(false);
 
@@ -40,6 +40,27 @@ export default function Header({ lastUpdated, connected }) {
             📍 Unit: {user.unitName}
           </div>
         )}
+
+        <button
+          id="assetMasterBtn"
+          onClick={onOpenAssetMaster}
+          style={{
+            background: '#059669',
+            color: '#ffffff',
+            border: 'none',
+            padding: '8px 14px',
+            borderRadius: '8px',
+            fontSize: '13px',
+            fontWeight: 600,
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            boxShadow: '0 2px 4px rgba(5,150,105,0.2)'
+          }}
+        >
+          🏛️ Asset Level Master
+        </button>
 
         {isAdmin && (
           <button

@@ -15,9 +15,11 @@ import CashBankBalances from './components/CashBankBalances';
 import UnitComparison from './components/UnitComparison';
 import LedgerTable from './components/LedgerTable';
 import DrilldownModal from './components/DrilldownModal';
+import AssetMasterModal from './components/AssetMasterModal';
 
 function TallyDashboard() {
   const { token, logout } = useAuth();
+  const [assetMasterShow, setAssetMasterShow] = useState(false);
 
   // Data State
   const [rawData, setRawData] = useState([]);
@@ -392,7 +394,11 @@ function TallyDashboard() {
 
   return (
     <div>
-      <Header lastUpdated={lastUpdated} connected={liveConnected} />
+      <Header
+        lastUpdated={lastUpdated}
+        connected={liveConnected}
+        onOpenAssetMaster={() => setAssetMasterShow(true)}
+      />
 
       <TallyBar
         connected={liveConnected}
@@ -471,6 +477,13 @@ function TallyDashboard() {
         computeKPIs={computeKPIs}
         rawData={rawData}
         openingBalances={openingBalances}
+      />
+
+      <AssetMasterModal
+        show={assetMasterShow}
+        onClose={() => setAssetMasterShow(false)}
+        units={units}
+        rawData={rawData}
       />
     </div>
   );
