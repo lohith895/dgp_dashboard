@@ -81,8 +81,18 @@ app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/assets", assetsRoutes);
 
-// ===== SERVE STATIC FILES (from Public folder) =====
-app.use(express.static(path.join(__dirname, "Public")));
+// ===== SERVE STATIC FILES (from Public folder with UTF-8 charset) =====
+app.use(express.static(path.join(__dirname, "Public"), {
+  setHeaders: (res, filePath) => {
+    if (filePath.endsWith('.js')) {
+      res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+    } else if (filePath.endsWith('.html')) {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    } else if (filePath.endsWith('.css')) {
+      res.setHeader('Content-Type', 'text/css; charset=utf-8');
+    }
+  }
+}));
 
 // ===== XML PARSER (same simple config as your working version) =====
 const parser = new XMLParser();

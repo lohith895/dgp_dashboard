@@ -13,27 +13,32 @@ export default function Filters({
   setFilterTo,
   onReset,
   onPrevDay,
-  onNextDay
+  onNextDay,
+  user
 }) {
+  const isIndividualUnitUser = user && user.unitName && user.accountType !== 'admin' && user.role !== 'admin';
+
   return (
     <div className="filters">
-      <div className="filter-group">
-        <label>Unit</label>
-        <select
-          id="filterUnit"
-          value={filterUnit}
-          onChange={(e) => setFilterUnit(e.target.value)}
-        >
-          <option value="All">All Units</option>
-          {units
-            .filter((u) => u && String(u).trim().toUpperCase() !== 'CITY POLICE SERVICE STATION')
-            .map((u) => (
-              <option key={u} value={u}>
-                {u}
-              </option>
-            ))}
-        </select>
-      </div>
+      {!isIndividualUnitUser && (
+        <div className="filter-group">
+          <label>Unit</label>
+          <select
+            id="filterUnit"
+            value={filterUnit}
+            onChange={(e) => setFilterUnit(e.target.value)}
+          >
+            <option value="All">All Units</option>
+            {units
+              .filter((u) => u && String(u).trim().toUpperCase() !== 'CITY POLICE SERVICE STATION')
+              .map((u) => (
+                <option key={u} value={u}>
+                  {u}
+                </option>
+              ))}
+          </select>
+        </div>
+      )}
 
       <div className="filter-group">
         <label>Asset</label>

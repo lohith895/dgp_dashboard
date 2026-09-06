@@ -18,7 +18,10 @@ import DrilldownModal from './components/DrilldownModal';
 import AssetMasterModal from './components/AssetMasterModal';
 
 function TallyDashboard() {
-  const { token, logout } = useAuth();
+  const { user, token, logout } = useAuth();
+  const isAdmin = user && (user.accountType === 'admin' || user.role === 'admin' || ['super_admin', 'admin'].includes(user.role));
+  const isIndividualUnitUser = user && user.unitName && !isAdmin;
+
   const [assetMasterShow, setAssetMasterShow] = useState(false);
 
   // Data State
@@ -35,12 +38,19 @@ function TallyDashboard() {
   const [lastModTime, setLastModTime] = useState(0);
 
   // Filter States
-  const [filterUnit, setFilterUnit] = useState('All');
+  const [filterUnit, setFilterUnit] = useState(isIndividualUnitUser ? user.unitName : 'All');
   const [filterActivity, setFilterActivity] = useState('All');
   const [filterFrom, setFilterFrom] = useState('2025-04-01');
   const [filterTo, setFilterTo] = useState('2026-03-31');
   const [activeMonth, setActiveMonth] = useState(null);
   const [fySelect, setFySelect] = useState('2025-26');
+
+  // Auto-sync filterUnit if unit user logs in
+  useEffect(() => {
+    if (isIndividualUnitUser && user?.unitName) {
+      setFilterUnit(user.unitName);
+    }
+  }, [isIndividualUnitUser, user?.unitName]);
 
   // Chart & Comparison State
   const [chartPeriod, setChartPeriod] = useState('day');
@@ -299,7 +309,7 @@ function TallyDashboard() {
 
   // Filter actions
   const handleResetFilters = () => {
-    setFilterUnit('All');
+    setFilterUnit(isIndividualUnitUser ? user.unitName : 'All');
     setFilterActivity('All');
     setFilterFrom('2025-04-01');
     setFilterTo('2025-04-10');
@@ -421,6 +431,7 @@ function TallyDashboard() {
         onReset={handleResetFilters}
         onPrevDay={handlePrevDay}
         onNextDay={handleNextDay}
+        user={user}
       />
 
       <MonthRow
@@ -453,17 +464,19 @@ function TallyDashboard() {
           onOpenBalanceDrilldown={handleOpenBalanceDrilldown}
         />
 
-        <UnitComparison
-          rawData={rawData}
-          units={units}
-          cmpUnit1={cmpUnit1}
-          setCmpUnit1={setCmpUnit1}
-          cmpUnit2={cmpUnit2}
-          setCmpUnit2={setCmpUnit2}
-          filterFrom={filterFrom}
-          filterTo={filterTo}
-          computeUnitKPIs={computeUnitKPIs}
-        />
+        {!isIndividualUnitUser && (
+          <UnitComparison
+            rawData={rawData}
+            units={units}
+            cmpUnit1={cmpUnit1}
+            setCmpUnit1={setCmpUnit1}
+            cmpUnit2={cmpUnit2}
+            setCmpUnit2={setCmpUnit2}
+            filterFrom={filterFrom}
+            filterTo={filterTo}
+            computeUnitKPIs={computeUnitKPIs}
+          />
+        )}
 
         <LedgerTable filteredData={filteredData} />
       </div>
