@@ -31,11 +31,15 @@ const AssetMasterSchema = new mongoose.Schema(
         landDocuments: { type: String, default: "", trim: true },
         leaseAgreement: { type: String, default: "", trim: true },
 
-        // Land Details & Location Mapping
+        // Land Details & Location Mapping (Geo Locator)
         landDetails: {
             surveyNo: { type: String, default: "", trim: true },
             measure: { type: String, default: "", trim: true },
             heldBy: { type: String, default: "", trim: true },
+            latitude: { type: String, default: "", trim: true },
+            longitude: { type: String, default: "", trim: true },
+            geoAddress: { type: String, default: "", trim: true },
+            geoLink: { type: String, default: "", trim: true },
             borders: {
                 north: { type: String, default: "", trim: true },
                 south: { type: String, default: "", trim: true },

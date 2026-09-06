@@ -276,34 +276,36 @@ export default function DrilldownModal({
 
           <div className="dd-row-count">{filteredRows.length} units listed</div>
 
-          <table className="dd-account-table" id="ddBalUnitTable">
-            <thead>
-              <tr>
-                <th>Unit Name</th>
-                <th style={{ textAlign: 'right' }}>Opening Bal (₹)</th>
-                <th style={{ textAlign: 'right' }}>Total Inflow (₹)</th>
-                <th style={{ textAlign: 'right' }}>Total Outflow (₹)</th>
-                <th style={{ textAlign: 'right' }}>Closing Bal (₹)</th>
-                <th style={{ textAlign: 'center' }}>Accounts</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredRows.map((r, idx) => (
-                <tr key={idx} onClick={() => pushState({ type: 'balUnitAssets', balType, unit: r.name })}>
-                  <td className="acct-name">{r.name} →</td>
-                  <td style={{ textAlign: 'right' }} className={r.ob >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                    {r.ob !== 0 ? fmtINR(r.ob) : '-'}
-                  </td>
-                  <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
-                  <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
-                  <td style={{ textAlign: 'right', fontWeight: 700 }} className={r.bal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                    {fmtINR(r.bal)}
-                  </td>
-                  <td style={{ textAlign: 'center' }}>{r.acctCount}</td>
+          <div className="dd-table-container">
+            <table className="dd-account-table" id="ddBalUnitTable">
+              <thead>
+                <tr>
+                  <th>Unit Name</th>
+                  <th style={{ textAlign: 'right' }}>Opening Bal (₹)</th>
+                  <th style={{ textAlign: 'right' }}>Total Inflow (₹)</th>
+                  <th style={{ textAlign: 'right' }}>Total Outflow (₹)</th>
+                  <th style={{ textAlign: 'right' }}>Closing Bal (₹)</th>
+                  <th style={{ textAlign: 'center' }}>Accounts</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {filteredRows.map((r, idx) => (
+                  <tr key={idx} onClick={() => pushState({ type: 'balUnitAssets', balType, unit: r.name })}>
+                    <td className="acct-name">{r.name} →</td>
+                    <td style={{ textAlign: 'right' }} className={r.ob >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                      {r.ob !== 0 ? fmtINR(r.ob) : '-'}
+                    </td>
+                    <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
+                    <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
+                    <td style={{ textAlign: 'right', fontWeight: 700 }} className={r.bal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                      {fmtINR(r.bal)}
+                    </td>
+                    <td style={{ textAlign: 'center' }}>{r.acctCount}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       );
     }
@@ -379,34 +381,36 @@ export default function DrilldownModal({
             onChange={(e) => setAccountSearch(e.target.value)}
           />
 
-          <table className="dd-account-table" id="ddBalAssetTable">
-            <thead>
-              <tr>
-                <th>Asset Name</th>
-                <th style={{ textAlign: 'right' }}>Opening Bal (₹)</th>
-                <th style={{ textAlign: 'right' }}>Inflow (₹)</th>
-                <th style={{ textAlign: 'right' }}>Outflow (₹)</th>
-                <th style={{ textAlign: 'right' }}>Closing Bal (₹)</th>
-                <th style={{ textAlign: 'center' }}>Accounts</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredRows.map((r, idx) => (
-                <tr key={idx} onClick={() => pushState({ type: 'balAssetAccounts', balType, unit, asset: r.name })}>
-                  <td className="acct-name">{r.name} →</td>
-                  <td style={{ textAlign: 'right' }} className={r.ob >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                    {r.ob !== 0 ? fmtINR(r.ob) : '-'}
-                  </td>
-                  <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
-                  <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
-                  <td style={{ textAlign: 'right', fontWeight: 700 }} className={r.bal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                    {fmtINR(r.bal)}
-                  </td>
-                  <td style={{ textAlign: 'center' }}>{r.acctCount}</td>
+          <div className="dd-table-container">
+            <table className="dd-account-table" id="ddBalAssetTable">
+              <thead>
+                <tr>
+                  <th>Asset Name</th>
+                  <th style={{ textAlign: 'right' }}>Opening Bal (₹)</th>
+                  <th style={{ textAlign: 'right' }}>Inflow (₹)</th>
+                  <th style={{ textAlign: 'right' }}>Outflow (₹)</th>
+                  <th style={{ textAlign: 'right' }}>Closing Bal (₹)</th>
+                  <th style={{ textAlign: 'center' }}>Accounts</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {filteredRows.map((r, idx) => (
+                  <tr key={idx} onClick={() => pushState({ type: 'balAssetAccounts', balType, unit, asset: r.name })}>
+                    <td className="acct-name">{r.name} →</td>
+                    <td style={{ textAlign: 'right' }} className={r.ob >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                      {r.ob !== 0 ? fmtINR(r.ob) : '-'}
+                    </td>
+                    <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
+                    <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
+                    <td style={{ textAlign: 'right', fontWeight: 700 }} className={r.bal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                      {fmtINR(r.bal)}
+                    </td>
+                    <td style={{ textAlign: 'center' }}>{r.acctCount}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       );
     }
@@ -482,34 +486,36 @@ export default function DrilldownModal({
             onChange={(e) => setAccountSearch(e.target.value)}
           />
 
-          <table className="dd-account-table" id="ddBalAcctsTable">
-            <thead>
-              <tr>
-                <th>Account Name</th>
-                <th style={{ textAlign: 'right' }}>Opening Bal (₹)</th>
-                <th style={{ textAlign: 'right' }}>Inflow (₹)</th>
-                <th style={{ textAlign: 'right' }}>Outflow (₹)</th>
-                <th style={{ textAlign: 'right' }}>Closing Bal (₹)</th>
-                <th style={{ textAlign: 'center' }}>Txns</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredRows.map((r, idx) => (
-                <tr key={idx} onClick={() => pushState({ type: 'balAccountTxns', balType, unit, asset, ledgerName: r.name })}>
-                  <td className="acct-name">{r.name} →</td>
-                  <td style={{ textAlign: 'right' }} className={r.ob >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                    {r.ob !== 0 ? fmtINR(r.ob) : '-'}
-                  </td>
-                  <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
-                  <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
-                  <td style={{ textAlign: 'right', fontWeight: 700 }} className={r.bal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                    {fmtINR(r.bal)}
-                  </td>
-                  <td style={{ textAlign: 'center' }}>{r.count}</td>
+          <div className="dd-table-container">
+            <table className="dd-account-table" id="ddBalAcctsTable">
+              <thead>
+                <tr>
+                  <th>Account Name</th>
+                  <th style={{ textAlign: 'right' }}>Opening Bal (₹)</th>
+                  <th style={{ textAlign: 'right' }}>Inflow (₹)</th>
+                  <th style={{ textAlign: 'right' }}>Outflow (₹)</th>
+                  <th style={{ textAlign: 'right' }}>Closing Bal (₹)</th>
+                  <th style={{ textAlign: 'center' }}>Txns</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {filteredRows.map((r, idx) => (
+                  <tr key={idx} onClick={() => pushState({ type: 'balAccountTxns', balType, unit, asset, ledgerName: r.name })}>
+                    <td className="acct-name">{r.name} →</td>
+                    <td style={{ textAlign: 'right' }} className={r.ob >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                      {r.ob !== 0 ? fmtINR(r.ob) : '-'}
+                    </td>
+                    <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
+                    <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
+                    <td style={{ textAlign: 'right', fontWeight: 700 }} className={r.bal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                      {fmtINR(r.bal)}
+                    </td>
+                    <td style={{ textAlign: 'center' }}>{r.count}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       );
     }
@@ -725,86 +731,88 @@ export default function DrilldownModal({
             onChange={(e) => setAccountSearch(e.target.value)}
           />
 
-          <table className="dd-account-table" id="ddUnitReportTable">
-            <thead>
-              <tr>
-                <th>Unit Name</th>
-                {rType === 'profit' && (
-                  <>
-                    <th style={{ textAlign: 'right' }}>Revenue Income (₹)</th>
-                    <th style={{ textAlign: 'right' }}>Revenue Exp (₹)</th>
-                    <th style={{ textAlign: 'right' }}>Dist Exp (₹)</th>
-                    <th style={{ textAlign: 'right' }}>Net Profit (₹)</th>
-                    <th style={{ textAlign: 'right' }}>% Share</th>
-                  </>
-                )}
-                {rType === 'networth' && (
-                  <>
-                    <th style={{ textAlign: 'right' }}>Fixed Assets (₹)</th>
-                    <th style={{ textAlign: 'right' }}>Current Assets (₹)</th>
-                    <th style={{ textAlign: 'right' }}>Liabilities (₹)</th>
-                    <th style={{ textAlign: 'right' }}>Net Worth (₹)</th>
-                    <th style={{ textAlign: 'right' }}>% Share</th>
-                  </>
-                )}
-                {rType === 'working' && (
-                  <>
-                    <th style={{ textAlign: 'right' }}>Current Assets (₹)</th>
-                    <th style={{ textAlign: 'right' }}>Current Liabilities (₹)</th>
-                    <th style={{ textAlign: 'right' }}>Working Capital (₹)</th>
-                    <th style={{ textAlign: 'right' }}>% Share</th>
-                  </>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {filteredUnits.map((item, idx) => {
-                const k = item.kpi;
-                let pctVal = null;
-                if (rType === 'profit') pctVal = totals.netProfit !== 0 ? (k.netProfit / totals.netProfit) * 100 : null;
-                else if (rType === 'networth') pctVal = totals.netWorth !== 0 ? (k.netWorth / totals.netWorth) * 100 : null;
-                else pctVal = totals.workingCapital !== 0 ? (k.workingCapital / totals.workingCapital) * 100 : null;
+          <div className="dd-table-container">
+            <table className="dd-account-table" id="ddUnitReportTable">
+              <thead>
+                <tr>
+                  <th>Unit Name</th>
+                  {rType === 'profit' && (
+                    <>
+                      <th style={{ textAlign: 'right' }}>Revenue Income (₹)</th>
+                      <th style={{ textAlign: 'right' }}>Revenue Exp (₹)</th>
+                      <th style={{ textAlign: 'right' }}>Dist Exp (₹)</th>
+                      <th style={{ textAlign: 'right' }}>Net Profit (₹)</th>
+                      <th style={{ textAlign: 'right' }}>% Share</th>
+                    </>
+                  )}
+                  {rType === 'networth' && (
+                    <>
+                      <th style={{ textAlign: 'right' }}>Fixed Assets (₹)</th>
+                      <th style={{ textAlign: 'right' }}>Current Assets (₹)</th>
+                      <th style={{ textAlign: 'right' }}>Liabilities (₹)</th>
+                      <th style={{ textAlign: 'right' }}>Net Worth (₹)</th>
+                      <th style={{ textAlign: 'right' }}>% Share</th>
+                    </>
+                  )}
+                  {rType === 'working' && (
+                    <>
+                      <th style={{ textAlign: 'right' }}>Current Assets (₹)</th>
+                      <th style={{ textAlign: 'right' }}>Current Liabilities (₹)</th>
+                      <th style={{ textAlign: 'right' }}>Working Capital (₹)</th>
+                      <th style={{ textAlign: 'right' }}>% Share</th>
+                    </>
+                  )}
+                </tr>
+              </thead>
+              <tbody>
+                {filteredUnits.map((item, idx) => {
+                  const k = item.kpi;
+                  let pctVal = null;
+                  if (rType === 'profit') pctVal = totals.netProfit !== 0 ? (k.netProfit / totals.netProfit) * 100 : null;
+                  else if (rType === 'networth') pctVal = totals.netWorth !== 0 ? (k.netWorth / totals.netWorth) * 100 : null;
+                  else pctVal = totals.workingCapital !== 0 ? (k.workingCapital / totals.workingCapital) * 100 : null;
 
-                return (
-                  <tr key={idx} onClick={() => pushState({ type: 'unitAssets', reportType: rType, unit: item.unit })}>
-                    <td className="acct-name">{item.unit} →</td>
-                    {rType === 'profit' && (
-                      <>
-                        <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(k.revIncome)}</td>
-                        <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{fmtINR(k.revExp)}</td>
-                        <td style={{ textAlign: 'right', color: '#e11d48', fontWeight: 600 }}>{fmtINR(k.distExp)}</td>
-                        <td style={{ textAlign: 'right', fontWeight: 700 }} className={k.netProfit >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                          {fmtINR(k.netProfit)}
-                        </td>
-                      </>
-                    )}
-                    {rType === 'networth' && (
-                      <>
-                        <td style={{ textAlign: 'right', color: '#8b5cf6', fontWeight: 600 }}>{fmtINR(k.capExp)}</td>
-                        <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(k.curAssets)}</td>
-                        <td style={{ textAlign: 'right', color: '#d97706', fontWeight: 600 }}>{fmtINR(k.capFunds)}</td>
-                        <td style={{ textAlign: 'right', fontWeight: 700 }} className={k.netWorth >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                          {fmtINR(k.netWorth)}
-                        </td>
-                      </>
-                    )}
-                    {rType === 'working' && (
-                      <>
-                        <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(k.curAssets)}</td>
-                        <td style={{ textAlign: 'right', color: '#d97706', fontWeight: 600 }}>{fmtINR(k.curLiab)}</td>
-                        <td style={{ textAlign: 'right', fontWeight: 700 }} className={k.workingCapital >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                          {fmtINR(k.workingCapital)}
-                        </td>
-                      </>
-                    )}
-                    <td style={{ textAlign: 'right', color: '#6366f1', fontWeight: 600 }}>
-                      {pctVal !== null ? pctVal.toFixed(1) + '%' : '—'}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                  return (
+                    <tr key={idx} onClick={() => pushState({ type: 'unitAssets', reportType: rType, unit: item.unit })}>
+                      <td className="acct-name">{item.unit} →</td>
+                      {rType === 'profit' && (
+                        <>
+                          <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(k.revIncome)}</td>
+                          <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{fmtINR(k.revExp)}</td>
+                          <td style={{ textAlign: 'right', color: '#e11d48', fontWeight: 600 }}>{fmtINR(k.distExp)}</td>
+                          <td style={{ textAlign: 'right', fontWeight: 700 }} className={k.netProfit >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                            {fmtINR(k.netProfit)}
+                          </td>
+                        </>
+                      )}
+                      {rType === 'networth' && (
+                        <>
+                          <td style={{ textAlign: 'right', color: '#8b5cf6', fontWeight: 600 }}>{fmtINR(k.capExp)}</td>
+                          <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(k.curAssets)}</td>
+                          <td style={{ textAlign: 'right', color: '#d97706', fontWeight: 600 }}>{fmtINR(k.capFunds)}</td>
+                          <td style={{ textAlign: 'right', fontWeight: 700 }} className={k.netWorth >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                            {fmtINR(k.netWorth)}
+                          </td>
+                        </>
+                      )}
+                      {rType === 'working' && (
+                        <>
+                          <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(k.curAssets)}</td>
+                          <td style={{ textAlign: 'right', color: '#d97706', fontWeight: 600 }}>{fmtINR(k.curLiab)}</td>
+                          <td style={{ textAlign: 'right', fontWeight: 700 }} className={k.workingCapital >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                            {fmtINR(k.workingCapital)}
+                          </td>
+                        </>
+                      )}
+                      <td style={{ textAlign: 'right', color: '#6366f1', fontWeight: 600 }}>
+                        {pctVal !== null ? pctVal.toFixed(1) + '%' : '—'}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       );
     }
@@ -1128,22 +1136,22 @@ export default function DrilldownModal({
     if (type === 'category' && (category === 'Net Profit' || category === 'Income & Expenditure')) {
       const kpis = computeKPIs ? computeKPIs(data) : { revIncome: 0, revExp: 0, distExp: 0, netProfit: 0 };
 
-      // Group data by Asset
-      const assetMap = {};
+      // Group data by Unit
+      const unitMap = {};
       data.forEach((r) => {
-        const a = r.as || r.at || 'General Asset';
-        if (!assetMap[a]) {
-          assetMap[a] = { revIncome: 0, revExp: 0, distExp: 0, count: 0 };
+        const u = r.u || 'Unassigned Unit';
+        if (!unitMap[u]) {
+          unitMap[u] = { revIncome: 0, revExp: 0, distExp: 0, count: 0 };
         }
-        assetMap[a].count++;
-        if (r.cat === 'Revenue Income') assetMap[a].revIncome += r.cr;
-        else if (r.cat === 'Revenue Expenditure') assetMap[a].revExp += r.dr;
-        else if (r.cat === 'District Expenditure') assetMap[a].distExp += r.dr;
+        unitMap[u].count++;
+        if (r.cat === 'Revenue Income') unitMap[u].revIncome += r.cr;
+        else if (r.cat === 'Revenue Expenditure') unitMap[u].revExp += r.dr;
+        else if (r.cat === 'District Expenditure') unitMap[u].distExp += r.dr;
       });
 
-      const assetList = Object.keys(assetMap).sort();
-      const filteredAssets = assetList.filter((a) =>
-        a.toLowerCase().includes(accountSearch.toLowerCase())
+      const unitList = Object.keys(unitMap).sort();
+      const filteredUnits = unitList.filter((u) =>
+        u.toLowerCase().includes(accountSearch.toLowerCase())
       );
 
       return (
@@ -1169,7 +1177,128 @@ export default function DrilldownModal({
             </div>
           </div>
 
-          {renderExportToolbar('Asset Wise Income & Expenditure Breakdown', 'ddAssetIncomeExpTable')}
+          {renderExportToolbar('Unit Wise Income & Expenditure Breakdown', 'ddUnitIncomeExpTable')}
+
+          <input
+            type="text"
+            className="dd-search"
+            placeholder="Search units..."
+            value={accountSearch}
+            onChange={(e) => setAccountSearch(e.target.value)}
+          />
+
+          <div className="dd-row-count">{filteredUnits.length} units listed (click any unit row to view asset breakdown)</div>
+
+          <div className="dd-table-container">
+            <table className="dd-account-table" id="ddUnitIncomeExpTable">
+              <thead>
+                <tr>
+                  <th>Unit Name</th>
+                  <th style={{ textAlign: 'right' }}>Revenue Income (₹)</th>
+                  <th style={{ textAlign: 'right' }}>Revenue Exp (₹)</th>
+                  <th style={{ textAlign: 'right' }}>Dist Exp (₹)</th>
+                  <th style={{ textAlign: 'right' }}>Net Income / Profit (₹)</th>
+                  <th style={{ textAlign: 'center' }}>Txns</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredUnits.map((u, idx) => {
+                  const item = unitMap[u];
+                  const net = item.revIncome - item.revExp - item.distExp;
+                  return (
+                    <tr
+                      key={idx}
+                      style={{ cursor: 'pointer' }}
+                      onClick={() => pushState({ type: 'incExpUnitAssets', unit: u })}
+                    >
+                      <td className="acct-name">{u} →</td>
+                      <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(item.revIncome)}</td>
+                      <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{fmtINR(item.revExp)}</td>
+                      <td style={{ textAlign: 'right', color: '#e11d48', fontWeight: 600 }}>{fmtINR(item.distExp)}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 700 }} className={net >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                        {fmtINR(net)}
+                      </td>
+                      <td style={{ textAlign: 'center' }}>{item.count}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      );
+    }
+
+    if (type === 'incExpUnitAssets') {
+      const selectedUnit = currentView.unit;
+      const unitData = data.filter((r) => (r.u || 'Unassigned Unit') === selectedUnit);
+
+      let unitRevInc = 0, unitRevExp = 0, unitDistExp = 0;
+      const assetMap = {};
+
+      unitData.forEach((r) => {
+        const a = r.as || r.at || 'General Asset';
+        if (!assetMap[a]) {
+          assetMap[a] = { revIncome: 0, revExp: 0, distExp: 0, count: 0 };
+        }
+        assetMap[a].count++;
+        if (r.cat === 'Revenue Income') {
+          assetMap[a].revIncome += r.cr;
+          unitRevInc += r.cr;
+        } else if (r.cat === 'Revenue Expenditure') {
+          assetMap[a].revExp += r.dr;
+          unitRevExp += r.dr;
+        } else if (r.cat === 'District Expenditure') {
+          assetMap[a].distExp += r.dr;
+          unitDistExp += r.dr;
+        }
+      });
+
+      const unitNetProfit = unitRevInc - unitRevExp - unitDistExp;
+      const assetList = Object.keys(assetMap).sort();
+      const filteredAssets = assetList.filter((a) =>
+        a.toLowerCase().includes(accountSearch.toLowerCase())
+      );
+
+      return (
+        <div>
+          <button
+            className="dd-back-btn"
+            onClick={() => {
+              if (history.length > 0) {
+                const prev = history[history.length - 1];
+                setHistory(history.slice(0, -1));
+                setCurrentView(prev);
+              } else {
+                setCurrentView({ type: 'category', category: 'Net Profit' });
+              }
+            }}
+          >
+            ← Back to Unit Wise Income & Expenditure
+          </button>
+
+          <div className="dd-summary">
+            <div className="dd-summary-card">
+              <div className="dd-sum-label">Unit Name</div>
+              <div className="dd-sum-val" style={{ fontSize: '14px', color: '#1e293b' }}>{selectedUnit}</div>
+            </div>
+            <div className="dd-summary-card">
+              <div className="dd-sum-label">Revenue Income</div>
+              <div className="dd-sum-val dd-bal-positive">{fmtINR(unitRevInc)}</div>
+            </div>
+            <div className="dd-summary-card">
+              <div className="dd-sum-label">Total Expenditure</div>
+              <div className="dd-sum-val dd-bal-negative">{fmtINR(unitRevExp + unitDistExp)}</div>
+            </div>
+            <div className="dd-summary-card">
+              <div className="dd-sum-label">Unit Net Profit / Income</div>
+              <div className={`dd-sum-val ${unitNetProfit >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '24px' }}>
+                {fmtINR(unitNetProfit)}
+              </div>
+            </div>
+          </div>
+
+          {renderExportToolbar(`${selectedUnit} - Asset Wise Income & Expenditure`, 'ddAssetIncomeExpTable')}
 
           <input
             type="text"
@@ -1181,48 +1310,53 @@ export default function DrilldownModal({
 
           <div className="dd-row-count">{filteredAssets.length} assets listed (click any asset row to view transactions)</div>
 
-          <table className="dd-account-table" id="ddAssetIncomeExpTable">
-            <thead>
-              <tr>
-                <th>Asset Name</th>
-                <th style={{ textAlign: 'right' }}>Revenue Income (₹)</th>
-                <th style={{ textAlign: 'right' }}>Revenue Exp (₹)</th>
-                <th style={{ textAlign: 'right' }}>Dist Exp (₹)</th>
-                <th style={{ textAlign: 'right' }}>Net Income / Profit (₹)</th>
-                <th style={{ textAlign: 'center' }}>Txns</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredAssets.map((a, idx) => {
-                const item = assetMap[a];
-                const net = item.revIncome - item.revExp - item.distExp;
-                return (
-                  <tr
-                    key={idx}
-                    style={{ cursor: 'pointer' }}
-                    onClick={() => pushState({ type: 'assetWiseTransactions', asset: a })}
-                  >
-                    <td className="acct-name">{a} →</td>
-                    <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(item.revIncome)}</td>
-                    <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{fmtINR(item.revExp)}</td>
-                    <td style={{ textAlign: 'right', color: '#e11d48', fontWeight: 600 }}>{fmtINR(item.distExp)}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700 }} className={net >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                      {fmtINR(net)}
-                    </td>
-                    <td style={{ textAlign: 'center' }}>{item.count}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="dd-table-container">
+            <table className="dd-account-table" id="ddAssetIncomeExpTable">
+              <thead>
+                <tr>
+                  <th>Asset Name</th>
+                  <th style={{ textAlign: 'right' }}>Revenue Income (₹)</th>
+                  <th style={{ textAlign: 'right' }}>Revenue Exp (₹)</th>
+                  <th style={{ textAlign: 'right' }}>Dist Exp (₹)</th>
+                  <th style={{ textAlign: 'right' }}>Net Income / Profit (₹)</th>
+                  <th style={{ textAlign: 'center' }}>Txns</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredAssets.map((a, idx) => {
+                  const item = assetMap[a];
+                  const net = item.revIncome - item.revExp - item.distExp;
+                  return (
+                    <tr
+                      key={idx}
+                      style={{ cursor: 'pointer' }}
+                      onClick={() => pushState({ type: 'assetWiseTransactions', unit: selectedUnit, asset: a })}
+                    >
+                      <td className="acct-name">{a} →</td>
+                      <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(item.revIncome)}</td>
+                      <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{fmtINR(item.revExp)}</td>
+                      <td style={{ textAlign: 'right', color: '#e11d48', fontWeight: 600 }}>{fmtINR(item.distExp)}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 700 }} className={net >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                        {fmtINR(net)}
+                      </td>
+                      <td style={{ textAlign: 'center' }}>{item.count}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       );
     }
 
     if (type === 'assetWiseTransactions') {
       const selectedAsset = currentView.asset;
+      const selectedUnit = currentView.unit;
       const assetTxns = data.filter(
-        (r) => (r.as || r.at || 'General Asset') === selectedAsset
+        (r) =>
+          (!selectedUnit || (r.u || 'Unassigned Unit') === selectedUnit) &&
+          (r.as || r.at || 'General Asset') === selectedAsset
       );
       assetTxns.sort((a, b) => a.d.localeCompare(b.d));
 
@@ -1250,15 +1384,23 @@ export default function DrilldownModal({
                 const prev = history[history.length - 1];
                 setHistory(history.slice(0, -1));
                 setCurrentView(prev);
+              } else if (selectedUnit) {
+                setCurrentView({ type: 'incExpUnitAssets', unit: selectedUnit });
               } else {
                 setCurrentView({ type: 'category', category: 'Net Profit' });
               }
             }}
           >
-            ← Back to Asset Wise Income &amp; Expenditure
+            ← Back to {selectedUnit ? `${selectedUnit} Assets` : 'Asset Wise Income & Expenditure'}
           </button>
 
           <div className="dd-summary">
+            {selectedUnit && (
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">Unit Name</div>
+                <div className="dd-sum-val" style={{ fontSize: '14px', color: '#1e293b' }}>{selectedUnit}</div>
+              </div>
+            )}
             <div className="dd-summary-card">
               <div className="dd-sum-label">Asset Name</div>
               <div className="dd-sum-val" style={{ fontSize: '14px', color: '#1e293b' }}>{selectedAsset}</div>
@@ -1291,41 +1433,43 @@ export default function DrilldownModal({
 
           <div className="dd-row-count">{filteredTxns.length} transactions for {selectedAsset}</div>
 
-          <table className="dd-txn-table" id="ddAssetTxnTable">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Unit</th>
-                <th>Main Head</th>
-                <th>Sub Head</th>
-                <th>Ledger Account</th>
-                <th>Voucher Type</th>
-                <th style={{ textAlign: 'right' }}>Debit (₹)</th>
-                <th style={{ textAlign: 'right' }}>Credit (₹)</th>
-                <th style={{ textAlign: 'right' }}>Running Bal (₹)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredTxns.map((r, i) => {
-                runBal += r.dr - r.cr;
-                return (
-                  <tr key={i}>
-                    <td>{formatDate(r.d)}</td>
-                    <td>{r.u}</td>
-                    <td>{r.mh}</td>
-                    <td>{r.sh}</td>
-                    <td className="acct-name">{r.lg}</td>
-                    <td>{r.vt}</td>
-                    <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
-                    <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700, color: runBal >= 0 ? '#059669' : '#dc2626' }}>
-                      {fmtINR(runBal)}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="dd-table-container">
+            <table className="dd-txn-table" id="ddAssetTxnTable">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Unit</th>
+                  <th>Main Head</th>
+                  <th>Sub Head</th>
+                  <th>Ledger Account</th>
+                  <th>Voucher Type</th>
+                  <th style={{ textAlign: 'right' }}>Debit (₹)</th>
+                  <th style={{ textAlign: 'right' }}>Credit (₹)</th>
+                  <th style={{ textAlign: 'right' }}>Running Bal (₹)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredTxns.map((r, i) => {
+                  runBal += r.dr - r.cr;
+                  return (
+                    <tr key={i}>
+                      <td>{formatDate(r.d)}</td>
+                      <td>{r.u}</td>
+                      <td>{r.mh}</td>
+                      <td>{r.sh}</td>
+                      <td className="acct-name">{r.lg}</td>
+                      <td>{r.vt}</td>
+                      <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
+                      <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 700, color: runBal >= 0 ? '#059669' : '#dc2626' }}>
+                        {fmtINR(runBal)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       );
     }
@@ -1785,10 +1929,104 @@ export default function DrilldownModal({
     }
 
     // -----------------------------------------------------------------------
+    // -----------------------------------------------------------------------
     // VIEW 5: COMPLETE AUDIT MODULE SUITE (7 AUDIT SUITES)
     // -----------------------------------------------------------------------
 
     if (type === 'audit') {
+      // Helper: extract UTR/ref numbers from text
+      const extractUTR = (text) => {
+        if (!text) return '';
+        const s = String(text);
+        let m = s.match(/UTR[:\s]*([A-Z0-9]{12,22})/i);
+        if (m) return m[1];
+        m = s.match(/(?:ref|reference|txn|trans)[:\s#]*([A-Z0-9]{8,22})/i);
+        if (m) return m[1];
+        m = s.match(/(?:IMPS|NEFT|RTGS)[\/\-\s]*([A-Z0-9]{10,22})/i);
+        if (m) return m[1];
+        m = s.match(/\b(\d{12,22})\b/);
+        if (m) return m[1];
+        return '';
+      };
+
+      // Helper: extract UPI ID from text
+      const extractUPI = (text) => {
+        if (!text) return '';
+        const s = String(text);
+        const m = s.match(/([a-zA-Z0-9._-]+@[a-zA-Z]{2,})/);
+        return m ? m[1] : '';
+      };
+
+      const formatMonthLabel = (ym) => {
+        if (!ym) return '';
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const parts = ym.split('-');
+        if (parts.length < 2) return ym;
+        return months[parseInt(parts[1]) - 1] + '-' + parts[0];
+      };
+
+      const parseMonthStr = (s) => {
+        if (!s) return null;
+        s = String(s).trim();
+        const monthNames = { jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12', january: '01', february: '02', march: '03', april: '04', june: '06', july: '07', august: '08', september: '09', october: '10', november: '11', december: '12' };
+        let m = s.match(/^(\d{4})-(\d{2})$/);
+        if (m) return m[1] + '-' + m[2];
+        m = s.match(/^(\d{2})[-\/](\d{4})$/);
+        if (m) return m[2] + '-' + m[1];
+        m = s.match(/^([a-zA-Z]+)[-\s](\d{4})$/);
+        if (m) { const mn = monthNames[m[1].toLowerCase()]; if (mn) return m[2] + '-' + mn; }
+        m = s.match(/^([a-zA-Z]+)[-\s](\d{2})$/);
+        if (m) { const mn = monthNames[m[1].toLowerCase()]; if (mn) return '20' + m[2] + '-' + mn; }
+        m = s.match(/^(\d{4})[-\s]([a-zA-Z]+)$/);
+        if (m) { const mn = monthNames[m[2].toLowerCase()]; if (mn) return m[1] + '-' + mn; }
+        return null;
+      };
+
+      const parseDateToYM = (d) => {
+        if (!d) return null;
+        if (d instanceof Date && !isNaN(d)) {
+          return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+        }
+        const s = String(d).trim();
+        let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (m) return m[1] + '-' + m[2];
+        m = s.match(/^(\d{2})[-\/](\d{2})[-\/](\d{4})/);
+        if (m) return m[3] + '-' + m[2];
+        m = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
+        if (m && parseInt(m[2]) <= 12) return m[3] + '-' + String(m[2]).padStart(2, '0');
+        return null;
+      };
+
+      const downloadGSTR1Template = () => {
+        const XLSX = window.XLSX;
+        if (!XLSX) {
+          alert("XLSX library not loaded yet.");
+          return;
+        }
+        const wb = XLSX.utils.book_new();
+        const summaryData = [
+          ['Month', 'Taxable Value', 'IGST', 'CGST', 'SGST', 'Cess', 'Total Invoice Value'],
+          ['Apr-2025', 350000, 18000, 9000, 9000, 0, 386000],
+          ['May-2025', 420000, 21600, 10800, 10800, 0, 463200],
+          ['Jun-2025', 380000, 19400, 9700, 9700, 0, 418800]
+        ];
+        const ws1 = XLSX.utils.aoa_to_sheet(summaryData);
+        ws1['!cols'] = [{ wch: 14 }, { wch: 16 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 18 }];
+        XLSX.utils.book_append_sheet(wb, ws1, 'Monthly Summary');
+
+        const invoiceData = [
+          ['Invoice No', 'Invoice Date', 'Party Name', 'GSTIN', 'Taxable Value', 'IGST', 'CGST', 'SGST', 'Cess', 'Total'],
+          ['INV-001', '05-04-2025', 'ABC Corp', '29ABCDE1234F1Z5', 50000, 2500, 2500, 0, 0, 55000],
+          ['INV-002', '12-04-2025', 'XYZ Ltd', '36XYZAB5678G2H6', 75000, 3750, 3750, 0, 0, 82500],
+          ['INV-003', '20-04-2025', 'PQR Traders', '37PQRST9012H3I7', 100000, 9000, 0, 0, 0, 109000]
+        ];
+        const ws2 = XLSX.utils.aoa_to_sheet(invoiceData);
+        ws2['!cols'] = [{ wch: 12 }, { wch: 14 }, { wch: 18 }, { wch: 18 }, { wch: 14 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 8 }, { wch: 14 }];
+        XLSX.utils.book_append_sheet(wb, ws2, 'Invoice Details');
+
+        XLSX.writeFile(wb, 'GSTR1_Template.xlsx');
+      };
+
       // Helper: handle file upload for Audit Module
       const handleFileUpload = (e, callback) => {
         const file = e.target.files?.[0];
@@ -1847,6 +2085,7 @@ export default function DrilldownModal({
                     setAuditUploadedData(null);
                     setAuditPartyView(null);
                     setAuditVerifyReportFilter(null);
+                    setAuditFilter('all');
                   }}
                 >
                   <div className="audit-card-icon" style={{ background: a.bg, width: '40px', height: '40px', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px', marginBottom: '10px' }}>
@@ -1872,7 +2111,7 @@ export default function DrilldownModal({
         );
       }
 
-      // 5B. Bank Reconciliation Suite
+      // 5B. Bank Reconciliation Suite (Smart 4-Pass Matching Engine)
       if (auditSubView === 'bank') {
         const bankLedgers = ["Axis Bank", "Axis Bank(Rental Account)-5460", "SBI A/C 1230"];
         const bankTxns = data.filter((r) => bankLedgers.includes(r.lg) || (r.sh && r.sh.toLowerCase().includes('bank')) || (r.mh && r.mh.toLowerCase() === 'bank accounts'));
@@ -1888,6 +2127,157 @@ export default function DrilldownModal({
         const bookTotalDr = bookTxns.reduce((s, r) => s + r.dr, 0);
         const bookTotalCr = bookTxns.reduce((s, r) => s + r.cr, 0);
         const bookBalance = bookOB + bookTotalDr - bookTotalCr;
+
+        // Perform 4-pass reconciliation if file uploaded
+        let matched = [], unmatchedBook = [], unmatchedStmt = [];
+        let methodCounts = {};
+
+        if (auditUploadedData && auditUploadedData.rows) {
+          const hdrs = auditUploadedData.headers || Object.keys(auditUploadedData.rows[0] || {});
+          const findCol = (...names) => {
+            for (const n of names) {
+              const f = hdrs.find(h => h.toLowerCase().trim() === n.toLowerCase());
+              if (f) return f;
+            }
+            for (const n of names) {
+              const f = hdrs.find(h => h.toLowerCase().includes(n.toLowerCase()));
+              if (f) return f;
+            }
+            return null;
+          };
+
+          const colDate = findCol('Date', 'Txn Date', 'Transaction Date', 'Value Date', 'Posting Date');
+          const colDesc = findCol('Description', 'Narration', 'Particulars', 'Details', 'Remarks');
+          const colDebit = findCol('Debit', 'Withdrawal', 'Withdrawals', 'Dr');
+          const colCredit = findCol('Credit', 'Deposit', 'Deposits', 'Cr');
+          const colAmount = findCol('Amount', 'Txn Amount', 'Transaction Amount');
+          const colUTR = findCol('UTR', 'UTR No', 'UTR Number', 'Reference No', 'Ref No', 'Cheque No', 'Chq No');
+          const colUPI = findCol('UPI ID', 'UPI', 'Remitter UPI', 'Beneficiary UPI', 'VPA');
+
+          const stmtEntries = [];
+          auditUploadedData.rows.forEach((row, idx) => {
+            const dateVal = row[colDate];
+            let dateStr = '';
+            if (dateVal instanceof Date) dateStr = dateVal.toISOString().slice(0, 10);
+            else if (typeof dateVal === 'number') { const d = new Date((dateVal - 25569) * 86400000); dateStr = d.toISOString().slice(0, 10); }
+            else if (typeof dateVal === 'string') {
+              const s = dateVal.trim();
+              const dm = s.match(/^(\d{2})[-\/](\d{2})[-\/](\d{4})/);
+              if (dm) dateStr = dm[3] + '-' + dm[2] + '-' + dm[1];
+              else { try { const d = new Date(s); if (!isNaN(d)) dateStr = d.toISOString().slice(0, 10); } catch (e) { } }
+            }
+            if (!dateStr) return;
+
+            let dr = 0, cr = 0;
+            if (colDebit && colCredit) {
+              dr = parseFloat(String(row[colDebit] || '0').replace(/[₹,\s]/g, '')) || 0;
+              cr = parseFloat(String(row[colCredit] || '0').replace(/[₹,\s]/g, '')) || 0;
+            } else if (colAmount) {
+              const amt = parseFloat(String(row[colAmount] || '0').replace(/[₹,\s]/g, '')) || 0;
+              if (amt > 0) cr = amt; else dr = Math.abs(amt);
+            }
+            const desc = colDesc ? String(row[colDesc] || '').trim() : '';
+            const utr = colUTR ? String(row[colUTR] || '').trim() : extractUTR(desc);
+            const upi = colUPI ? String(row[colUPI] || '').trim() : extractUPI(desc);
+
+            stmtEntries.push({ idx, d: dateStr, desc, utr, upi, dr, cr, matched: false });
+          });
+
+          const bookMatched = bookTxns.map((r, i) => {
+            const bookDesc = [r.vn || '', r.di || '', r.lg || '', r.sh || ''].join(' ');
+            return {
+              ...r, idx: i, matched: false,
+              utr: extractUTR(bookDesc),
+              upi: extractUPI(bookDesc),
+              bookDesc: bookDesc
+            };
+          });
+
+          // PASS 0: UTR exact match
+          bookMatched.forEach((bk) => {
+            if (bk.matched || !bk.utr) return;
+            for (let s of stmtEntries) {
+              if (s.matched || !s.utr) continue;
+              if (bk.utr === s.utr) {
+                bk.matched = true; s.matched = true;
+                matched.push({ book: bk, stmt: s, method: 'UTR' });
+                break;
+              }
+            }
+          });
+
+          // PASS 1: UPI ID match + Amount match
+          bookMatched.forEach((bk) => {
+            if (bk.matched || !bk.upi) return;
+            const amt = bk.dr > 0 ? bk.dr : bk.cr;
+            for (let s of stmtEntries) {
+              if (s.matched || !s.upi) continue;
+              if (bk.upi.toLowerCase() === s.upi.toLowerCase()) {
+                if (Math.abs(amt - s.dr) < 0.01 || Math.abs(amt - s.cr) < 0.01) {
+                  bk.matched = true; s.matched = true;
+                  matched.push({ book: bk, stmt: s, method: 'UPI' });
+                  break;
+                }
+              }
+            }
+          });
+
+          // PASS 2: Amount + Exact Date
+          bookMatched.forEach((bk) => {
+            if (bk.matched) return;
+            const amt = bk.dr > 0 ? bk.dr : bk.cr;
+            for (let s of stmtEntries) {
+              if (s.matched) continue;
+              if ((Math.abs(amt - s.dr) < 0.01 || Math.abs(amt - s.cr) < 0.01) && bk.d === s.d) {
+                bk.matched = true; s.matched = true;
+                matched.push({ book: bk, stmt: s, method: 'Amt+Date' });
+                break;
+              }
+            }
+          });
+
+          // PASS 3: Amount match within ±3 days
+          bookMatched.forEach((bk) => {
+            if (bk.matched) return;
+            const amt = bk.dr > 0 ? bk.dr : bk.cr;
+            for (let s of stmtEntries) {
+              if (s.matched) continue;
+              const dayDiff = Math.abs(new Date(bk.d) - new Date(s.d)) / 86400000;
+              if (dayDiff <= 3 && (Math.abs(amt - s.dr) < 0.01 || Math.abs(amt - s.cr) < 0.01)) {
+                bk.matched = true; s.matched = true;
+                matched.push({ book: bk, stmt: s, method: 'Amt+~Date' });
+                break;
+              }
+            }
+          });
+
+          // PASS 4: Description similarity score + Amount match (±5 days)
+          bookMatched.forEach((bk) => {
+            if (bk.matched) return;
+            const amt = bk.dr > 0 ? bk.dr : bk.cr;
+            const bkWords = bk.bookDesc.toLowerCase().split(/\s+/).filter(w => w.length > 3);
+            if (bkWords.length === 0) return;
+            let bestMatch = null, bestScore = 0;
+            for (let s of stmtEntries) {
+              if (s.matched) continue;
+              const dayDiff = Math.abs(new Date(bk.d) - new Date(s.d)) / 86400000;
+              if (dayDiff > 5) continue;
+              if (!Math.abs(amt - s.dr) < 0.01 && !Math.abs(amt - s.cr) < 0.01) continue;
+              const sWords = s.desc.toLowerCase().split(/\s+/);
+              let score = 0;
+              bkWords.forEach(w => { if (sWords.some(sw => sw.includes(w) || w.includes(sw))) score++; });
+              if (score > bestScore) { bestScore = score; bestMatch = s; }
+            }
+            if (bestMatch && bestScore >= 1) {
+              bk.matched = true; bestMatch.matched = true;
+              matched.push({ book: bk, stmt: bestMatch, method: 'Desc+Amt' });
+            }
+          });
+
+          bookMatched.filter(b => !b.matched).forEach(b => unmatchedBook.push(b));
+          stmtEntries.filter(s => !s.matched).forEach(s => unmatchedStmt.push(s));
+          matched.forEach(m => { methodCounts[m.method] = (methodCounts[m.method] || 0) + 1; });
+        }
 
         return (
           <div>
@@ -1951,32 +2341,119 @@ export default function DrilldownModal({
               <div className="dd-summary-card"><div className="dd-sum-label">Book Balance</div><div className={`dd-sum-val ${bookBalance >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>{fmtINR(bookBalance)}</div></div>
             </div>
 
-            <table className="dd-account-table" id="auditBankRecTable">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Ledger / Account</th>
-                  <th>Voucher Type</th>
-                  <th style={{ textAlign: 'right' }}>Debit (₹)</th>
-                  <th style={{ textAlign: 'right' }}>Credit (₹)</th>
-                  <th style={{ textAlign: 'center' }}>Reconciliation Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {bookTxns.map((r, i) => (
-                  <tr key={i}>
-                    <td>{formatDate(r.d)}</td>
-                    <td className="acct-name">{r.lg}</td>
-                    <td>{r.vt}</td>
-                    <td style={{ textAlign: 'right', color: '#dc2626' }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
-                    <td style={{ textAlign: 'right', color: '#059669' }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
-                    <td style={{ textAlign: 'center' }}>
-                      <span className="audit-tag audit-status-matched">✓ Book Synced</span>
-                    </td>
+            {auditUploadedData ? (
+              <div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', margin: '15px 0' }}>
+                  <div className="audit-summary-card" style={{ border: '2px solid #059669' }}><div className="label">✅ Matched</div><div className="value" style={{ color: '#059669' }}>{matched.length}</div></div>
+                  <div className="audit-summary-card" style={{ border: '2px solid #dc2626' }}><div className="label">❌ Not in Stmt</div><div class="value" style={{ color: '#dc2626' }}>{unmatchedBook.length}</div></div>
+                  <div className="audit-summary-card" style={{ border: '2px solid #d97706' }}><div className="label">⚠️ Not in Books</div><div className="value" style={{ color: '#d97706' }}>{unmatchedStmt.length}</div></div>
+                  <div className="audit-summary-card" style={{ border: '2px solid #3b82f6' }}><div className="label">📊 Total Entries</div><div className="value" style={{ color: '#3b82f6' }}>{bookTxns.length + auditUploadedData.rows.length}</div></div>
+                </div>
+
+                <div style={{ display: 'flex', gap: '8px', margin: '10px 0' }}>
+                  <button className={`audit-filter-btn ${auditFilter === 'all' ? 'active' : ''}`} onClick={() => setAuditFilter('all')}>All ({matched.length + unmatchedBook.length + unmatchedStmt.length})</button>
+                  <button className={`audit-filter-btn ${auditFilter === 'matched' ? 'active' : ''}`} onClick={() => setAuditFilter('matched')}>Matched ({matched.length})</button>
+                  <button className={`audit-filter-btn ${auditFilter === 'unmatched-book' ? 'active' : ''}`} onClick={() => setAuditFilter('unmatched-book')}>Not in Statement ({unmatchedBook.length})</button>
+                  <button className={`audit-filter-btn ${auditFilter === 'unmatched-stmt' ? 'active' : ''}`} onClick={() => setAuditFilter('unmatched-stmt')}>Not in Books ({unmatchedStmt.length})</button>
+                </div>
+
+                <table className="dd-account-table" id="auditBankRecTable">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Book Description</th>
+                      <th>Bank Narration</th>
+                      <th>UTR / Ref</th>
+                      <th>UPI ID</th>
+                      <th style={{ textAlign: 'right' }}>Book Amt (₹)</th>
+                      <th style={{ textAlign: 'right' }}>Bank Amt (₹)</th>
+                      <th style={{ textAlign: 'center' }}>Match Method</th>
+                      <th style={{ textAlign: 'center' }}>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(auditFilter === 'all' || auditFilter === 'matched') && matched.map((m, i) => {
+                      const bookAmt = m.book.dr > 0 ? m.book.dr : m.book.cr;
+                      const stmtAmt = m.stmt.dr > 0 ? m.stmt.dr : m.stmt.cr;
+                      return (
+                        <tr key={`m_${i}`}>
+                          <td>{formatDate(m.book.d)}</td>
+                          <td className="acct-name">{m.book.lg}</td>
+                          <td style={{ fontSize: '11px' }}>{m.stmt.desc}</td>
+                          <td style={{ fontSize: '11px', color: '#6366f1' }}>{m.book.utr || m.stmt.utr || '-'}</td>
+                          <td style={{ fontSize: '11px', color: '#0891b2' }}>{m.book.upi || m.stmt.upi || '-'}</td>
+                          <td style={{ textAlign: 'right', fontWeight: 600 }}>{fmtINR(bookAmt)}</td>
+                          <td style={{ textAlign: 'right', fontWeight: 600 }}>{fmtINR(stmtAmt)}</td>
+                          <td style={{ textAlign: 'center', fontSize: '11px', color: '#64748b' }}>{m.method}</td>
+                          <td style={{ textAlign: 'center' }}><span className="audit-tag audit-status-matched">✓ Matched</span></td>
+                        </tr>
+                      );
+                    })}
+
+                    {(auditFilter === 'all' || auditFilter === 'unmatched-book') && unmatchedBook.map((b, i) => {
+                      const amt = b.dr > 0 ? b.dr : b.cr;
+                      return (
+                        <tr key={`ub_${i}`} style={{ background: '#fef2f2' }}>
+                          <td>{formatDate(b.d)}</td>
+                          <td className="acct-name">{b.lg}</td>
+                          <td style={{ color: '#94a3b8' }}>—</td>
+                          <td style={{ fontSize: '11px', color: '#6366f1' }}>{b.utr || '-'}</td>
+                          <td style={{ fontSize: '11px', color: '#0891b2' }}>{b.upi || '-'}</td>
+                          <td style={{ textAlign: 'right', fontWeight: 600 }}>{fmtINR(amt)}</td>
+                          <td style={{ textAlign: 'right', color: '#94a3b8' }}>—</td>
+                          <td style={{ textAlign: 'center', color: '#94a3b8' }}>—</td>
+                          <td style={{ textAlign: 'center' }}><span className="audit-tag audit-status-unmatched">Not in Stmt</span></td>
+                        </tr>
+                      );
+                    })}
+
+                    {(auditFilter === 'all' || auditFilter === 'unmatched-stmt') && unmatchedStmt.map((s, i) => {
+                      const amt = s.dr > 0 ? s.dr : s.cr;
+                      return (
+                        <tr key={`us_${i}`} style={{ background: '#fffbeb' }}>
+                          <td>{formatDate(s.d)}</td>
+                          <td style={{ color: '#94a3b8' }}>—</td>
+                          <td style={{ fontSize: '11px' }}>{s.desc}</td>
+                          <td style={{ fontSize: '11px', color: '#6366f1' }}>{s.utr || '-'}</td>
+                          <td style={{ fontSize: '11px', color: '#0891b2' }}>{s.upi || '-'}</td>
+                          <td style={{ textAlign: 'right', color: '#94a3b8' }}>—</td>
+                          <td style={{ textAlign: 'right', fontWeight: 600 }}>{fmtINR(amt)}</td>
+                          <td style={{ textAlign: 'center', color: '#94a3b8' }}>—</td>
+                          <td style={{ textAlign: 'center' }}><span className="audit-tag" style={{ background: '#fef3c7', color: '#92400e' }}>Not in Books</span></td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <table className="dd-account-table" id="auditBankRecTable">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Ledger / Account</th>
+                    <th>Voucher Type</th>
+                    <th style={{ textAlign: 'right' }}>Debit (₹)</th>
+                    <th style={{ textAlign: 'right' }}>Credit (₹)</th>
+                    <th style={{ textAlign: 'center' }}>Reconciliation Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {bookTxns.map((r, i) => (
+                    <tr key={i}>
+                      <td>{formatDate(r.d)}</td>
+                      <td className="acct-name">{r.lg}</td>
+                      <td>{r.vt}</td>
+                      <td style={{ textAlign: 'right', color: '#dc2626' }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
+                      <td style={{ textAlign: 'right', color: '#059669' }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
+                      <td style={{ textAlign: 'center' }}>
+                        <span className="audit-tag audit-status-matched">✓ Book Synced</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </div>
         );
       }
@@ -1994,6 +2471,53 @@ export default function DrilldownModal({
 
         const totalSales = Object.values(monthMap).reduce((s, v) => s + v.bookSales, 0);
 
+        // GSTR-1 comparison logic if file uploaded
+        let gstr1Monthly = {};
+        if (auditUploadedData && auditUploadedData.rows) {
+          const rows = auditUploadedData.rows;
+          const hdrs = (auditUploadedData.headers || Object.keys(rows[0] || {})).map(h => h.toLowerCase().trim());
+          const findCol = (...names) => {
+            for (let i = 0; i < hdrs.length; i++) {
+              if (names.includes(hdrs[i])) return i;
+            }
+            for (let i = 0; i < hdrs.length; i++) {
+              for (const n of names) {
+                if (hdrs[i].includes(n) || n.includes(hdrs[i])) return i;
+              }
+            }
+            return null;
+          };
+
+          const isMonthly = hdrs.some(h => ['month', 'period', 'return period', 'tax period'].includes(h));
+          const origHeaders = auditUploadedData.headers || Object.keys(rows[0] || {});
+
+          if (isMonthly) {
+            const monthCol = findCol('month', 'period', 'return period', 'tax period');
+            const amtCol = findCol('total', 'total value', 'invoice value', 'total invoice value', 'taxable value');
+            if (monthCol !== null && amtCol !== null) {
+              rows.forEach(r => {
+                const mRaw = String(r[origHeaders[monthCol]] || '').trim();
+                const amt = parseFloat(String(r[origHeaders[amtCol]] || '0').replace(/[₹,\s]/g, '')) || 0;
+                const ym = parseMonthStr(mRaw);
+                if (ym && amt) gstr1Monthly[ym] = (gstr1Monthly[ym] || 0) + amt;
+              });
+            }
+          } else {
+            const dateCol = findCol('date', 'invoice date', 'inv date', 'document date');
+            const amtCol = findCol('total', 'total value', 'invoice value', 'taxable value');
+            if (dateCol !== null && amtCol !== null) {
+              rows.forEach(r => {
+                const dRaw = r[origHeaders[dateCol]];
+                const amt = parseFloat(String(r[origHeaders[amtCol]] || '0').replace(/[₹,\s]/g, '')) || 0;
+                const ym = parseDateToYM(dRaw);
+                if (ym && amt) gstr1Monthly[ym] = (gstr1Monthly[ym] || 0) + amt;
+              });
+            }
+          }
+        }
+
+        const allMonths = [...new Set([...Object.keys(monthMap), ...Object.keys(gstr1Monthly)])].sort();
+
         return (
           <div>
             <button className="dd-back-btn" onClick={() => setAuditSubView(null)}>
@@ -2007,15 +2531,23 @@ export default function DrilldownModal({
                 <div style={{ fontSize: '28px', marginBottom: '8px' }}>📋</div>
                 <div style={{ fontWeight: 600, color: '#059669', marginBottom: '4px' }}>Upload GSTR-1 Return File</div>
                 <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '12px' }}>Upload Monthly Summary or Invoice-wise GSTR-1 Excel</div>
-                <label style={{ background: '#059669', color: '#fff', padding: '6px 14px', borderRadius: '6px', cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}>
-                  Upload GSTR-1
-                  <input
-                    type="file"
-                    accept=".xlsx,.xls,.csv"
-                    style={{ display: 'none' }}
-                    onChange={(e) => handleFileUpload(e, (json, name) => setAuditUploadedData({ rows: json, fileName: name }))}
-                  />
-                </label>
+                <div style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
+                  <label style={{ background: '#059669', color: '#fff', padding: '6px 14px', borderRadius: '6px', cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}>
+                    Upload GSTR-1
+                    <input
+                      type="file"
+                      accept=".xlsx,.xls,.csv"
+                      style={{ display: 'none' }}
+                      onChange={(e) => handleFileUpload(e, (json, name, headers) => setAuditUploadedData({ rows: json, fileName: name, headers }))}
+                    />
+                  </label>
+                  <button
+                    onClick={downloadGSTR1Template}
+                    style={{ background: '#fff', color: '#059669', border: '1px solid #059669', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}
+                  >
+                    ⬇ Sample Template
+                  </button>
+                </div>
                 {auditUploadedData && (
                   <div style={{ marginTop: '10px', fontSize: '12px', color: '#059669', fontWeight: 600 }}>
                     ✓ Loaded GSTR-1 Data from {auditUploadedData.fileName}
@@ -2033,7 +2565,7 @@ export default function DrilldownModal({
 
             <div className="dd-summary">
               <div className="dd-summary-card"><div className="dd-sum-label">Total Book Sales</div><div className="dd-sum-val dd-bal-positive">{fmtINR(totalSales)}</div></div>
-              <div className="dd-summary-card"><div className="dd-sum-label">Total Months</div><div className="dd-sum-val" style={{ color: '#3b82f6' }}>{Object.keys(monthMap).length}</div></div>
+              <div className="dd-summary-card"><div className="dd-sum-label">Total Months</div><div className="dd-sum-val" style={{ color: '#3b82f6' }}>{allMonths.length}</div></div>
               <div className="dd-summary-card"><div className="dd-sum-label">Vouchers</div><div className="dd-sum-val" style={{ color: '#64748b' }}>{salesTxns.length}</div></div>
             </div>
 
@@ -2048,17 +2580,37 @@ export default function DrilldownModal({
                 </tr>
               </thead>
               <tbody>
-                {Object.keys(monthMap).sort().map((m, i) => (
-                  <tr key={i}>
-                    <td>{m}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 600, color: '#059669' }}>{fmtINR(monthMap[m].bookSales)}</td>
-                    <td style={{ textAlign: 'right', color: '#94a3b8' }}>—</td>
-                    <td style={{ textAlign: 'right', color: '#94a3b8' }}>—</td>
-                    <td style={{ textAlign: 'center' }}>
-                      <span className="audit-tag" style={{ background: '#f1f5f9', color: '#64748b' }}>Awaiting GSTR-1</span>
-                    </td>
-                  </tr>
-                ))}
+                {allMonths.map((m, i) => {
+                  const book = monthMap[m] ? monthMap[m].bookSales : 0;
+                  const gst = gstr1Monthly[m] || 0;
+                  const diff = book - gst;
+                  const hasGst = gstr1Monthly[m] !== undefined;
+                  const tolerance = Math.max(book, gst) * 0.001;
+
+                  let statusText = 'Awaiting GSTR-1';
+                  let statusBg = '#f1f5f9';
+                  let statusColor = '#64748b';
+
+                  if (hasGst) {
+                    if (Math.abs(diff) <= tolerance) {
+                      statusText = '✓ Matched'; statusBg = '#dcfce7'; statusColor = '#166534';
+                    } else {
+                      statusText = '✗ Mismatch'; statusBg = '#fee2e2'; statusColor = '#991b1b';
+                    }
+                  }
+
+                  return (
+                    <tr key={i}>
+                      <td style={{ fontWeight: 600 }}>{formatMonthLabel(m)}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 600, color: '#059669' }}>{fmtINR(book)}</td>
+                      <td style={{ textAlign: 'right', color: hasGst ? '#3b82f6' : '#94a3b8', fontWeight: 600 }}>{hasGst ? fmtINR(gst) : '—'}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 700, color: Math.abs(diff) <= tolerance ? '#059669' : '#dc2626' }}>{hasGst ? fmtINR(diff) : '—'}</td>
+                      <td style={{ textAlign: 'center' }}>
+                        <span className="audit-tag" style={{ background: statusBg, color: statusColor }}>{statusText}</span>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -2084,6 +2636,85 @@ export default function DrilldownModal({
         });
 
         const totalPurchase = Object.values(partyMap).reduce((s, v) => s + v.dr, 0);
+
+        // Verification status counters
+        let vCount = 0, oCount = 0, nCount = 0, pCount = 0;
+        Object.entries(partyMap).forEach(([partyName, info]) => {
+          const pStore = verifyStore[partyName] || {};
+          const txnCount = info.count;
+          let vC = 0, oC = 0, nC = 0;
+          Object.values(pStore).forEach(v => {
+            if (v.status === 'verified') vC++;
+            else if (v.status === 'observation') oC++;
+            else if (v.status === 'nongenuine') nC++;
+          });
+          vCount += vC; oCount += oC; nCount += nC;
+          pCount += (txnCount - vC - oC - nC);
+        });
+
+        // Verification Status Report Sub-View
+        if (auditVerifyReportFilter && auditVerifyReportFilter.auditType === auditSubView) {
+          const filterSt = auditVerifyReportFilter.filterStatus;
+          const statusLabels = { verified: '✅ Verified', observation: '🔍 Observation', nongenuine: '❌ Non Genuine', pending: '⏳ Pending' };
+
+          const matchedRows = [];
+          Object.entries(partyMap).forEach(([party, info]) => {
+            const pTxns = purchaseTxns.filter(r => (r.lg || 'Unspecified') === party);
+            pTxns.forEach((r, idx) => {
+              const vData = (verifyStore[party] && verifyStore[party][idx]) || {};
+              const st = vData.status || '';
+              const rem = vData.remark || '';
+              if (filterSt === 'pending' && !st) {
+                matchedRows.push({ party, r, remark: rem });
+              } else if (filterSt !== 'pending' && st === filterSt) {
+                matchedRows.push({ party, r, remark: rem });
+              }
+            });
+          });
+
+          return (
+            <div>
+              <button className="dd-back-btn" onClick={() => setAuditVerifyReportFilter(null)}>
+                ← Back to {isDistExp ? 'District Expenditure Audit' : 'Purchase Audit'}
+              </button>
+
+              <div className="dd-summary">
+                <div className="dd-summary-card"><div className="dd-sum-label">Report Filter</div><div className="dd-sum-val" style={{ fontSize: '14px', color: '#1e293b' }}>{statusLabels[filterSt]}</div></div>
+                <div className="dd-summary-card"><div className="dd-sum-label">Total Amount</div><div className="dd-sum-val" style={{ color: '#7c3aed' }}>{fmtINR(matchedRows.reduce((s, m) => s + m.r.dr, 0))}</div></div>
+                <div className="dd-summary-card"><div className="dd-sum-label">Vouchers</div><div className="dd-sum-val" style={{ color: '#3b82f6' }}>{matchedRows.length}</div></div>
+              </div>
+
+              {renderExportToolbar(`${statusLabels[filterSt]} Vouchers Report`, 'auditVerifyReportTable')}
+
+              <table className="dd-account-table" id="auditVerifyReportTable">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Party Name</th>
+                    <th>Voucher Type</th>
+                    <th>Vch No</th>
+                    <th>Sub Head / Narration</th>
+                    <th style={{ textAlign: 'right' }}>Debit (₹)</th>
+                    <th>Remarks</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {matchedRows.map((m, i) => (
+                    <tr key={i}>
+                      <td>{formatDate(m.r.d)}</td>
+                      <td className="acct-name">{m.party}</td>
+                      <td>{m.r.vt}</td>
+                      <td style={{ fontSize: '11px', color: '#6366f1' }}>{m.r.vn || '-'}</td>
+                      <td style={{ fontSize: '12px' }}>{m.r.sh}</td>
+                      <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{fmtINR(m.r.dr)}</td>
+                      <td style={{ fontSize: '12px', color: '#64748b' }}>{m.remark || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
+        }
 
         // Party Drilldown View
         if (auditPartyView && auditPartyView.auditType === auditSubView) {
@@ -2121,7 +2752,7 @@ export default function DrilldownModal({
               </button>
 
               <div className="dd-summary">
-                <div className="dd-summary-card"><div className="dd-sum-label">Party</div><div className="dd-sum-val" style={{ fontSize: '14px', color: '#1e293b' }}>{partyName}</div></div>
+                <div className="dd-summary-card"><div className="dd-sum-label">Party</div><div className="dd-sum-val" style={{ fontSize: '14px', color: '#1e293b' }}>{(partyName || '').replace(/&#13;&#10;/g, ' ').replace(/_x000D_/g, '').replace(/[\r\n]+/g, ' ').trim()}</div></div>
                 <div className="dd-summary-card"><div className="dd-sum-label">Total Purchases</div><div className="dd-sum-val" style={{ color: '#7c3aed' }}>{fmtINR(pTxns.reduce((s, r) => s + r.dr, 0))}</div></div>
                 <div className="dd-summary-card"><div className="dd-sum-label">Vouchers</div><div className="dd-sum-val" style={{ color: '#3b82f6' }}>{pTxns.length}</div></div>
               </div>
@@ -2133,6 +2764,9 @@ export default function DrilldownModal({
                 </button>
                 <button onClick={() => handleBulkVerify('observation')} style={{ padding: '4px 10px', background: '#d97706', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '11px', fontWeight: 600 }}>
                   🔍 Mark All Observation
+                </button>
+                <button onClick={() => handleBulkVerify('')} style={{ padding: '4px 10px', background: '#64748b', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '11px', fontWeight: 600 }}>
+                  ↺ Unmark All
                 </button>
               </div>
 
@@ -2208,10 +2842,19 @@ export default function DrilldownModal({
 
             {renderExportToolbar(isDistExp ? 'District Expenditure Audit' : 'Purchase Audit', 'auditPartySummaryTable')}
 
-            <div className="dd-summary">
-              <div className="dd-summary-card"><div className="dd-sum-label">Total Expenditure</div><div className="dd-sum-val" style={{ color: '#7c3aed' }}>{fmtINR(totalPurchase)}</div></div>
-              <div className="dd-summary-card"><div className="dd-sum-label">Parties / Suppliers</div><div className="dd-sum-val" style={{ color: '#3b82f6' }}>{parties.length}</div></div>
-              <div className="dd-summary-card"><div className="dd-sum-label">Vouchers</div><div className="dd-sum-val" style={{ color: '#64748b' }}>{purchaseTxns.length}</div></div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', margin: '15px 0' }}>
+              <div className="audit-summary-card" style={{ borderLeft: '3px solid #059669', cursor: 'pointer' }} onClick={() => setAuditVerifyReportFilter({ auditType: auditSubView, filterStatus: 'verified' })}>
+                <div className="label">✅ Verified</div><div className="value" style={{ color: '#059669', fontSize: '18px' }}>{vCount}</div>
+              </div>
+              <div className="audit-summary-card" style={{ borderLeft: '3px solid #d97706', cursor: 'pointer' }} onClick={() => setAuditVerifyReportFilter({ auditType: auditSubView, filterStatus: 'observation' })}>
+                <div className="label">🔍 Observation</div><div className="value" style={{ color: '#d97706', fontSize: '18px' }}>{oCount}</div>
+              </div>
+              <div className="audit-summary-card" style={{ borderLeft: '3px solid #dc2626', cursor: 'pointer' }} onClick={() => setAuditVerifyReportFilter({ auditType: auditSubView, filterStatus: 'nongenuine' })}>
+                <div className="label">❌ Non Genuine</div><div className="value" style={{ color: '#dc2626', fontSize: '18px' }}>{nCount}</div>
+              </div>
+              <div className="audit-summary-card" style={{ borderLeft: '3px solid #94a3b8', cursor: 'pointer' }} onClick={() => setAuditVerifyReportFilter({ auditType: auditSubView, filterStatus: 'pending' })}>
+                <div className="label">⏳ Pending</div><div className="value" style={{ color: '#64748b', fontSize: '18px' }}>{pCount}</div>
+              </div>
             </div>
 
             <table className="dd-account-table" id="auditPartySummaryTable">
@@ -2235,9 +2878,11 @@ export default function DrilldownModal({
                     pSt = verifiedCount === v.count ? '✓ All Verified' : `${verifiedCount}/${v.count} Checked`;
                   }
 
+                  const cleanPartyName = (pName || '').replace(/&#13;&#10;/g, ' ').replace(/_x000D_/g, '').replace(/[\r\n]+/g, ' ').trim();
+
                   return (
                     <tr key={idx} onClick={() => setAuditPartyView({ auditType: auditSubView, partyName: pName })}>
-                      <td className="acct-name" style={{ color: '#7c3aed' }}>{pName} →</td>
+                      <td className="acct-name" style={{ color: '#7c3aed' }}>{cleanPartyName} →</td>
                       <td style={{ textAlign: 'right', fontWeight: 600 }}>{fmtINR(v.dr)}</td>
                       <td style={{ textAlign: 'right' }}>{v.count}</td>
                       <td style={{ textAlign: 'right', color: '#6366f1', fontWeight: 600 }}>{pct}%</td>
@@ -2278,6 +2923,14 @@ export default function DrilldownModal({
           dayMap[d].closeBal = runBal;
         });
 
+        let verifiedCount = 0, discrepancyCount = 0, pendingCount = 0;
+        days.forEach(d => {
+          if (cashVerificationData[d]) {
+            if (cashVerificationData[d].status === 'verified') verifiedCount++;
+            else discrepancyCount++;
+          } else pendingCount++;
+        });
+
         const saveCashVerify = (dStr, bookB) => {
           const pVal = parseFloat(cashInputVal);
           if (isNaN(pVal)) return;
@@ -2290,6 +2943,14 @@ export default function DrilldownModal({
           setCashEditingDate(null);
           setCashInputVal('');
         };
+
+        const filteredDays = days.filter(d => {
+          const ver = cashVerificationData[d];
+          if (auditFilter === 'verified') return ver && ver.status === 'verified';
+          if (auditFilter === 'discrepancy') return ver && ver.status === 'discrepancy';
+          if (auditFilter === 'pending') return !ver;
+          return true;
+        });
 
         return (
           <div>
@@ -2306,6 +2967,19 @@ export default function DrilldownModal({
               <div className="dd-summary-card"><div className="dd-sum-label">Closing Cash</div><div className={`dd-sum-val ${runBal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>{fmtINR(runBal)}</div></div>
             </div>
 
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px', margin: '0 0 12px 0' }}>
+              <div className="audit-summary-card" style={{ borderLeft: '3px solid #059669' }}><div className="label">✅ Verified</div><div className="value" style={{ color: '#059669', fontSize: '18px' }}>{verifiedCount}</div></div>
+              <div className="audit-summary-card" style={{ borderLeft: '3px solid #dc2626' }}><div className="label">⚠️ Discrepancy</div><div className="value" style={{ color: '#dc2626', fontSize: '18px' }}>{discrepancyCount}</div></div>
+              <div className="audit-summary-card" style={{ borderLeft: '3px solid #94a3b8' }}><div className="label">⏳ Pending</div><div className="value" style={{ color: '#64748b', fontSize: '18px' }}>{pendingCount}</div></div>
+            </div>
+
+            <div style={{ display: 'flex', gap: '8px', margin: '0 0 12px 0' }}>
+              <button className={`audit-filter-btn ${auditFilter === 'all' ? 'active' : ''}`} onClick={() => setAuditFilter('all')}>All ({days.length})</button>
+              <button className={`audit-filter-btn ${auditFilter === 'pending' ? 'active' : ''}`} onClick={() => setAuditFilter('pending')}>Pending ({pendingCount})</button>
+              <button className={`audit-filter-btn ${auditFilter === 'verified' ? 'active' : ''}`} onClick={() => setAuditFilter('verified')}>Verified ({verifiedCount})</button>
+              <button className={`audit-filter-btn ${auditFilter === 'discrepancy' ? 'active' : ''}`} onClick={() => setAuditFilter('discrepancy')}>Discrepancy ({discrepancyCount})</button>
+            </div>
+
             <table className="dd-account-table" id="auditCashTable">
               <thead>
                 <tr>
@@ -2318,7 +2992,7 @@ export default function DrilldownModal({
                 </tr>
               </thead>
               <tbody>
-                {days.map((d, idx) => {
+                {filteredDays.map((d, idx) => {
                   const item = dayMap[d];
                   const ver = cashVerificationData[d];
                   const isEditing = cashEditingDate === d;
@@ -2377,17 +3051,141 @@ export default function DrilldownModal({
         );
       }
 
-      // 5F. TDS / Stock Audits
-      if (auditSubView === 'tds' || auditSubView === 'stock') {
+      // 5F. TDS / TCS Compliance Suite
+      if (auditSubView === 'tds') {
+        const tdsTxns = data.filter((r) => {
+          const combined = (r.sh + ' ' + r.lg + ' ' + r.mh).toLowerCase();
+          return combined.includes('tds') || combined.includes('tcs') || combined.includes('tax deducted') || combined.includes('tax collected');
+        });
+
+        const totalTDS = tdsTxns.reduce((s, r) => s + r.dr + r.cr, 0);
+
         return (
           <div>
             <button className="dd-back-btn" onClick={() => setAuditSubView(null)}>
               ← Back to Audit Suite
             </button>
-            <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>
-              <h3>🔍 {auditSubView.toUpperCase()} Compliance Audit</h3>
-              <p style={{ marginTop: '8px' }}>Module ready. Upload compliance certificates or select transactions above to reconcile.</p>
+
+            {renderExportToolbar('TDS/TCS Compliance', 'auditTDSTable')}
+
+            <div style={{ border: '2px dashed #dc2626', borderRadius: '12px', padding: '24px', textAlign: 'center', background: '#fef2f2', margin: '15px 0' }}>
+              <div style={{ fontSize: '28px', marginBottom: '8px' }}>📊</div>
+              <div style={{ fontWeight: 600, color: '#dc2626', marginBottom: '4px' }}>Upload 26AS / TDS Certificate</div>
+              <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '12px' }}>Excel/CSV with TDS/TCS details from TRACES portal</div>
+              <label style={{ background: '#dc2626', color: '#fff', padding: '6px 14px', borderRadius: '6px', cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}>
+                Upload 26AS
+                <input
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  style={{ display: 'none' }}
+                  onChange={(e) => handleFileUpload(e, (json, name) => setAuditUploadedData({ rows: json, fileName: name }))}
+                />
+              </label>
+              {auditUploadedData && (
+                <div style={{ marginTop: '10px', fontSize: '12px', color: '#059669', fontWeight: 600 }}>
+                  ✓ Loaded 26AS Data from {auditUploadedData.fileName} ({auditUploadedData.rows.length} entries)
+                </div>
+              )}
             </div>
+
+            <div className="dd-summary">
+              <div className="dd-summary-card"><div className="dd-sum-label">TDS/TCS Entries</div><div className="dd-sum-val" style={{ color: '#dc2626' }}>{tdsTxns.length}</div></div>
+              <div className="dd-summary-card"><div className="dd-sum-label">Total Amount</div><div className="dd-sum-val" style={{ color: '#dc2626' }}>{fmtINR(totalTDS)}</div></div>
+            </div>
+
+            <table className="dd-account-table" id="auditTDSTable">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Sub Head</th>
+                  <th>Ledger Account</th>
+                  <th style={{ textAlign: 'right' }}>Debit (₹)</th>
+                  <th style={{ textAlign: 'right' }}>Credit (₹)</th>
+                  <th style={{ textAlign: 'center' }}>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tdsTxns.map((r, i) => (
+                  <tr key={i}>
+                    <td>{formatDate(r.d)}</td>
+                    <td>{r.sh}</td>
+                    <td className="acct-name">{r.lg}</td>
+                    <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
+                    <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
+                    <td style={{ textAlign: 'center' }}><span className="audit-tag audit-status-matched">✓ Recorded</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+      }
+
+      // 5G. Stock Audit Suite
+      if (auditSubView === 'stock') {
+        const stockTxns = data.filter((r) => {
+          const mh = (r.mh || '').toLowerCase(), sh = (r.sh || '').toLowerCase();
+          return mh.includes('stock') || sh.includes('stock') || sh.includes('inventory') || mh.includes('inventory');
+        });
+
+        let stockOB = 0;
+        const effOB = getEffectiveOB ? getEffectiveOB() : [];
+        effOB.filter((ob) => {
+          const mh = (ob.mh || '').toLowerCase(), sh = (ob.sh || '').toLowerCase();
+          return mh.includes('stock') || sh.includes('stock') || sh.includes('inventory') || mh.includes('inventory');
+        }).forEach((ob) => { stockOB += (ob.obDr || 0) - (ob.obCr || 0); });
+
+        const totalDr = stockTxns.reduce((s, r) => s + r.dr, 0);
+        const totalCr = stockTxns.reduce((s, r) => s + r.cr, 0);
+        const bookStock = stockOB + totalDr - totalCr;
+
+        const stockItems = {};
+        stockTxns.forEach((r) => {
+          const key = r.lg || 'General Stock';
+          if (!stockItems[key]) stockItems[key] = { dr: 0, cr: 0 };
+          stockItems[key].dr += r.dr; stockItems[key].cr += r.cr;
+        });
+
+        return (
+          <div>
+            <button className="dd-back-btn" onClick={() => setAuditSubView(null)}>
+              ← Back to Audit Suite
+            </button>
+
+            {renderExportToolbar('Stock & Inventory Audit', 'auditStockTable')}
+
+            <div className="dd-summary">
+              <div className="dd-summary-card"><div className="dd-sum-label">Opening Stock</div><div className="dd-sum-val" style={{ color: '#6366f1' }}>{fmtINR(stockOB)}</div></div>
+              <div className="dd-summary-card"><div className="dd-sum-label">Stock In</div><div className="dd-sum-val" style={{ color: '#059669' }}>{fmtINR(totalDr)}</div></div>
+              <div className="dd-summary-card"><div className="dd-sum-label">Stock Out</div><div className="dd-sum-val" style={{ color: '#dc2626' }}>{fmtINR(totalCr)}</div></div>
+              <div className="dd-summary-card"><div className="dd-sum-label">Book Stock Value</div><div className={`dd-sum-val ${bookStock >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>{fmtINR(bookStock)}</div></div>
+            </div>
+
+            <table className="dd-account-table" id="auditStockTable">
+              <thead>
+                <tr>
+                  <th>Stock Item / Ledger</th>
+                  <th style={{ textAlign: 'right' }}>Stock In (₹)</th>
+                  <th style={{ textAlign: 'right' }}>Stock Out (₹)</th>
+                  <th style={{ textAlign: 'right' }}>Book Value (₹)</th>
+                  <th style={{ textAlign: 'center' }}>Physical Verification</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Object.entries(stockItems).sort((a, b) => (b[1].dr - b[1].cr) - (a[1].dr - a[1].cr)).map(([name, v], i) => {
+                  const bal = v.dr - v.cr;
+                  return (
+                    <tr key={i}>
+                      <td className="acct-name">{name}</td>
+                      <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(v.dr)}</td>
+                      <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{fmtINR(v.cr)}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 700 }} className={bal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>{fmtINR(bal)}</td>
+                      <td style={{ textAlign: 'center' }}><span className="audit-tag" style={{ background: '#f1f5f9', color: '#64748b' }}>Pending Count</span></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         );
       }
@@ -2436,6 +3234,16 @@ export default function DrilldownModal({
       return <><span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> → <span onClick={() => pushState({ type: 'unitAccounts', reportType, unit, asset })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>{asset}</span> → <strong>{account}</strong></>;
     }
 
+    if (type === 'incExpUnitAssets') {
+      return <><span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> → <span onClick={() => pushState({ type: 'category', category: 'Income & Expenditure' })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Income & Expenditure</span> → <strong>{unit}</strong></>;
+    }
+
+    if (type === 'assetWiseTransactions') {
+      const selectedUnit = currentView.unit || 'Unit';
+      const selectedAsset = currentView.assetName || currentView.asset || 'Asset';
+      return <><span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> → <span onClick={() => pushState({ type: 'category', category: 'Income & Expenditure' })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Income & Expenditure</span> → <span onClick={() => pushState({ type: 'incExpUnitAssets', unit: selectedUnit })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>{selectedUnit}</span> → <strong>{selectedAsset}</strong></>;
+    }
+
     if (type === 'audit') {
       return <><span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> → <strong>Audit Module Suite</strong></>;
     }
@@ -2456,7 +3264,10 @@ export default function DrilldownModal({
 
   const getHeaderTitle = () => {
     if (!currentView) return 'Financial Drilldown';
-    const { type, reportType, balType, category, ledger, unit, asset, ledgerName, account } = currentView;
+    const { type, reportType, balType, category, ledger, unit, asset, assetName, ledgerName, account } = currentView;
+
+    if (type === 'incExpUnitAssets') return `📊 ${unit || 'Unit'} — Asset Wise Income & Expenditure`;
+    if (type === 'assetWiseTransactions') return `💸 ${assetName || asset || 'Asset'} — Financial Drilldown`;
 
     if (type === 'balance' || type === 'balUnitAssets' || type === 'balAssetAccounts' || type === 'balAccountTxns') {
       if (ledgerName) return ledgerName;

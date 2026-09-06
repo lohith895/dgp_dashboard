@@ -126,6 +126,10 @@ router.post("/", authenticate, async (req, res) => {
                 surveyNo: (landDetails?.surveyNo || "").trim(),
                 measure: (landDetails?.measure || "").trim(),
                 heldBy: (landDetails?.heldBy || "").trim(),
+                latitude: (landDetails?.latitude || "").trim(),
+                longitude: (landDetails?.longitude || "").trim(),
+                geoAddress: (landDetails?.geoAddress || "").trim(),
+                geoLink: (landDetails?.geoLink || "").trim(),
                 borders: {
                     north: (landDetails?.borders?.north || "").trim(),
                     south: (landDetails?.borders?.south || "").trim(),

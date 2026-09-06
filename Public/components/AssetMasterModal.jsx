@@ -23,6 +23,10 @@ export default function AssetMasterModal({
   const [activeMenuId, setActiveMenuId] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
+  // Geo Locator State
+  const [detectingGps, setDetectingGps] = useState(false);
+  const [mapViewerModal, setMapViewerModal] = useState(null);
+
   // Form State
   const [formData, setFormData] = useState({
     unitName: defaultUnit,
@@ -41,12 +45,49 @@ export default function AssetMasterModal({
     surveyNo: '',
     measure: '',
     heldBy: '',
+    latitude: '',
+    longitude: '',
+    geoAddress: '',
+    geoLink: '',
     north: '',
     south: '',
     east: '',
     west: '',
     attachedDocument: { fileName: '', fileData: '', fileSize: 0, mimeType: '' }
   });
+
+  // GPS Auto-detection Handler
+  const handleDetectGPS = () => {
+    if (!navigator.geolocation) {
+      setMsg({ type: 'error', text: '⚠ Geolocation is not supported by your web browser.' });
+      return;
+    }
+    setDetectingGps(true);
+    setMsg({ type: 'info', text: '📡 Detecting your live GPS location...' });
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const lat = position.coords.latitude.toFixed(6);
+        const lng = position.coords.longitude.toFixed(6);
+        setFormData(prev => ({
+          ...prev,
+          latitude: lat,
+          longitude: lng,
+          geoLink: `https://www.google.com/maps?q=${lat},${lng}`
+        }));
+        setDetectingGps(false);
+        setMsg({ type: 'success', text: `✓ Live GPS Location captured! Latitude: ${lat}, Longitude: ${lng}` });
+      },
+      (error) => {
+        setDetectingGps(false);
+        let errStr = 'Failed to get GPS location.';
+        if (error.code === error.PERMISSION_DENIED) errStr = 'Location permission denied by user/browser.';
+        else if (error.code === error.POSITION_UNAVAILABLE) errStr = 'Location position unavailable.';
+        else if (error.code === error.TIMEOUT) errStr = 'Location request timed out.';
+        setMsg({ type: 'error', text: `⚠ ${errStr}` });
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  };
 
   // Load saved asset master records from backend
   async function loadSavedAssetsList() {
@@ -171,6 +212,10 @@ export default function AssetMasterModal({
             surveyNo: a.landDetails?.surveyNo || '',
             measure: a.landDetails?.measure || '',
             heldBy: a.landDetails?.heldBy || '',
+            latitude: a.landDetails?.latitude || '',
+            longitude: a.landDetails?.longitude || '',
+            geoAddress: a.landDetails?.geoAddress || '',
+            geoLink: a.landDetails?.geoLink || '',
             north: a.landDetails?.borders?.north || '',
             south: a.landDetails?.borders?.south || '',
             east: a.landDetails?.borders?.east || '',
@@ -196,6 +241,10 @@ export default function AssetMasterModal({
             surveyNo: '',
             measure: '',
             heldBy: '',
+            latitude: '',
+            longitude: '',
+            geoAddress: '',
+            geoLink: '',
             north: '',
             south: '',
             east: '',
@@ -331,6 +380,10 @@ export default function AssetMasterModal({
       surveyNo: assetItem.landDetails?.surveyNo || '',
       measure: assetItem.landDetails?.measure || '',
       heldBy: assetItem.landDetails?.heldBy || '',
+      latitude: assetItem.landDetails?.latitude || '',
+      longitude: assetItem.landDetails?.longitude || '',
+      geoAddress: assetItem.landDetails?.geoAddress || '',
+      geoLink: assetItem.landDetails?.geoLink || '',
       north: assetItem.landDetails?.borders?.north || '',
       south: assetItem.landDetails?.borders?.south || '',
       east: assetItem.landDetails?.borders?.east || '',
@@ -387,6 +440,10 @@ export default function AssetMasterModal({
           surveyNo: formData.surveyNo,
           measure: formData.measure,
           heldBy: formData.heldBy,
+          latitude: formData.latitude,
+          longitude: formData.longitude,
+          geoAddress: formData.geoAddress,
+          geoLink: formData.geoLink,
           borders: {
             north: formData.north,
             south: formData.south,
@@ -784,6 +841,124 @@ export default function AssetMasterModal({
                       {renderFieldAttachment('landDetails')}
                     </div>
 
+                    {/* 📍 Land Geo Locator & GPS Mapping */}
+                    <div style={{ background: '#f0f9ff', padding: '16px', borderRadius: '10px', border: '1px solid #bae6fd', marginBottom: '20px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
+                        <h4 style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: '#0369a1', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          📍 Land Geo Locator & GPS Mapping
+                        </h4>
+                        <button
+                          type="button"
+                          onClick={handleDetectGPS}
+                          disabled={detectingGps}
+                          style={{
+                            padding: '6px 14px',
+                            background: '#0284c7',
+                            color: '#fff',
+                            border: 'none',
+                            borderRadius: '6px',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            cursor: detectingGps ? 'wait' : 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px'
+                          }}
+                        >
+                          {detectingGps ? '⏳ Detecting GPS...' : '🎯 Detect Live GPS Location'}
+                        </button>
+                      </div>
+
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '12px' }}>
+                        <div>
+                          <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#0369a1', marginBottom: '4px' }}>
+                            Latitude (e.g. 16.506174)
+                          </label>
+                          <input
+                            type="text"
+                            value={formData.latitude}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setFormData(prev => ({
+                                ...prev,
+                                latitude: val,
+                                geoLink: val && prev.longitude ? `https://www.google.com/maps?q=${val},${prev.longitude}` : prev.geoLink
+                              }));
+                            }}
+                            placeholder="e.g. 16.506174"
+                            style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #7dd3fc', fontSize: '13px', background: '#fff' }}
+                          />
+                        </div>
+
+                        <div>
+                          <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#0369a1', marginBottom: '4px' }}>
+                            Longitude (e.g. 80.648015)
+                          </label>
+                          <input
+                            type="text"
+                            value={formData.longitude}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setFormData(prev => ({
+                                ...prev,
+                                longitude: val,
+                                geoLink: prev.latitude && val ? `https://www.google.com/maps?q=${prev.latitude},${val}` : prev.geoLink
+                              }));
+                            }}
+                            placeholder="e.g. 80.648015"
+                            style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #7dd3fc', fontSize: '13px', background: '#fff' }}
+                          />
+                        </div>
+                      </div>
+
+                      <div style={{ marginBottom: '12px' }}>
+                        <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#0369a1', marginBottom: '4px' }}>
+                          Land Location / Address / Google Maps URL
+                        </label>
+                        <input
+                          type="text"
+                          value={formData.geoAddress}
+                          onChange={(e) => handleChange('geoAddress', e.target.value)}
+                          placeholder="e.g. Sy. No. 142/A, Vijayawada, NTR District, Andhra Pradesh"
+                          style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #7dd3fc', fontSize: '13px', background: '#fff' }}
+                        />
+                      </div>
+
+                      {/* Live Interactive Map Preview */}
+                      {(formData.latitude || formData.longitude || formData.geoAddress || formData.assetLocation) && (
+                        <div style={{ marginTop: '12px', border: '1px solid #7dd3fc', borderRadius: '8px', overflow: 'hidden', background: '#fff' }}>
+                          <div style={{ padding: '8px 12px', background: '#e0f2fe', fontSize: '12px', fontWeight: 700, color: '#0369a1', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <span>
+                              🗺️ Live Map Preview — {formData.latitude && formData.longitude ? `Lat: ${formData.latitude}, Lng: ${formData.longitude}` : (formData.geoAddress || formData.assetLocation || selectedUnit)}
+                            </span>
+                            {formData.latitude && formData.longitude && (
+                              <a
+                                href={`https://www.google.com/maps?q=${formData.latitude},${formData.longitude}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                style={{ color: '#0284c7', textDecoration: 'underline', fontSize: '11px' }}
+                              >
+                                Open in Google Maps ↗
+                              </a>
+                            )}
+                          </div>
+                          <iframe
+                            title="Land Location Preview Map"
+                            width="100%"
+                            height="180"
+                            frameBorder="0"
+                            style={{ border: 0 }}
+                            src={`https://maps.google.com/maps?q=${encodeURIComponent(
+                              formData.latitude && formData.longitude
+                                ? `${formData.latitude},${formData.longitude}`
+                                : (formData.geoAddress || formData.assetLocation || selectedUnit)
+                            )}&z=15&output=embed`}
+                            allowFullScreen
+                          />
+                        </div>
+                      )}
+                    </div>
+
                     {/* Borders */}
                     <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
                       <h4 style={{ margin: '0 0 14px 0', fontSize: '14px', fontWeight: 700, color: '#1e293b' }}>
@@ -1064,6 +1239,50 @@ export default function AssetMasterModal({
                       <div><strong>Measure:</strong> {a.landDetails?.measure || '—'}</div>
                       <div><strong>Held By:</strong> {a.heldBy || a.landDetails?.heldBy || '—'}</div>
 
+                      {/* Geo Location Badge */}
+                      <div style={{ gridColumn: '1 / -1', marginTop: '6px', padding: '8px 12px', background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#0369a1', fontWeight: 600 }}>
+                          <span>📍 Geo Location:</span>
+                          {a.landDetails?.latitude && a.landDetails?.longitude ? (
+                            <span style={{ fontFamily: 'monospace', fontWeight: 700, background: '#e0f2fe', padding: '2px 6px', borderRadius: '4px', color: '#0284c7' }}>
+                              Lat: {a.landDetails.latitude}, Lng: {a.landDetails.longitude}
+                            </span>
+                          ) : (
+                            <span style={{ color: '#64748b', fontWeight: 500 }}>
+                              {a.landDetails?.geoAddress || a.assetLocation || 'Coordinates not saved'}
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setMapViewerModal({
+                            unitName: a.unitName,
+                            location: a.assetLocation,
+                            lat: a.landDetails?.latitude,
+                            lng: a.landDetails?.longitude,
+                            address: a.landDetails?.geoAddress || a.assetLocation,
+                            surveyNo: a.landDetails?.surveyNo,
+                            measure: a.landDetails?.measure,
+                            borders: a.landDetails?.borders
+                          })}
+                          style={{
+                            padding: '4px 10px',
+                            background: '#0284c7',
+                            color: '#fff',
+                            border: 'none',
+                            borderRadius: '4px',
+                            fontSize: '11px',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px'
+                          }}
+                        >
+                          🗺️ View Location on Map
+                        </button>
+                      </div>
+
                       {/* Render any extra attached files */}
                       {a.attachments && Object.entries(a.attachments).filter(([k, v]) => v && v.fileName && !['pan', 'gstin', 'tan', 'regNo'].includes(k)).map(([key, fileObj]) => (
                         <div key={key} style={{ gridColumn: 'span 2', fontSize: '12px' }}>
@@ -1082,6 +1301,159 @@ export default function AssetMasterModal({
 
         </div>
       </div>
+
+      {/* MAP VIEWER POPUP MODAL */}
+      {mapViewerModal && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.75)',
+            backdropFilter: 'blur(6px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1300,
+            padding: '20px'
+          }}
+          onClick={() => setMapViewerModal(null)}
+        >
+          <div
+            style={{
+              maxWidth: '850px',
+              width: '100%',
+              background: '#ffffff',
+              borderRadius: '14px',
+              overflow: 'hidden',
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)', color: '#fff', padding: '16px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  🗺️ Saved Land Geo Location — {mapViewerModal.unitName}
+                </h3>
+                <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: '#e0f2fe' }}>
+                  {mapViewerModal.location ? `Asset Location: ${mapViewerModal.location}` : 'Land & Boundary Mapping Details'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMapViewerModal(null)}
+                style={{ background: 'rgba(255,255,255,0.2)', border: 'none', color: '#fff', width: '32px', height: '32px', borderRadius: '50%', cursor: 'pointer', fontSize: '16px', fontWeight: 700 }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div style={{ padding: '20px' }}>
+              {/* Coordinates & Details Summary Cards */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '12px', marginBottom: '16px' }}>
+                <div style={{ background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: '8px', padding: '10px 14px' }}>
+                  <div style={{ fontSize: '11px', fontWeight: 700, color: '#0369a1', textTransform: 'uppercase' }}>Latitude</div>
+                  <div style={{ fontSize: '16px', fontWeight: 700, color: '#0f172a', fontFamily: 'monospace' }}>
+                    {mapViewerModal.lat || 'Not Set'}
+                  </div>
+                </div>
+                <div style={{ background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: '8px', padding: '10px 14px' }}>
+                  <div style={{ fontSize: '11px', fontWeight: 700, color: '#0369a1', textTransform: 'uppercase' }}>Longitude</div>
+                  <div style={{ fontSize: '16px', fontWeight: 700, color: '#0f172a', fontFamily: 'monospace' }}>
+                    {mapViewerModal.lng || 'Not Set'}
+                  </div>
+                </div>
+                <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '10px 14px' }}>
+                  <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Survey No</div>
+                  <div style={{ fontSize: '14px', fontWeight: 600, color: '#334155' }}>
+                    {mapViewerModal.surveyNo || '—'}
+                  </div>
+                </div>
+                <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '10px 14px' }}>
+                  <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Extent / Area</div>
+                  <div style={{ fontSize: '14px', fontWeight: 600, color: '#334155' }}>
+                    {mapViewerModal.measure || '—'}
+                  </div>
+                </div>
+              </div>
+
+              {/* Property Borders Summary */}
+              {mapViewerModal.borders && (mapViewerModal.borders.north || mapViewerModal.borders.south || mapViewerModal.borders.east || mapViewerModal.borders.west) && (
+                <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '12px 14px', marginBottom: '16px', fontSize: '12px' }}>
+                  <strong style={{ color: '#1e293b', display: 'block', marginBottom: '6px' }}>🗺️ Property Borders (Boundaries):</strong>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', color: '#475569' }}>
+                    <div><strong>North:</strong> {mapViewerModal.borders.north || '—'}</div>
+                    <div><strong>South:</strong> {mapViewerModal.borders.south || '—'}</div>
+                    <div><strong>East:</strong> {mapViewerModal.borders.east || '—'}</div>
+                    <div><strong>West:</strong> {mapViewerModal.borders.west || '—'}</div>
+                  </div>
+                </div>
+              )}
+
+              {/* Embedded Interactive Map */}
+              <div style={{ border: '2px solid #0284c7', borderRadius: '10px', overflow: 'hidden', height: '320px', background: '#e2e8f0' }}>
+                <iframe
+                  title="Saved Land Geo Location Map"
+                  width="100%"
+                  height="100%"
+                  frameBorder="0"
+                  style={{ border: 0 }}
+                  src={`https://maps.google.com/maps?q=${encodeURIComponent(
+                    mapViewerModal.lat && mapViewerModal.lng
+                      ? `${mapViewerModal.lat},${mapViewerModal.lng}`
+                      : (mapViewerModal.address || mapViewerModal.location || mapViewerModal.unitName)
+                  )}&z=16&output=embed`}
+                  allowFullScreen
+                />
+              </div>
+
+              {/* Actions Footer */}
+              <div style={{ marginTop: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (mapViewerModal.lat && mapViewerModal.lng) {
+                      navigator.clipboard.writeText(`${mapViewerModal.lat}, ${mapViewerModal.lng}`);
+                      alert(`✓ Coordinates copied to clipboard: ${mapViewerModal.lat}, ${mapViewerModal.lng}`);
+                    } else if (mapViewerModal.address) {
+                      navigator.clipboard.writeText(mapViewerModal.address);
+                      alert(`✓ Location address copied to clipboard: ${mapViewerModal.address}`);
+                    }
+                  }}
+                  style={{ padding: '8px 16px', background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '12px', fontWeight: 600, color: '#334155', cursor: 'pointer' }}
+                >
+                  📋 Copy Location / Coordinates
+                </button>
+
+                <div style={{ display: 'flex', gap: '10px' }}>
+                  <a
+                    href={
+                      mapViewerModal.lat && mapViewerModal.lng
+                        ? `https://www.google.com/maps/search/?api=1&query=${mapViewerModal.lat},${mapViewerModal.lng}`
+                        : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapViewerModal.address || mapViewerModal.location || mapViewerModal.unitName)}`
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ padding: '8px 16px', background: '#0284c7', color: '#fff', borderRadius: '6px', fontSize: '12px', fontWeight: 700, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                  >
+                    🌐 Open Directions in Google Maps ↗
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setMapViewerModal(null)}
+                    style={{ padding: '8px 16px', background: '#475569', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
