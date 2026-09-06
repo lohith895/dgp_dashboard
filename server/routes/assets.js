@@ -84,7 +84,9 @@ router.post("/", authenticate, async (req, res) => {
             contractAgreements,
             landDocuments,
             leaseAgreement,
-            landDetails
+            landDetails,
+            attachedDocument,
+            attachments
         } = req.body;
 
         if (!unitName || !unitName.trim()) {
@@ -131,6 +133,13 @@ router.post("/", authenticate, async (req, res) => {
                     west: (landDetails?.borders?.west || "").trim()
                 }
             },
+            attachedDocument: {
+                fileName: (attachedDocument?.fileName || "").trim(),
+                fileData: attachedDocument?.fileData || "",
+                fileSize: Number(attachedDocument?.fileSize) || 0,
+                mimeType: (attachedDocument?.mimeType || "").trim()
+            },
+            attachments: attachments || {},
             updatedBy: req.user.id
         };
 
@@ -156,14 +165,23 @@ router.post("/", authenticate, async (req, res) => {
 
 /**
  * DELETE /api/assets/:id
- * Delete asset master record (Admin only)
+ * Delete asset master record (Admin or assigned Unit user)
  */
 router.delete("/:id", authenticate, async (req, res) => {
     try {
-        if (req.user.accountType !== "admin") {
+        const asset = await AssetMaster.findById(req.params.id);
+        if (!asset) {
+            return res.status(404).json({
+                success: false,
+                message: "Asset master record not found."
+            });
+        }
+
+        // Allow Admin or Unit user deleting their own assigned unit's record
+        if (req.user.accountType !== "admin" && req.user.unitName && req.user.unitName !== asset.unitName) {
             return res.status(403).json({
                 success: false,
-                message: "Admin permission required to delete asset master records."
+                message: "You can only delete master details for your assigned unit."
             });
         }
 
@@ -173,6 +191,7 @@ router.delete("/:id", authenticate, async (req, res) => {
             message: "Asset master record deleted successfully."
         });
     } catch (err) {
+        console.error("Delete asset master error:", err);
         return res.status(500).json({
             success: false,
             message: "Failed to delete asset master record."

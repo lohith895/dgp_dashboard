@@ -44,6 +44,29 @@ const AssetMasterSchema = new mongoose.Schema(
             }
         },
 
+        // Document Attachments for Individual Fields (Max 5MB each)
+        attachedDocument: {
+            fileName: { type: String, default: "", trim: true },
+            fileData: { type: String, default: "" },
+            fileSize: { type: Number, default: 0 },
+            mimeType: { type: String, default: "", trim: true }
+        },
+
+        attachments: {
+            pan: { fileName: String, fileData: String, fileSize: Number, mimeType: String },
+            gstin: { fileName: String, fileData: String, fileSize: Number, mimeType: String },
+            tan: { fileName: String, fileData: String, fileSize: Number, mimeType: String },
+            regNo: { fileName: String, fileData: String, fileSize: Number, mimeType: String },
+            regCertificate: { fileName: String, fileData: String, fileSize: Number, mimeType: String },
+            moa: { fileName: String, fileData: String, fileSize: Number, mimeType: String },
+            aoa: { fileName: String, fileData: String, fileSize: Number, mimeType: String },
+            bylaws: { fileName: String, fileData: String, fileSize: Number, mimeType: String },
+            contractAgreements: { fileName: String, fileData: String, fileSize: Number, mimeType: String },
+            landDocuments: { fileName: String, fileData: String, fileSize: Number, mimeType: String },
+            leaseAgreement: { fileName: String, fileData: String, fileSize: Number, mimeType: String },
+            landDetails: { fileName: String, fileData: String, fileSize: Number, mimeType: String }
+        },
+
         createdBy: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",

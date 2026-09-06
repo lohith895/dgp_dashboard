@@ -12,11 +12,16 @@ export default function AssetMasterModal({
   const isAdmin = user?.accountType === 'admin';
   const defaultUnit = user?.unitName || (units.length > 0 ? units[0] : '');
 
+  const [unitOptions, setUnitOptions] = useState(units);
   const [selectedUnit, setSelectedUnit] = useState(defaultUnit);
   const [activeTab, setActiveTab] = useState('identification'); // 'identification' | 'legal' | 'land' | 'borders'
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState({ type: '', text: '' });
+
+  const [savedAssets, setSavedAssets] = useState([]);
+  const [activeMenuId, setActiveMenuId] = useState(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -39,17 +44,101 @@ export default function AssetMasterModal({
     north: '',
     south: '',
     east: '',
-    west: ''
+    west: '',
+    attachedDocument: { fileName: '', fileData: '', fileSize: 0, mimeType: '' }
   });
+
+  // Load saved asset master records from backend
+  async function loadSavedAssetsList() {
+    try {
+      const res = await fetch('/api/assets', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (data.success && Array.isArray(data.assets)) {
+        setSavedAssets(data.assets);
+      }
+    } catch (err) {
+      console.error('Failed to load saved assets list:', err);
+    }
+  }
+
+  useEffect(() => {
+    if (show) {
+      loadSavedAssetsList();
+    }
+  }, [show, token]);
+
+  // Fetch all available units from backend & props when modal is open
+  useEffect(() => {
+    if (!show) return;
+
+    let isMounted = true;
+    async function loadUnits() {
+      const set = new Set((units || []).filter(Boolean));
+      if (user?.unitName) set.add(user.unitName);
+
+      try {
+        const headers = { Authorization: `Bearer ${token}` };
+
+        // Try admin available units
+        try {
+          const res = await fetch('/api/admin/available-units', { headers });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.success && Array.isArray(data.units)) {
+              data.units.forEach((u) => u && set.add(u));
+            }
+          }
+        } catch (e) {}
+
+        // Try existing saved assets
+        try {
+          const resAssets = await fetch('/api/assets', { headers });
+          if (resAssets.ok) {
+            const dataAssets = await resAssets.json();
+            if (dataAssets.success && Array.isArray(dataAssets.assets)) {
+              dataAssets.assets.forEach((a) => a.unitName && set.add(a.unitName));
+            }
+          }
+        } catch (e) {}
+
+        const fetchedList = Array.from(set).sort();
+        if (isMounted && fetchedList.length > 0) {
+          setUnitOptions(fetchedList);
+          if (!selectedUnit || !fetchedList.includes(selectedUnit)) {
+            setSelectedUnit(user?.unitName || fetchedList[0]);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load available units:', err);
+      }
+    }
+
+    loadUnits();
+    return () => { isMounted = false; };
+  }, [show, token, user, units]);
 
   // Sync selectedUnit when props or user state updates
   useEffect(() => {
     if (user?.unitName) {
       setSelectedUnit(user.unitName);
-    } else if (units.length > 0 && !selectedUnit) {
-      setSelectedUnit(units[0]);
+    } else if (unitOptions.length > 0 && !selectedUnit) {
+      setSelectedUnit(unitOptions[0]);
     }
-  }, [user, units]);
+  }, [user, unitOptions, selectedUnit]);
+
+  // Handle ESC key to close modal
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (!show) return;
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [show, onClose]);
 
   // Load asset master data from backend whenever selectedUnit changes
   useEffect(() => {
@@ -85,7 +174,8 @@ export default function AssetMasterModal({
             north: a.landDetails?.borders?.north || '',
             south: a.landDetails?.borders?.south || '',
             east: a.landDetails?.borders?.east || '',
-            west: a.landDetails?.borders?.west || ''
+            west: a.landDetails?.borders?.west || '',
+            attachedDocument: a.attachedDocument || { fileName: '', fileData: '', fileSize: 0, mimeType: '' }
           });
         } else {
           // Reset form to blank for new unit entry
@@ -109,7 +199,8 @@ export default function AssetMasterModal({
             north: '',
             south: '',
             east: '',
-            west: ''
+            west: '',
+            attachedDocument: { fileName: '', fileData: '', fileSize: 0, mimeType: '' }
           });
         }
       } catch (err) {
@@ -124,14 +215,152 @@ export default function AssetMasterModal({
 
   if (!show) return null;
 
-  // Calculate live Tally data metrics for selectedUnit
-  const tallyRows = rawData.filter(r => (r.u || '').trim() === (selectedUnit || '').trim());
-  let tallyDr = 0, tallyCr = 0;
-  tallyRows.forEach(r => { tallyDr += r.dr || 0; tallyCr += r.cr || 0; });
-  const tallyNet = tallyDr - tallyCr;
-
   const handleChange = (field, val) => {
     setFormData(prev => ({ ...prev, [field]: val }));
+  };
+
+  // File upload handler for per-field document attachment (Max 5MB)
+  const handleFieldFileUpload = (fieldKey, e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const MAX_SIZE = 5 * 1024 * 1024; // 5 MB limit
+    if (file.size > MAX_SIZE) {
+      setMsg({
+        type: 'error',
+        text: `⚠ Attached file size (${(file.size / (1024 * 1024)).toFixed(2)} MB) for "${fieldKey}" exceeds 5MB limit. Please attach a file under 5MB.`
+      });
+      e.target.value = '';
+      return;
+    }
+
+    setMsg({ type: '', text: '' });
+    const reader = new FileReader();
+    reader.onload = () => {
+      setFormData(prev => ({
+        ...prev,
+        attachments: {
+          ...(prev.attachments || {}),
+          [fieldKey]: {
+            fileName: file.name,
+            fileData: reader.result,
+            fileSize: file.size,
+            mimeType: file.type
+          }
+        }
+      }));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRemoveFieldFile = (fieldKey) => {
+    setFormData(prev => {
+      const nextAtt = { ...(prev.attachments || {}) };
+      delete nextAtt[fieldKey];
+      return { ...prev, attachments: nextAtt };
+    });
+  };
+
+  const renderFieldAttachment = (fieldKey) => {
+    const doc = formData.attachments?.[fieldKey];
+    return (
+      <div style={{ marginTop: '4px', fontSize: '11px', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+        <label
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '4px',
+            background: '#f1f5f9',
+            border: '1px solid #cbd5e1',
+            padding: '3px 8px',
+            borderRadius: '4px',
+            cursor: 'pointer',
+            fontSize: '11px',
+            fontWeight: 600,
+            color: '#334155'
+          }}
+        >
+          📎 Attach (&lt;5MB)
+          <input
+            type="file"
+            accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+            style={{ display: 'none' }}
+            onChange={(e) => handleFieldFileUpload(fieldKey, e)}
+          />
+        </label>
+        {doc?.fileName ? (
+          <span style={{ color: '#059669', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+            <a href={doc.fileData} download={doc.fileName} style={{ color: '#2563eb', textDecoration: 'underline' }}>
+              ✓ {doc.fileName} ({(doc.fileSize / 1024).toFixed(0)}KB)
+            </a>
+            <button
+              type="button"
+              onClick={() => handleRemoveFieldFile(fieldKey)}
+              style={{ background: 'none', border: 'none', color: '#dc2626', cursor: 'pointer', fontWeight: 'bold', fontSize: '12px', padding: '0 2px' }}
+              title="Remove file"
+            >
+              ✕
+            </button>
+          </span>
+        ) : (
+          <span style={{ color: '#94a3b8', fontSize: '11px' }}>No doc attached</span>
+        )}
+      </div>
+    );
+  };
+
+  const handleEditRecord = (assetItem) => {
+    setActiveMenuId(null);
+    if (assetItem.unitName) {
+      setSelectedUnit(assetItem.unitName);
+    }
+    setFormData({
+      unitName: assetItem.unitName || '',
+      assetLocation: assetItem.assetLocation || '',
+      pan: assetItem.pan || '',
+      gstin: assetItem.gstin || '',
+      tan: assetItem.tan || '',
+      regNo: assetItem.regNo || '',
+      regCertificate: assetItem.regCertificate || '',
+      moa: assetItem.moa || '',
+      aoa: assetItem.aoa || '',
+      bylaws: assetItem.bylaws || '',
+      contractAgreements: assetItem.contractAgreements || '',
+      landDocuments: assetItem.landDocuments || '',
+      leaseAgreement: assetItem.leaseAgreement || '',
+      surveyNo: assetItem.landDetails?.surveyNo || '',
+      measure: assetItem.landDetails?.measure || '',
+      heldBy: assetItem.landDetails?.heldBy || '',
+      north: assetItem.landDetails?.borders?.north || '',
+      south: assetItem.landDetails?.borders?.south || '',
+      east: assetItem.landDetails?.borders?.east || '',
+      west: assetItem.landDetails?.borders?.west || '',
+      attachedDocument: assetItem.attachedDocument || { fileName: '', fileData: '', fileSize: 0, mimeType: '' },
+      attachments: assetItem.attachments || {}
+    });
+    setMsg({ type: 'success', text: `✓ Loaded details for "${assetItem.unitName}". Edit fields above and click "Save Master Details".` });
+  };
+
+  const handleDeleteRecord = async (assetId, unitNameKey) => {
+    setConfirmDeleteId(null);
+    setActiveMenuId(null);
+    try {
+      setLoading(true);
+      const res = await fetch(`/api/assets/${assetId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Failed to delete asset record');
+      }
+      setMsg({ type: 'success', text: `✓ Master details for "${unitNameKey}" deleted successfully.` });
+      loadSavedAssetsList();
+    } catch (err) {
+      setMsg({ type: 'error', text: err.message || 'Error deleting asset record' });
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleSave = async (e) => {
@@ -164,7 +393,9 @@ export default function AssetMasterModal({
             east: formData.east,
             west: formData.west
           }
-        }
+        },
+        attachedDocument: formData.attachedDocument,
+        attachments: formData.attachments
       };
 
       const res = await fetch('/api/assets', {
@@ -182,6 +413,7 @@ export default function AssetMasterModal({
       }
 
       setMsg({ type: 'success', text: '✓ Asset Level Master Information saved successfully in database!' });
+      loadSavedAssetsList();
     } catch (err) {
       setMsg({ type: 'error', text: err.message || 'Error saving master details' });
     } finally {
@@ -190,11 +422,41 @@ export default function AssetMasterModal({
   };
 
   return (
-    <div className="dd-backdrop" style={{ display: 'flex', zIndex: 1100 }}>
-      <div className="dd-modal" style={{ maxWidth: '960px', width: '92%', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
-        
+    <div
+      className="dd-backdrop"
+      onClick={(e) => e.target.className === 'dd-backdrop' && onClose()}
+      style={{
+        position: 'fixed',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        backgroundColor: 'rgba(0, 0, 0, 0.65)',
+        backdropFilter: 'blur(4px)',
+        WebkitBackdropFilter: 'blur(4px)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        zIndex: 1100,
+        padding: '20px'
+      }}
+    >
+      <div
+        className="dd-modal"
+        style={{
+          maxWidth: '960px',
+          width: '100%',
+          maxHeight: '90vh',
+          display: 'flex',
+          flexDirection: 'column',
+          background: '#ffffff',
+          borderRadius: '12px',
+          overflow: 'hidden',
+          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.4)'
+        }}
+      >
         {/* Header */}
-        <div className="dd-header" style={{ background: 'linear-gradient(135deg, #1e293b, #0f172a)', color: '#fff' }}>
+        <div className="dd-header" style={{ background: 'linear-gradient(135deg, #1e293b, #0f172a)', color: '#fff', padding: '18px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
             <h2 style={{ color: '#fff', fontSize: '20px', fontWeight: 700, margin: 0 }}>
               🏛️ Asset Level Master Information
@@ -203,14 +465,33 @@ export default function AssetMasterModal({
               Master Identification, Legal Agreements &amp; Land Details (Stored in DB &amp; Matched with Tally)
             </p>
           </div>
-          <button className="dd-close-btn" onClick={onClose} style={{ color: '#fff' }}>✕</button>
+          <button
+            className="dd-close-btn"
+            onClick={onClose}
+            type="button"
+            style={{
+              color: '#fff',
+              background: 'rgba(255, 255, 255, 0.1)',
+              border: 'none',
+              width: '32px',
+              height: '32px',
+              borderRadius: '50%',
+              fontSize: '16px',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}
+          >
+            ✕
+          </button>
         </div>
 
         {/* Modal Body */}
         <div className="dd-body" style={{ flex: 1, overflowY: 'auto', padding: '24px' }}>
           
-          {/* Unit Selector & Tally Live Match Badge */}
-          <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '16px', marginBottom: '20px', display: 'flex', flexWrap: 'wrap', gap: '20px', justifyContent: 'space-between', alignItems: 'center' }}>
+          {/* Unit Selector */}
+          <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '16px', marginBottom: '20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#475569', textTransform: 'uppercase', marginBottom: '6px' }}>
                 Select Asset / Unit
@@ -219,33 +500,21 @@ export default function AssetMasterModal({
                 <select
                   value={selectedUnit}
                   onChange={(e) => setSelectedUnit(e.target.value)}
-                  style={{ padding: '8px 14px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '14px', fontWeight: 600, background: '#fff', minWidth: '260px' }}
+                  style={{ padding: '8px 14px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '14px', fontWeight: 600, background: '#fff', minWidth: '280px' }}
                 >
-                  {units.map((u, i) => (
-                    <option key={i} value={u}>{u}</option>
-                  ))}
+                  {unitOptions.length > 0 ? (
+                    unitOptions.map((u, i) => (
+                      <option key={i} value={u}>{u}</option>
+                    ))
+                  ) : (
+                    <option value={selectedUnit || ''}>{selectedUnit || 'Loading Units...'}</option>
+                  )}
                 </select>
               ) : (
                 <div style={{ fontSize: '16px', fontWeight: 700, color: '#1e293b' }}>
                   🏢 {selectedUnit || 'Assigned Unit'}
                 </div>
               )}
-            </div>
-
-            {/* Matched Live Tally Data Indicator */}
-            <div style={{ display: 'flex', gap: '16px', background: '#ffffff', padding: '10px 16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-              <div>
-                <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>Tally Matched Txns</div>
-                <div style={{ fontSize: '15px', fontWeight: 700, color: '#0284c7' }}>{tallyRows.length}</div>
-              </div>
-              <div style={{ borderLeft: '1px solid #e2e8f0', paddingLeft: '16px' }}>
-                <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>Matched Total Debit</div>
-                <div style={{ fontSize: '15px', fontWeight: 700, color: '#dc2626' }}>{fmtINR(tallyDr)}</div>
-              </div>
-              <div style={{ borderLeft: '1px solid #e2e8f0', paddingLeft: '16px' }}>
-                <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>Matched Total Credit</div>
-                <div style={{ fontSize: '15px', fontWeight: 700, color: '#059669' }}>{fmtINR(tallyCr)}</div>
-              </div>
             </div>
           </div>
 
@@ -310,6 +579,7 @@ export default function AssetMasterModal({
                         placeholder="e.g. ABCDE1234F"
                         style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '14px' }}
                       />
+                      {renderFieldAttachment('pan')}
                     </div>
 
                     <div>
@@ -323,6 +593,7 @@ export default function AssetMasterModal({
                         placeholder="e.g. 37ABCDE1234F1Z5"
                         style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '14px' }}
                       />
+                      {renderFieldAttachment('gstin')}
                     </div>
 
                     <div>
@@ -336,6 +607,7 @@ export default function AssetMasterModal({
                         placeholder="e.g. HYDD12345E"
                         style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '14px' }}
                       />
+                      {renderFieldAttachment('tan')}
                     </div>
 
                     <div>
@@ -349,6 +621,7 @@ export default function AssetMasterModal({
                         placeholder="Enter Society / Govt Reg No."
                         style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '14px' }}
                       />
+                      {renderFieldAttachment('regNo')}
                     </div>
 
                     <div style={{ gridColumn: 'span 2' }}>
@@ -362,6 +635,7 @@ export default function AssetMasterModal({
                         placeholder="Enter Registration Certificate details or document reference"
                         style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '14px', resize: 'vertical' }}
                       />
+                      {renderFieldAttachment('regCertificate')}
                     </div>
                   </div>
                 )}
@@ -380,6 +654,7 @@ export default function AssetMasterModal({
                         placeholder="Enter MOA document reference or details"
                         style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '14px', resize: 'vertical' }}
                       />
+                      {renderFieldAttachment('moa')}
                     </div>
 
                     <div>
@@ -393,6 +668,7 @@ export default function AssetMasterModal({
                         placeholder="Enter AOA document reference or details"
                         style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '14px', resize: 'vertical' }}
                       />
+                      {renderFieldAttachment('aoa')}
                     </div>
 
                     <div>
@@ -406,6 +682,7 @@ export default function AssetMasterModal({
                         placeholder="Enter Organization / Unit Bylaws details"
                         style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '14px', resize: 'vertical' }}
                       />
+                      {renderFieldAttachment('bylaws')}
                     </div>
 
                     <div>
@@ -419,6 +696,7 @@ export default function AssetMasterModal({
                         placeholder="Enter active contract agreements & vendor terms"
                         style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '14px', resize: 'vertical' }}
                       />
+                      {renderFieldAttachment('contractAgreements')}
                     </div>
                   </div>
                 )}
@@ -437,6 +715,7 @@ export default function AssetMasterModal({
                         placeholder="Enter title deed, pattadar passbook, link document details"
                         style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '14px', resize: 'vertical' }}
                       />
+                      {renderFieldAttachment('landDocuments')}
                     </div>
 
                     <div>
@@ -450,6 +729,7 @@ export default function AssetMasterModal({
                         placeholder="Enter lease duration, lessor details, monthly rent & lease deed info"
                         style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '14px', resize: 'vertical' }}
                       />
+                      {renderFieldAttachment('leaseAgreement')}
                     </div>
                   </div>
                 )}
@@ -457,7 +737,7 @@ export default function AssetMasterModal({
                 {/* TAB 4: Land Details & Borders */}
                 {activeTab === 'borders' && (
                   <div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px', marginBottom: '20px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px', marginBottom: '14px' }}>
                       <div>
                         <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
                           S. No. (Survey Number)
@@ -496,6 +776,12 @@ export default function AssetMasterModal({
                           style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '14px' }}
                         />
                       </div>
+                    </div>
+                    <div style={{ marginBottom: '20px' }}>
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>
+                        Land / Property Survey Map Document
+                      </label>
+                      {renderFieldAttachment('landDetails')}
                     </div>
 
                     {/* Borders */}
@@ -582,6 +868,217 @@ export default function AssetMasterModal({
               </div>
             )}
           </form>
+
+          {/* Saved Master Details List with Dropdown Actions (Edit & Delete) */}
+          <div style={{ marginTop: '32px', borderTop: '2px solid #e2e8f0', paddingTop: '20px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: '#1e293b' }}>
+                📋 Saved Asset Master Records ({savedAssets.length})
+              </h3>
+              <span style={{ fontSize: '12px', color: '#64748b' }}>
+                {isAdmin ? 'Showing all unit records' : `Showing records for ${user?.unitName || 'assigned unit'}`}
+              </span>
+            </div>
+
+            {savedAssets.length === 0 ? (
+              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '20px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
+                No master records saved yet. Fill in details above and click "Save Master Details".
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {savedAssets.map((a) => (
+                  <div
+                    key={a._id}
+                    style={{
+                      background: '#ffffff',
+                      border: '1px solid #cbd5e1',
+                      borderRadius: '10px',
+                      padding: '16px',
+                      boxShadow: '0 2px 4px rgba(0,0,0,0.04)',
+                      position: 'relative'
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '10px' }}>
+                      <div>
+                        <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          🏢 {a.unitName}
+                          {a.assetLocation && (
+                            <span style={{ fontSize: '12px', fontWeight: 500, color: '#475569', background: '#f1f5f9', padding: '2px 8px', borderRadius: '4px' }}>
+                              📍 {a.assetLocation}
+                            </span>
+                          )}
+                        </h4>
+                        <div style={{ fontSize: '11px', color: '#64748b', marginTop: '3px' }}>
+                          Last Updated: {new Date(a.updatedAt).toLocaleString()}
+                        </div>
+                      </div>
+
+                      {/* Dropdown Actions Button (⋮ Actions ▾) */}
+                      <div style={{ position: 'relative' }}>
+                        {confirmDeleteId === a._id ? (
+                          <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteRecord(a._id, a.unitName)}
+                              style={{ background: '#dc2626', color: '#fff', border: 'none', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                            >
+                              Confirm Delete
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(null)}
+                              style={{ background: '#e2e8f0', color: '#475569', border: 'none', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <div>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setActiveMenuId(activeMenuId === a._id ? null : a._id);
+                              }}
+                              style={{
+                                background: '#f1f5f9',
+                                border: '1px solid #cbd5e1',
+                                borderRadius: '6px',
+                                padding: '4px 10px',
+                                fontSize: '13px',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                color: '#334155'
+                              }}
+                              title="Actions Dropdown"
+                            >
+                              ⋮ Actions ▾
+                            </button>
+
+                            {activeMenuId === a._id && (
+                              <div
+                                style={{
+                                  position: 'absolute',
+                                  right: 0,
+                                  top: '100%',
+                                  marginTop: '4px',
+                                  background: '#ffffff',
+                                  border: '1px solid #cbd5e1',
+                                  borderRadius: '8px',
+                                  boxShadow: '0 10px 25px rgba(0,0,0,0.15)',
+                                  zIndex: 100,
+                                  minWidth: '130px',
+                                  overflow: 'hidden'
+                                }}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => handleEditRecord(a)}
+                                  style={{
+                                    width: '100%',
+                                    textAlign: 'left',
+                                    padding: '10px 14px',
+                                    border: 'none',
+                                    background: 'none',
+                                    fontSize: '13px',
+                                    fontWeight: 600,
+                                    color: '#2563eb',
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '8px'
+                                  }}
+                                  onMouseEnter={(e) => (e.target.style.background = '#eff6ff')}
+                                  onMouseLeave={(e) => (e.target.style.background = 'none')}
+                                >
+                                  ✏️ Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActiveMenuId(null);
+                                    setConfirmDeleteId(a._id);
+                                  }}
+                                  style={{
+                                    width: '100%',
+                                    textAlign: 'left',
+                                    padding: '10px 14px',
+                                    border: 'none',
+                                    borderTop: '1px solid #f1f5f9',
+                                    background: 'none',
+                                    fontSize: '13px',
+                                    fontWeight: 600,
+                                    color: '#dc2626',
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '8px'
+                                  }}
+                                  onMouseEnter={(e) => (e.target.style.background = '#fef2f2')}
+                                  onMouseLeave={(e) => (e.target.style.background = 'none')}
+                                >
+                                  🗑️ Delete
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Summary Details Grid */}
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px', fontSize: '13px', color: '#334155', background: '#f8fafc', padding: '10px 12px', borderRadius: '6px' }}>
+                      <div>
+                        <strong>PAN:</strong> {a.pan || '—'}{' '}
+                        {a.attachments?.pan?.fileName && (
+                          <a href={a.attachments.pan.fileData} download={a.attachments.pan.fileName} style={{ color: '#2563eb', fontSize: '11px', fontWeight: 600, marginLeft: '4px' }}>
+                            📎 {a.attachments.pan.fileName}
+                          </a>
+                        )}
+                      </div>
+                      <div>
+                        <strong>GSTIN:</strong> {a.gstin || '—'}{' '}
+                        {a.attachments?.gstin?.fileName && (
+                          <a href={a.attachments.gstin.fileData} download={a.attachments.gstin.fileName} style={{ color: '#2563eb', fontSize: '11px', fontWeight: 600, marginLeft: '4px' }}>
+                            📎 {a.attachments.gstin.fileName}
+                          </a>
+                        )}
+                      </div>
+                      <div>
+                        <strong>TAN:</strong> {a.tan || '—'}{' '}
+                        {a.attachments?.tan?.fileName && (
+                          <a href={a.attachments.tan.fileData} download={a.attachments.tan.fileName} style={{ color: '#2563eb', fontSize: '11px', fontWeight: 600, marginLeft: '4px' }}>
+                            📎 {a.attachments.tan.fileName}
+                          </a>
+                        )}
+                      </div>
+                      <div>
+                        <strong>Reg No:</strong> {a.regNo || '—'}{' '}
+                        {a.attachments?.regNo?.fileName && (
+                          <a href={a.attachments.regNo.fileData} download={a.attachments.regNo.fileName} style={{ color: '#2563eb', fontSize: '11px', fontWeight: 600, marginLeft: '4px' }}>
+                            📎 {a.attachments.regNo.fileName}
+                          </a>
+                        )}
+                      </div>
+                      <div><strong>Survey No:</strong> {a.landDetails?.surveyNo || '—'}</div>
+                      <div><strong>Measure:</strong> {a.landDetails?.measure || '—'}</div>
+                      <div><strong>Held By:</strong> {a.heldBy || a.landDetails?.heldBy || '—'}</div>
+
+                      {/* Render any extra attached files */}
+                      {a.attachments && Object.entries(a.attachments).filter(([k, v]) => v && v.fileName && !['pan', 'gstin', 'tan', 'regNo'].includes(k)).map(([key, fileObj]) => (
+                        <div key={key} style={{ gridColumn: 'span 2', fontSize: '12px' }}>
+                          <strong style={{ textTransform: 'capitalize' }}>{key.replace(/([A-Z])/g, ' $1')}:</strong>{' '}
+                          <a href={fileObj.fileData} download={fileObj.fileName} style={{ color: '#2563eb', fontWeight: 600, textDecoration: 'underline' }}>
+                            📎 {fileObj.fileName} ({(fileObj.fileSize / 1024).toFixed(0)} KB)
+                          </a>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
 
         </div>
       </div>
