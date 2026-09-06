@@ -29,9 +29,22 @@ const BankIcon = () => (
   </svg>
 );
 
-export default function Header({ lastUpdated, connected, onOpenAssetMaster }) {
+const KeyIcon = () => (
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '5px', verticalAlign: '-2px' }}>
+    <circle cx="7.5" cy="15.5" r="5.5" />
+    <path d="M21 2l-9.6 9.6" />
+    <path d="M15.5 7.5l3 3" />
+  </svg>
+);
+
+export default function Header({ lastUpdated, connected, onOpenAssetMaster, onOpenUnitModal }) {
   const { user, logout } = useAuth();
   const [unitModalOpen, setUnitModalOpen] = useState(false);
+
+  const handleModalOpen = () => {
+    if (onOpenUnitModal) onOpenUnitModal();
+    else setUnitModalOpen(true);
+  };
 
   const isAdmin = user && (user.accountType === 'admin' || user.role === 'admin' || ['super_admin', 'admin'].includes(user.role));
 
@@ -62,25 +75,6 @@ export default function Header({ lastUpdated, connected, onOpenAssetMaster }) {
             {connected ? <><LightningIcon /> TALLY LIVE</> : <><WarningIcon /> OFFLINE</>}
           </div>
         </div>
-
-        <button
-          onClick={onOpenAssetMaster}
-          style={{
-            background: 'linear-gradient(135deg, #059669, #047857)',
-            color: '#fff',
-            border: 'none',
-            padding: '7px 14px',
-            borderRadius: '6px',
-            fontSize: '12px',
-            fontWeight: 600,
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            boxShadow: '0 2px 6px rgba(5, 150, 105, 0.3)'
-          }}
-        >
-          <BankIcon /> Asset Level Master
-        </button>
 
         {user && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', background: 'rgba(255, 255, 255, 0.1)', padding: '6px 14px', borderRadius: '8px' }}>

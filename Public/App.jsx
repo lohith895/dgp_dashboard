@@ -16,6 +16,7 @@ import UnitComparison from './components/UnitComparison';
 import LedgerTable from './components/LedgerTable';
 import DrilldownModal from './components/DrilldownModal';
 import AssetMasterModal from './components/AssetMasterModal';
+import UnitUserModal from './components/UnitUserModal';
 
 function TallyDashboard() {
   const { user, token, logout } = useAuth();
@@ -23,6 +24,7 @@ function TallyDashboard() {
   const isIndividualUnitUser = user && user.unitName && !isAdmin;
 
   const [assetMasterShow, setAssetMasterShow] = useState(false);
+  const [unitModalShow, setUnitModalShow] = useState(false);
 
   // Data State
   const [rawData, setRawData] = useState([]);
@@ -408,6 +410,7 @@ function TallyDashboard() {
         lastUpdated={lastUpdated}
         connected={liveConnected}
         onOpenAssetMaster={() => setAssetMasterShow(true)}
+        onOpenUnitModal={() => setUnitModalShow(true)}
       />
 
       <TallyBar
@@ -447,6 +450,9 @@ function TallyDashboard() {
         <UnitReports
           onOpenUnitReport={handleOpenUnitReport}
           onOpenAuditModule={handleOpenAuditModule}
+          onOpenAssetMaster={() => setAssetMasterShow(true)}
+          onOpenUnitModal={() => setUnitModalShow(true)}
+          isAdmin={isAdmin}
         />
 
         <ChartsSection
@@ -497,6 +503,11 @@ function TallyDashboard() {
         onClose={() => setAssetMasterShow(false)}
         units={units}
         rawData={rawData}
+      />
+
+      <UnitUserModal
+        isOpen={unitModalShow}
+        onClose={() => setUnitModalShow(false)}
       />
     </div>
   );
