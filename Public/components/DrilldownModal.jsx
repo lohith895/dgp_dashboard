@@ -119,6 +119,129 @@ export default function DrilldownModal({
     }
   };
 
+  const printTable = (filename, tableId) => {
+    const table = document.getElementById(tableId);
+    if (!table) return;
+
+    const printWindow = window.open('', '_blank', 'width=1000,height=800');
+    if (!printWindow) {
+      alert('Please allow popups for printing.');
+      return;
+    }
+
+    const dateStr = new Date().toLocaleDateString();
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>${filename}</title>
+        <style>
+          body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            padding: 24px;
+            color: #1e293b;
+            background: #ffffff;
+          }
+          .print-header {
+            margin-bottom: 20px;
+            text-align: center;
+            border-bottom: 2px solid #e2e8f0;
+            padding-bottom: 12px;
+          }
+          .print-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: #0f172a;
+            margin: 0 0 6px 0;
+          }
+          .print-meta {
+            font-size: 12px;
+            color: #64748b;
+          }
+          table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+            margin-top: 12px;
+          }
+          th, td {
+            border: 1px solid #cbd5e1;
+            padding: 8px 10px;
+            text-align: left;
+          }
+          th {
+            background-color: #f1f5f9;
+            font-weight: 700;
+            color: #334155;
+          }
+          tr:nth-child(even) {
+            background-color: #f8fafc;
+          }
+          button, input, select { display: none !important; }
+          @media print {
+            @page { margin: 12mm; size: auto; }
+            body { padding: 0; }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="print-header">
+          <h1 class="print-title">${filename}</h1>
+          <div class="print-meta">DGP Financial Dashboard — Generated on ${dateStr}</div>
+        </div>
+        ${table.outerHTML}
+      </body>
+      </html>
+    `);
+
+    printWindow.document.close();
+    printWindow.focus();
+    setTimeout(() => {
+      printWindow.print();
+      printWindow.close();
+    }, 300);
+  };
+
+  const exportPDF = (filename, tableId) => {
+    const table = document.getElementById(tableId);
+    if (!table) return;
+
+    const container = document.createElement('div');
+    container.style.padding = '20px';
+    container.style.fontFamily = 'Arial, sans-serif';
+    container.style.color = '#1e293b';
+    container.style.background = '#ffffff';
+
+    const dateStr = new Date().toLocaleDateString();
+    container.innerHTML = `
+      <div style="text-align: center; margin-bottom: 16px; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px;">
+        <h2 style="margin: 0 0 4px 0; font-size: 18px; color: #0f172a;">${filename}</h2>
+        <div style="font-size: 11px; color: #64748b;">DGP Financial Dashboard — Generated on ${dateStr}</div>
+      </div>
+      <style>
+        table { width: 100%; border-collapse: collapse; font-size: 11px; }
+        th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+        th { background-color: #f1f5f9; font-weight: bold; color: #334155; }
+        tr:nth-child(even) { background-color: #f8fafc; }
+      </style>
+      ${table.outerHTML}
+    `;
+
+    if (window.html2pdf) {
+      const cleanFilename = (filename || 'Report').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const opt = {
+        margin: [10, 10, 10, 10],
+        filename: `${cleanFilename}.pdf`,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
+      };
+      window.html2pdf().set(opt).from(container).save();
+    } else {
+      printTable(filename, tableId);
+    }
+  };
+
   const renderExportToolbar = (title, tableId) => (
     <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', flexWrap: 'wrap', alignItems: 'center' }}>
       <button
@@ -140,7 +263,7 @@ export default function DrilldownModal({
         📥 Excel
       </button>
       <button
-        onClick={() => printTable(title)}
+        onClick={() => exportPDF(title, tableId)}
         style={{
           padding: '6px 16px',
           background: '#ef4444',
@@ -158,7 +281,7 @@ export default function DrilldownModal({
         📄 PDF
       </button>
       <button
-        onClick={() => printTable(title)}
+        onClick={() => printTable(title, tableId)}
         style={{
           padding: '6px 16px',
           background: '#3b82f6',
