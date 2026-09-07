@@ -1457,7 +1457,14 @@ export default function DrilldownModal({
         .filter((r) => Math.abs(r.bal) > 0.0001 || r.dr > 0 || r.cr > 0);
 
       const currentSort = miniTableSort[catName] || { col: 'bal', asc: false };
-      rows.sort((a, b) => compareValues(a[currentSort.col], b[currentSort.col], currentSort.asc));
+      rows.sort((a, b) => {
+        if (currentSort.col === 'bal') {
+          return currentSort.asc
+            ? Math.abs(a.bal) - Math.abs(b.bal)
+            : Math.abs(b.bal) - Math.abs(a.bal);
+        }
+        return compareValues(a[currentSort.col], b[currentSort.col], currentSort.asc);
+      });
 
       const toggleSort = (col) => {
         setMiniTableSort((prev) => {
