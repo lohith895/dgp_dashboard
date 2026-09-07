@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import * as XLSX from 'xlsx';
 import { fmtINR, formatDate } from '../utils/formatters';
 import { compareValues, safeSort } from '../utils/sortUtils';
 
@@ -119,176 +120,147 @@ export default function DrilldownModal({
 
   const data = getFilteredData ? getFilteredData() : [];
 
-  // Export handlers
-  const exportCSV = (filename, tableId) => {
-    const table = document.getElementById(tableId);
-    if (!table) return;
-    let csv = [];
-    const rows = table.querySelectorAll('tr');
-    for (let i = 0; i < rows.length; i++) {
-      if (rows[i].style.display === 'none') continue;
-      const row = [];
-      const cols = rows[i].querySelectorAll('td, th');
-      for (let j = 0; j < cols.length; j++) {
-        let text = cols[j].innerText.replace(/"/g, '""').replace(/[\r\n]+/g, ' ');
-        row.push('"' + text + '"');
+  // ===== EXPORT UTILITIES (Exact implementation from app.js) =====
+  const exportTableToExcel = (tableEl, filename) => {
+    const XLSXLib = window.XLSX || XLSX;
+    const ddBody = document.querySelector('.drilldown-body') || document.getElementById('ddBody');
+    const tables = ddBody ? ddBody.querySelectorAll('table') : [];
+    const safeFilename = (filename || 'Report').replace(/[^a-zA-Z0-9_\-\s]/g, '').trim();
+
+    if (tables.length <= 1) {
+      const targetTable = tableEl || (tables.length === 1 ? tables[0] : document.querySelector('.drilldown-body table') || document.querySelector('table'));
+      if (!targetTable) {
+        alert('No table data found to export');
+        return;
       }
-      csv.push(row.join(','));
-    }
-    const blob = new Blob([csv.join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = filename + '.csv';
-    link.click();
-  };
-
-  const exportExcel = (filename, tableId) => {
-    const table = document.getElementById(tableId);
-    if (!table) return;
-    if (window.XLSX) {
-      const wb = window.XLSX.utils.table_to_book(table, { sheet: 'Audit Report' });
-      window.XLSX.writeFile(wb, `${filename}.xlsx`);
+      const wb = XLSXLib.utils.table_to_book(targetTable, { sheet: "Report" });
+      XLSXLib.writeFile(wb, `${safeFilename}.xlsx`);
     } else {
-      exportCSV(filename, tableId);
+      const wb = XLSXLib.utils.book_new();
+      tables.forEach(function (t, i) {
+        const heading = t.previousElementSibling || t.closest('div')?.querySelector('h3') || t.parentElement?.previousElementSibling;
+        let sheetName = heading && heading.textContent
+          ? heading.textContent.replace(/[→\/\*\?\[\]:]/g, '').trim().substring(0, 31)
+          : 'Sheet' + (i + 1);
+        if (!sheetName) sheetName = 'Sheet' + (i + 1);
+        const ws = XLSXLib.utils.table_to_sheet(t);
+        XLSXLib.utils.book_append_sheet(wb, ws, sheetName);
+      });
+      XLSXLib.writeFile(wb, `${safeFilename}.xlsx`);
     }
   };
 
-  const printTable = (filename, tableId) => {
-    const table = document.getElementById(tableId);
-    if (!table) return;
+  const exportTableToPDF = (titleText, tableEl) => {
+    const ddBody = document.querySelector('.drilldown-body') || document.getElementById('ddBody');
+    const printWin = window.open('', '_blank');
+    if (!printWin) {
+      alert('Please allow popups for PDF export.');
+      return;
+    }
+    printWin.document.write('<html><head><title>' + (titleText || 'Report') + '</title>');
+    printWin.document.write(
+      '<style>' +
+      'body{font-family:Arial,sans-serif;padding:20px;color:#1e293b;background:#fff}' +
+      'h2{font-family:Arial,sans-serif;text-align:center;margin-bottom:15px;color:#0f172a}' +
+      'table{width:100%;border-collapse:collapse;font-family:Arial,sans-serif;margin-bottom:15px}' +
+      'th,td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left;font-size:12px}' +
+      'th{background:#f1f5f9;font-weight:bold;color:#334155}' +
+      '.dd-bal-positive,.pos{color:#059669;font-weight:bold}' +
+      '.dd-bal-negative,.neg{color:#dc2626;font-weight:bold}' +
+      '.dd-summary{display:flex;gap:10px;margin-bottom:15px;flex-wrap:wrap}' +
+      '.dd-summary-card{border:1px solid #e2e8f0;padding:10px;text-align:center;border-radius:6px;flex:1;min-width:150px;background:#f8fafc}' +
+      '.dd-sum-label,.label{font-size:11px;font-weight:bold;color:#64748b;text-transform:uppercase}' +
+      '.dd-sum-val,.value{font-size:18px;font-weight:bold;margin-top:4px}' +
+      'h3{font-family:Arial,sans-serif;margin:15px 0 8px;font-size:14px;color:#334155}' +
+      'div[style*="grid"]{display:flex!important;gap:15px;flex-wrap:wrap}' +
+      'div[style*="grid"] > div{flex:1!important;min-width:260px}' +
+      'div[style*="display:flex"]{display:flex!important;gap:20px}' +
+      'div[style*="flex:1"]{flex:1!important}' +
+      'button,input,select,.dd-search,.dd-back-btn{display:none!important}' +
+      '@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact;padding:0}@page{margin:12mm;size:landscape}}' +
+      '</style>'
+    );
+    printWin.document.write('</head><body>');
+    printWin.document.write('<h2>' + (titleText || 'Report') + '</h2>');
+    if (ddBody) {
+      const clone = ddBody.cloneNode(true);
+      const btns = clone.querySelectorAll('button, input, select, .dd-search, .dd-back-btn');
+      btns.forEach(function (b) {
+        if (b.parentElement) b.parentElement.removeChild(b);
+      });
+      printWin.document.write(clone.innerHTML);
+    }
+    printWin.document.write('</body></html>');
+    printWin.document.close();
+    printWin.focus();
+    setTimeout(function () {
+      printWin.print();
+      printWin.close();
+    }, 400);
+  };
 
-    const printWindow = window.open('', '_blank', 'width=1000,height=800');
-    if (!printWindow) {
+  const printReport = (titleText) => {
+    const ddBody = document.querySelector('.drilldown-body') || document.getElementById('ddBody');
+    const printWin = window.open('', '_blank');
+    if (!printWin) {
       alert('Please allow popups for printing.');
       return;
     }
-
-    const dateStr = new Date().toLocaleDateString();
-    printWindow.document.write(`
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <title>${filename}</title>
-        <style>
-          body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            padding: 24px;
-            color: #1e293b;
-            background: #ffffff;
-          }
-          .print-header {
-            margin-bottom: 20px;
-            text-align: center;
-            border-bottom: 2px solid #e2e8f0;
-            padding-bottom: 12px;
-          }
-          .print-title {
-            font-size: 20px;
-            font-weight: 700;
-            color: #0f172a;
-            margin: 0 0 6px 0;
-          }
-          .print-meta {
-            font-size: 12px;
-            color: #64748b;
-          }
-          table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 12px;
-            margin-top: 12px;
-          }
-          th, td {
-            border: 1px solid #cbd5e1;
-            padding: 8px 10px;
-            text-align: left;
-          }
-          th {
-            background-color: #f1f5f9;
-            font-weight: 700;
-            color: #334155;
-          }
-          tr:nth-child(even) {
-            background-color: #f8fafc;
-          }
-          button, input, select { display: none !important; }
-          @media print {
-            @page { margin: 12mm; size: auto; }
-            body { padding: 0; }
-          }
-        </style>
-      </head>
-      <body>
-        <div class="print-header">
-          <h1 class="print-title">${filename}</h1>
-          <div class="print-meta">DGP Financial Dashboard — Generated on ${dateStr}</div>
-        </div>
-        ${table.outerHTML}
-      </body>
-      </html>
-    `);
-
-    printWindow.document.close();
-    printWindow.focus();
-    setTimeout(() => {
-      printWindow.print();
-      printWindow.close();
-    }, 300);
-  };
-
-  const exportPDF = (filename, tableId) => {
-    const table = document.getElementById(tableId);
-    if (!table) return;
-
-    const container = document.createElement('div');
-    container.style.padding = '20px';
-    container.style.fontFamily = 'Arial, sans-serif';
-    container.style.color = '#1e293b';
-    container.style.background = '#ffffff';
-
-    const dateStr = new Date().toLocaleDateString();
-    container.innerHTML = `
-      <div style="text-align: center; margin-bottom: 16px; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px;">
-        <h2 style="margin: 0 0 4px 0; font-size: 18px; color: #0f172a;">${filename}</h2>
-        <div style="font-size: 11px; color: #64748b;">DGP Financial Dashboard — Generated on ${dateStr}</div>
-      </div>
-      <style>
-        table { width: 100%; border-collapse: collapse; font-size: 11px; }
-        th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
-        th { background-color: #f1f5f9; font-weight: bold; color: #334155; }
-        tr:nth-child(even) { background-color: #f8fafc; }
-      </style>
-      ${table.outerHTML}
-    `;
-
-    if (window.html2pdf) {
-      const cleanFilename = (filename || 'Report').replace(/[^a-zA-Z0-9_-]/g, '_');
-      const opt = {
-        margin: [10, 10, 10, 10],
-        filename: `${cleanFilename}.pdf`,
-        image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
-      };
-      window.html2pdf().set(opt).from(container).save();
-    } else {
-      printTable(filename, tableId);
+    printWin.document.write('<html><head><title>' + (titleText || 'Report') + '</title>');
+    printWin.document.write(
+      '<style>' +
+      'body{font-family:Arial,sans-serif;padding:20px;color:#1e293b;background:#fff}' +
+      'h2{font-family:Arial,sans-serif;text-align:center;margin-bottom:15px;color:#0f172a}' +
+      'table{width:100%;border-collapse:collapse;font-family:Arial,sans-serif;margin-bottom:15px}' +
+      'th,td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left;font-size:12px}' +
+      'th{background:#f1f5f9;font-weight:bold;color:#334155}' +
+      '.dd-bal-positive,.pos{color:#059669;font-weight:bold}' +
+      '.dd-bal-negative,.neg{color:#dc2626;font-weight:bold}' +
+      '.dd-summary{display:flex;gap:10px;margin-bottom:15px;flex-wrap:wrap}' +
+      '.dd-summary-card{border:1px solid #e2e8f0;padding:10px;text-align:center;border-radius:6px;flex:1;min-width:150px;background:#f8fafc}' +
+      '.dd-sum-label,.label{font-size:11px;font-weight:bold;color:#64748b;text-transform:uppercase}' +
+      '.dd-sum-val,.value{font-size:18px;font-weight:bold;margin-top:4px}' +
+      'h3{font-family:Arial,sans-serif;margin:15px 0 8px;font-size:14px;color:#334155}' +
+      'div[style*="grid"]{display:flex!important;gap:15px;flex-wrap:wrap}' +
+      'div[style*="grid"] > div{flex:1!important;min-width:260px}' +
+      'div[style*="display:flex"]{display:flex!important;gap:20px}' +
+      'div[style*="flex:1"]{flex:1!important}' +
+      'button,input,select,.dd-search,.dd-back-btn{display:none!important}' +
+      '@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact;padding:0}@page{margin:12mm;size:landscape}}' +
+      '</style>'
+    );
+    printWin.document.write('</head><body>');
+    printWin.document.write('<h2>' + (titleText || 'Report') + '</h2>');
+    if (ddBody) {
+      const clone = ddBody.cloneNode(true);
+      const btns = clone.querySelectorAll('button, input, select, .dd-search, .dd-back-btn');
+      btns.forEach(function (b) {
+        if (b.parentElement) b.parentElement.removeChild(b);
+      });
+      printWin.document.write(clone.innerHTML);
     }
+    printWin.document.write('</body></html>');
+    printWin.document.close();
+    printWin.focus();
+    setTimeout(function () {
+      printWin.print();
+      printWin.close();
+    }, 400);
   };
 
   const renderExportToolbar = (title, tableId) => (
-    <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', flexWrap: 'wrap', alignItems: 'center' }}>
+    <div style={{ display: 'flex', gap: '8px', marginBottom: '15px', flexWrap: 'wrap' }}>
       <button
-        onClick={() => exportExcel(title, tableId)}
+        onClick={() => exportTableToExcel(tableId ? document.getElementById(tableId) : null, title)}
         style={{
-          padding: '6px 16px',
+          padding: '6px 14px',
           background: '#10b981',
           color: '#fff',
           border: 'none',
           borderRadius: '6px',
-          cursor: 'pointer',
           fontSize: '12px',
-          fontWeight: 700,
+          fontWeight: 600,
+          cursor: 'pointer',
           display: 'inline-flex',
           alignItems: 'center',
           gap: '6px'
@@ -297,16 +269,16 @@ export default function DrilldownModal({
         📥 Excel
       </button>
       <button
-        onClick={() => exportPDF(title, tableId)}
+        onClick={() => exportTableToPDF(title, tableId ? document.getElementById(tableId) : null)}
         style={{
-          padding: '6px 16px',
+          padding: '6px 14px',
           background: '#ef4444',
           color: '#fff',
           border: 'none',
           borderRadius: '6px',
-          cursor: 'pointer',
           fontSize: '12px',
-          fontWeight: 700,
+          fontWeight: 600,
+          cursor: 'pointer',
           display: 'inline-flex',
           alignItems: 'center',
           gap: '6px'
@@ -315,16 +287,16 @@ export default function DrilldownModal({
         📄 PDF
       </button>
       <button
-        onClick={() => printTable(title, tableId)}
+        onClick={() => printReport(title)}
         style={{
-          padding: '6px 16px',
+          padding: '6px 14px',
           background: '#3b82f6',
           color: '#fff',
           border: 'none',
           borderRadius: '6px',
-          cursor: 'pointer',
           fontSize: '12px',
-          fontWeight: 700,
+          fontWeight: 600,
+          cursor: 'pointer',
           display: 'inline-flex',
           alignItems: 'center',
           gap: '6px'
