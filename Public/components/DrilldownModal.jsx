@@ -1369,7 +1369,6 @@ export default function DrilldownModal({
                     <td>{r.sh}</td>
                     <td>{r.vt}</td>
                     <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
-                    <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
                     <td style={{ textAlign: 'right', fontWeight: 700, color: runBal >= 0 ? '#059669' : '#dc2626' }}>
                       {fmtINR(runBal)}
                     </td>
@@ -1384,21 +1383,68 @@ export default function DrilldownModal({
 
     // Helper to render mini account tables with effective opening balances & interactive sorting
     const renderMiniAccountTable = (catName, isCreditBased, headingTitle, headingColor, categoryPushName) => {
-      const catData = data.filter((r) => r.cat === catName);
+      const matchCategory = (item) => {
+        if (!item) return false;
+        const c = (item.cat || '').toLowerCase().trim();
+        const mh = (item.mh || '').toLowerCase().trim();
+        const sh = (item.sh || '').toLowerCase().trim();
+        const lg = (item.lg || '').toLowerCase().trim();
+        const comb = `${c} ${mh} ${sh} ${lg}`;
+        const target = catName.toLowerCase().trim();
+
+        if (c === target) return true;
+
+        // District Expenditure (must be evaluated before general expenditure)
+        if (target === 'district expenditure' || target === 'dist expenditure' || target.includes('district') || target.includes('dist exp')) {
+          return c.includes('district') || c.includes('dist exp') || comb.includes('district expenditure') || comb.includes('dist expenditure') || comb.includes('district exp') || comb.includes('dist exp') || comb.includes('district expense');
+        }
+
+        // Revenue Income
+        if (target === 'revenue income' || target === 'sales' || target.includes('income')) {
+          return c === 'revenue income' || c.includes('revenue receipt') || c.includes('sales') || c.includes('income') || comb.includes('revenue income') || comb.includes('revenue receipt') || comb.includes('direct income') || comb.includes('indirect income') || comb.includes('sales account') || comb.includes('sales income');
+        }
+
+        // Revenue Expenditure (exclude district expenditure)
+        if (target === 'revenue expenditure' || target.includes('revenue exp')) {
+          if (c.includes('district') || comb.includes('district')) return false;
+          return c === 'revenue expenditure' || c.includes('revenue exp') || c.includes('expense') || comb.includes('revenue expenditure') || comb.includes('revenue exp') || comb.includes('indirect expense') || comb.includes('direct expense') || comb.includes('operating expense') || comb.includes('purchase account');
+        }
+
+        // Capital Expenditure (Fixed Assets)
+        if (target === 'capital expenditure' || target.includes('fixed asset') || target.includes('cap exp')) {
+          return c === 'capital expenditure' || c.includes('fixed asset') || c.includes('investment') || comb.includes('fixed asset') || comb.includes('capital expenditure') || comb.includes('capital exp') || comb.includes('investment');
+        }
+
+        // Current Assets
+        if (target === 'current assets') {
+          return c === 'current assets' || c.includes('current asset') || comb.includes('current asset') || comb.includes('bank account') || comb.includes('cash-in-hand') || comb.includes('sundry debtor') || comb.includes('deposits (asset)') || comb.includes('loans & advances') || comb.includes('stock');
+        }
+
+        // Liabilities (Capital Funds + Current Liabilities)
+        if (target === 'liabilities' || target === 'capital funds' || target === 'current liabilities') {
+          return c === 'capital funds' || c === 'current liabilities' || c.includes('liabilit') || c.includes('capital fund') || comb.includes('capital fund') || comb.includes('capital account') || comb.includes('reserve') || comb.includes('corpus') || comb.includes('current liabilit') || comb.includes('sundry creditor') || comb.includes('duties & taxes') || comb.includes('provision') || comb.includes('loan');
+        }
+
+        return false;
+      };
+
+      const catData = data.filter(matchCategory);
       const effOB = getEffectiveOB ? getEffectiveOB() : [];
-      const catOB = effOB.filter((ob) => ob.cat === catName);
+      const catOB = effOB.filter(matchCategory);
 
       const groups = {};
       catData.forEach((r) => {
         const key = r.lg || r.sh || 'Unspecified';
-        if (!groups[key]) groups[key] = { name: key, dr: 0, cr: 0, sh: r.sh || key, cat: r.cat };
-        groups[key].dr += r.dr;
-        groups[key].cr += r.cr;
+        const shName = r.sh || 'Other';
+        if (!groups[key]) groups[key] = { name: key, dr: 0, cr: 0, sh: shName, lg: r.lg || key, cat: r.cat };
+        groups[key].dr += r.dr || 0;
+        groups[key].cr += r.cr || 0;
       });
 
       catOB.forEach((ob) => {
         const key = ob.lg || ob.sh || 'Unspecified';
-        if (!groups[key]) groups[key] = { name: key, dr: 0, cr: 0, sh: ob.sh || key, cat: ob.cat };
+        const shName = ob.sh || 'Other';
+        if (!groups[key]) groups[key] = { name: key, dr: 0, cr: 0, sh: shName, lg: ob.lg || key, cat: ob.cat };
         groups[key].dr += ob.obDr || 0;
         groups[key].cr += ob.obCr || 0;
       });
@@ -1429,16 +1475,21 @@ export default function DrilldownModal({
         return '';
       };
 
+      const totalMiniBal = rows.reduce((sum, r) => sum + r.bal, 0);
+
       return (
-        <div>
+        <div style={{ background: '#fff', borderRadius: '8px', padding: '12px', boxShadow: '0 2px 6px rgba(0,0,0,0.06)' }}>
           <h3
-            style={{ fontSize: '14px', fontWeight: 700, color: headingColor, marginBottom: '10px', cursor: 'pointer' }}
+            style={{ fontSize: '14px', fontWeight: 700, color: headingColor, marginBottom: '10px', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
             onClick={() => pushState({ type: 'category', category: categoryPushName || catName })}
           >
-            {headingTitle} →
+            <span>{headingTitle} →</span>
+            <span style={{ fontSize: '12px', fontWeight: 700, color: headingColor }}>
+              {fmtINR(totalMiniBal)}
+            </span>
           </h3>
-          <div className="dd-table-container">
-            <table className="dd-account-table" style={{ fontSize: '12px' }}>
+          <div style={{ overflowX: 'auto', maxHeight: '350px' }}>
+            <table className="dd-account-table" style={{ fontSize: '12px', width: '100%' }}>
               <thead>
                 <tr>
                   <th onClick={() => toggleSort('name')} className={getColClass('name')} style={{ cursor: 'pointer' }}>
@@ -1459,9 +1510,17 @@ export default function DrilldownModal({
                     <tr
                       key={i}
                       style={{ cursor: 'pointer' }}
-                      onClick={() => pushState({ type: 'transactions', category: catName, subHead: r.sh, ledger: r.name })}
+                      onClick={() => {
+                        if (r.lg && r.sh && r.lg !== 'Unspecified') {
+                          pushState({ type: 'transactions', category: r.cat || categoryPushName || catName, subHead: r.sh, ledger: r.lg });
+                        } else {
+                          pushState({ type: 'category', category: r.cat || categoryPushName || catName });
+                        }
+                      }}
                     >
-                      <td className="acct-name">{r.name} →</td>
+                      <td className="acct-name" style={{ maxWidth: '180px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.name}>
+                        {r.name} →
+                      </td>
                       <td style={{ textAlign: 'right', fontWeight: 600 }} className={r.bal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
                         {fmtINR(r.bal)}
                       </td>
@@ -1507,7 +1566,7 @@ export default function DrilldownModal({
             Net Profit = Revenue Income – Revenue Expenditure – District Expenditure
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '15px' }} id="ddNetProfitOverview">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '15px' }} id="ddNetProfitOverview">
             {renderMiniAccountTable('Revenue Income', true, 'Revenue Income', '#059669', 'Revenue Income')}
             {renderMiniAccountTable('Revenue Expenditure', false, 'Revenue Expenditure', '#dc2626', 'Revenue Expenditure')}
             {renderMiniAccountTable('District Expenditure', false, 'Dist Expenditure', '#dc2626', 'District Expenditure')}
@@ -1805,10 +1864,10 @@ export default function DrilldownModal({
             Net Worth = Capital Expenditure (Fixed Assets) + Current Assets – Liabilities
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '15px' }} id="ddNetWorthOverview">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '15px' }} id="ddNetWorthOverview">
             {renderMiniAccountTable('Capital Expenditure', false, 'Capital Exp (Fixed Assets)', '#8b5cf6', 'Capital Expenditure')}
             {renderMiniAccountTable('Current Assets', false, 'Current Assets', '#059669', 'Current Assets')}
-            {renderMiniAccountTable('Capital Funds', true, 'Liabilities', '#d97706', 'Capital Funds')}
+            {renderMiniAccountTable('Liabilities', true, 'Liabilities', '#d97706', 'Capital Funds')}
           </div>
         </div>
       );
@@ -1846,7 +1905,7 @@ export default function DrilldownModal({
             Working Capital = Current Assets – Current Liabilities
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }} id="ddWCOverview">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }} id="ddWCOverview">
             {renderMiniAccountTable('Current Assets', false, 'Current Assets', '#059669', 'Current Assets')}
             {renderMiniAccountTable('Current Liabilities', true, 'Current Liabilities', '#d97706', 'Current Liabilities')}
           </div>
@@ -1859,7 +1918,19 @@ export default function DrilldownModal({
     // -----------------------------------------------------------------------
 
     if (type === 'category') {
-      const catData = data.filter((r) => r.cat === category);
+      const matchCat = (item) => {
+        if (!item) return false;
+        const c = (item.cat || '').toLowerCase().trim();
+        const target = (category || '').toLowerCase().trim();
+        if (c === target) return true;
+        if ((target.includes('district') || target.includes('dist')) && (c.includes('district') || c.includes('dist'))) return true;
+        if (target === 'liabilities') return c === 'capital funds' || c === 'current liabilities' || c.includes('liabilit');
+        if (target === 'capital funds') return c === 'capital funds' || c.includes('capital');
+        if (target === 'capital expenditure') return c === 'capital expenditure' || c.includes('fixed asset') || c.includes('investment');
+        return false;
+      };
+
+      const catData = data.filter(matchCat);
       const subHeadGroups = {};
 
       catData.forEach((r) => {
@@ -1867,14 +1938,14 @@ export default function DrilldownModal({
         if (!subHeadGroups[sh]) subHeadGroups[sh] = {};
         const lg = r.lg || 'Unspecified';
         if (!subHeadGroups[sh][lg]) subHeadGroups[sh][lg] = { debit: 0, credit: 0, count: 0, obDr: 0, obCr: 0 };
-        subHeadGroups[sh][lg].debit += r.dr;
-        subHeadGroups[sh][lg].credit += r.cr;
+        subHeadGroups[sh][lg].debit += r.dr || 0;
+        subHeadGroups[sh][lg].credit += r.cr || 0;
         subHeadGroups[sh][lg].count++;
       });
 
       const effOBAccts = getEffectiveOB ? getEffectiveOB() : [];
       effOBAccts.forEach((ob) => {
-        if (ob.cat !== category) return;
+        if (!matchCat(ob)) return;
         const sh = ob.sh || 'Other';
         const lg = ob.lg || 'Unspecified';
         if (!subHeadGroups[sh]) subHeadGroups[sh] = {};

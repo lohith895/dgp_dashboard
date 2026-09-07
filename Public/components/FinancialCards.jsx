@@ -34,43 +34,25 @@ export default function FinancialCards({ kpis, onOpenDrilldown }) {
       <div
         className="stmt-card profit-card"
         onClick={() => onOpenDrilldown('Net Profit')}
-        title="Click for breakdown"
+        title="Click for Net Profit Breakdown"
       >
         <div className="stmt-title">Income &amp; Expenditure</div>
         <div className="stmt-components">
-          <div
-            className="stmt-comp"
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpenDrilldown('Revenue Income');
-            }}
-          >
+          <div className="stmt-comp">
             <div className="comp-label">Revenue Income</div>
             <div className={getValueClass(kpis.revIncome)} title={fmtINR(kpis.revIncome)}>
               {fmtINRShort(kpis.revIncome)}
             </div>
           </div>
 
-          <div
-            className="stmt-comp"
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpenDrilldown('Revenue Expenditure');
-            }}
-          >
+          <div className="stmt-comp">
             <div className="comp-label">Revenue Expenditure</div>
             <div className={getValueClass(kpis.revExp)} title={fmtINR(kpis.revExp)}>
               {fmtINRShort(kpis.revExp)}
             </div>
           </div>
 
-          <div
-            className="stmt-comp"
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpenDrilldown('District Expenditure');
-            }}
-          >
+          <div className="stmt-comp">
             <div className="comp-label">Dist Expenditure</div>
             <div className={getValueClass(kpis.distExp)} title={fmtINR(kpis.distExp)}>
               {fmtINRShort(kpis.distExp)}
@@ -91,43 +73,25 @@ export default function FinancialCards({ kpis, onOpenDrilldown }) {
       <div
         className="stmt-card networth-card"
         onClick={() => onOpenDrilldown('Net Worth')}
-        title="Click for breakdown"
+        title="Click for Net Worth Breakdown"
       >
         <div className="stmt-title">Net Worth</div>
         <div className="stmt-components">
-          <div
-            className="stmt-comp"
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpenDrilldown('Capital Expenditure');
-            }}
-          >
+          <div className="stmt-comp">
             <div className="comp-label">Capital Expenditure (Fixed Assets)</div>
             <div className={getValueClass(kpis.capExp)} title={fmtINR(kpis.capExp)}>
               {fmtINRShort(kpis.capExp)}
             </div>
           </div>
 
-          <div
-            className="stmt-comp"
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpenDrilldown('Current Assets');
-            }}
-          >
+          <div className="stmt-comp">
             <div className="comp-label">Current Assets</div>
             <div className={getValueClass(kpis.curAssets)} title={fmtINR(kpis.curAssets)}>
               {fmtINRShort(kpis.curAssets)}
             </div>
           </div>
 
-          <div
-            className="stmt-comp"
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpenDrilldown('Capital Funds');
-            }}
-          >
+          <div className="stmt-comp">
             <div className="comp-label">Liabilities</div>
             <div className={getValueClass(kpis.capFunds)} title={fmtINR(kpis.capFunds)}>
               {fmtINRShort(kpis.capFunds)}
@@ -148,30 +112,18 @@ export default function FinancialCards({ kpis, onOpenDrilldown }) {
       <div
         className="stmt-card working-card"
         onClick={() => onOpenDrilldown('Working Capital')}
-        title="Click for breakdown"
+        title="Click for Working Capital Breakdown"
       >
         <div className="stmt-title">Working Capital</div>
         <div className="stmt-components">
-          <div
-            className="stmt-comp"
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpenDrilldown('Current Assets');
-            }}
-          >
+          <div className="stmt-comp">
             <div className="comp-label">Current Assets</div>
             <div className={getValueClass(kpis.curAssets)} title={fmtINR(kpis.curAssets)}>
               {fmtINRShort(kpis.curAssets)}
             </div>
           </div>
 
-          <div
-            className="stmt-comp"
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpenDrilldown('Current Liabilities');
-            }}
-          >
+          <div className="stmt-comp">
             <div className="comp-label">Current Liabilities</div>
             <div className={getValueClass(kpis.curLiab)} title={fmtINR(kpis.curLiab)}>
               {fmtINRShort(kpis.curLiab)}
