@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import Chart from 'chart.js/auto';
 import { fmtINR, fmtINRShort } from '../utils/formatters';
+import { parseSortableDate } from '../utils/sortUtils';
 
 export default function UnitComparison({
   rawData,
@@ -64,7 +65,7 @@ export default function UnitComparison({
     }
 
     // 2. Daily Revenue Trend Chart
-    const allDates = [...new Set([...d1.map((r) => r.d), ...d2.map((r) => r.d)])].sort();
+    const allDates = [...new Set([...d1.map((r) => r.d), ...d2.map((r) => r.d)])].filter(Boolean).sort((a, b) => parseSortableDate(a) - parseSortableDate(b));
     const labels = allDates.map((d) => {
       let p = d.split('-');
       return p[2] + '/' + p[1];

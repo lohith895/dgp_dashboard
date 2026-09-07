@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { fmtINR } from '../utils/formatters';
+import { safeSort } from '../utils/sortUtils';
 
 const TXN_PAGE_SIZE = 200;
 
@@ -14,7 +15,7 @@ export default function LedgerTable({ filteredData }) {
       setSortAsc(!sortAsc);
     } else {
       setSortCol(col);
-      setSortAsc(true);
+      setSortAsc(col === 'dr' || col === 'cr' ? false : true);
     }
     setTxnPage(0);
   };
@@ -29,16 +30,7 @@ export default function LedgerTable({ filteredData }) {
       );
     }
 
-    return [...data].sort((a, b) => {
-      let va = a[sortCol];
-      let vb = b[sortCol];
-      if (typeof va === 'number') {
-        return sortAsc ? va - vb : vb - va;
-      }
-      return sortAsc
-        ? String(va || '').localeCompare(String(vb || ''))
-        : String(vb || '').localeCompare(String(va || ''));
-    });
+    return safeSort(data, sortCol, sortAsc, ['dr', 'cr'], ['d']);
   }, [filteredData, search, sortCol, sortAsc]);
 
   const totalPages = Math.ceil(processedData.length / TXN_PAGE_SIZE);
