@@ -8,6 +8,12 @@ const fuelStationSchema = new mongoose.Schema(
             trim: true,
             index: true
         },
+        brandName: {
+            type: String,
+            trim: true,
+            default: "HPCL",
+            index: true
+        },
         assetName: {
             type: String,
             required: true,

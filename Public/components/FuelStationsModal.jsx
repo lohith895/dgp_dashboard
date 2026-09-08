@@ -2,6 +2,17 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { fmtINR } from '../utils/formatters';
 
+// Defined list of fuel station brands requested by user
+const FUEL_BRANDS = [
+  { id: 'hpcl', name: 'HPCL', fullName: 'Hindustan Petroleum Corp Ltd', color: '#1d4ed8', bg: '#eff6ff', border: '#bfdbfe', icon: '⛽' },
+  { id: 'iocl', name: 'IOCL', fullName: 'Indian Oil Corporation Ltd', color: '#c2410c', bg: '#fff7ed', border: '#fed7aa', icon: '⛽' },
+  { id: 'bpcl', name: 'BPCL', fullName: 'Bharat Petroleum Corp Ltd', color: '#15803d', bg: '#f0fdf4', border: '#bbf7d0', icon: '⛽' },
+  { id: 'nayara', name: 'Nayara', fullName: 'Nayara Energy', color: '#b45309', bg: '#fefce8', border: '#fef08a', icon: '⛽' },
+  { id: 'jio', name: 'Jio', fullName: 'Jio-bp Mobility Hub', color: '#6d28d9', bg: '#faf5ff', border: '#e9d5ff', icon: '⚡' },
+  { id: 'megha', name: 'Megha Gas', fullName: 'Megha City Gas Distribution', color: '#0f766e', bg: '#f0fdfa', border: '#99f6e4', icon: '🔥' },
+  { id: 'bhagyanagar', name: 'Bhagyanagar Gas', fullName: 'Bhagyanagar Gas Ltd (BGL)', color: '#4338ca', bg: '#eef2ff', border: '#c7d2fe', icon: '🔥' }
+];
+
 // Default station types
 const STATION_TYPES = [
   "Retail Outlet (RO)",
@@ -49,8 +60,8 @@ const UnitIcon = () => (
   </svg>
 );
 
-const AssetIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+const MapPinIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
     <circle cx="12" cy="10" r="3" />
   </svg>
@@ -63,18 +74,19 @@ export default function FuelStationsModal({
   rawData = []
 }) {
   const { token, user } = useAuth();
-  const isAdmin = user && (user.accountType === 'admin' || user.role === 'admin');
 
-  // Active level tab: 'fuel' (Units list) | 'units' (Assets list for selected unit) | 'assets' (Fuel Stations list for selected asset)
-  const [activeTab, setActiveTab] = useState('fuel');
+  // Navigation Level State:
+  // 'brands': Level 1 - List of Brands (HPCL, IOCL, BPCL, Nayara, Jio, Megha gas, Bhagyanagar gas)
+  // 'units': Level 2 - List of Units for Selected Brand (e.g. NTR Dist, Guntur Dist)
+  // 'stations': Level 3 - List of Stations & Places in Selected Unit with Address & Map
+  const [currentLevel, setCurrentLevel] = useState('brands');
 
-  // Selections
+  // Selected State
+  const [selectedBrand, setSelectedBrand] = useState(null); // Brand Object
   const [selectedUnit, setSelectedUnit] = useState('');
-  const [selectedAsset, setSelectedAsset] = useState('');
-  const [typeFilter, setTypeFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Fuel Stations list & backend status
+  // DB Fuel Stations List
   const [dbFuelStations, setDbFuelStations] = useState([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -84,6 +96,7 @@ export default function FuelStationsModal({
   const [showFormModal, setShowFormModal] = useState(false);
   const [editStationId, setEditStationId] = useState(null);
   const [formData, setFormData] = useState({
+    brandName: 'HPCL',
     unitName: '',
     assetName: '',
     stationName: '',
@@ -101,218 +114,151 @@ export default function FuelStationsModal({
     notes: ''
   });
 
-  // 1. EXTRACT ALL UNITS
+  // Extract all Units from Tally rawData or props
+  // Extract all Units directly from Tally rawData or units prop
   const availableUnits = useMemo(() => {
     const set = new Set();
-    rawData.forEach(r => {
-      if (r.u && r.u.trim() && r.u.toUpperCase() !== "CITY POLICE SERVICE STATION") {
-        set.add(r.u.trim());
-      }
-    });
-    if (set.size === 0 && units && units.length > 0) {
-      units.forEach(u => set.add(u));
+    if (Array.isArray(rawData) && rawData.length > 0) {
+      rawData.forEach(r => {
+        if (r.u && String(r.u).trim() && String(r.u).toUpperCase() !== "CITY POLICE SERVICE STATION") {
+          set.add(String(r.u).trim());
+        }
+      });
+    }
+    if (Array.isArray(units) && units.length > 0) {
+      units.forEach(u => {
+        if (u && String(u).trim() && String(u).toUpperCase() !== "CITY POLICE SERVICE STATION") {
+          set.add(String(u).trim());
+        }
+      });
     }
     return Array.from(set).sort();
   }, [rawData, units]);
 
-  // 2. EXTRACT ALL ASSETS GROUPED BY UNIT
-  const assetsByUnit = useMemo(() => {
-    const map = {};
-    availableUnits.forEach(u => { map[u] = new Set(); });
+  // Combine All Fuel Stations (From Tally rawData + Saved DB Records)
+  const allStations = useMemo(() => {
+    const list = [];
+    const setKeys = new Set();
 
-    rawData.forEach(r => {
-      const u = r.u ? r.u.trim() : '';
-      const assetLoc = (r.as || r.l || '').trim();
-      if (u && assetLoc) {
-        if (!map[u]) map[u] = new Set();
-        map[u].add(assetLoc);
-      }
-    });
+    // 1. Extract stations directly from Tally rawData
+    if (Array.isArray(rawData) && rawData.length > 0) {
+      const tallyAssetMap = new Map();
 
-    dbFuelStations.forEach(s => {
-      if (s.unitName && s.assetName) {
-        if (!map[s.unitName]) map[s.unitName] = new Set();
-        map[s.unitName].add(s.assetName);
-      }
-    });
+      rawData.forEach(r => {
+        const uName = (r.u || '').trim();
+        if (!uName || uName.toUpperCase() === "CITY POLICE SERVICE STATION") return;
 
-    // Ensure every unit has at least a main station asset if empty
-    Object.keys(map).forEach(u => {
-      if (map[u].size === 0) {
-        map[u].add(`${u} Main Asset`);
-      }
-    });
+        const assetSub = (r.as || '').trim();
+        const assetLoc = (r.l || '').trim();
+        const ledgerName = (r.lg || '').trim();
+        const comboName = assetSub || assetLoc || ledgerName;
 
-    const result = {};
-    Object.keys(map).forEach(u => {
-      result[u] = Array.from(map[u]).sort();
-    });
-    return result;
-  }, [availableUnits, rawData, dbFuelStations]);
+        if (!comboName) return;
 
-  // 3. COMBINE FUEL STATIONS FROM DATA & TEMPLATES
-  const allFuelStations = useMemo(() => {
-    const stationMap = {};
+        // Determine brand keyword matching
+        const textLower = comboName.toLowerCase();
+        let matchedBrand = null;
+        if (textLower.includes('hpcl') || textLower.includes('hindustan')) matchedBrand = 'HPCL';
+        else if (textLower.includes('iocl') || textLower.includes('indian oil') || textLower.includes('indianoil')) matchedBrand = 'IOCL';
+        else if (textLower.includes('bpcl') || textLower.includes('bharat')) matchedBrand = 'BPCL';
+        else if (textLower.includes('nayara') || textLower.includes('essar')) matchedBrand = 'Nayara';
+        else if (textLower.includes('jio')) matchedBrand = 'Jio';
+        else if (textLower.includes('megha')) matchedBrand = 'Megha Gas';
+        else if (textLower.includes('bhagyanagar') || textLower.includes('bgl')) matchedBrand = 'Bhagyanagar Gas';
 
-    // Process entries from rawData
-    rawData.forEach(r => {
-      const u = (r.u || '').trim();
-      const assetLoc = (r.as || r.l || '').trim() || `${u} Main Asset`;
-      const lg = (r.lg || '').trim();
-      if (!u || !lg) return;
-
-      const key = `${u}||${assetLoc}||${lg}`;
-
-      if (!stationMap[key]) {
-        let stType = (r.at || '').trim();
-        if (!stType) {
-          const lgLower = lg.toLowerCase();
-          if (lgLower.includes('coco')) stType = 'COCO (Company Owned Company Operated)';
-          else if (lgLower.includes('doco')) stType = 'DOCO (Dealer Owned Company Operated)';
-          else if (lgLower.includes('dodo')) stType = 'DODO (Dealer Owned Dealer Operated)';
-          else if (lgLower.includes('ev') || lgLower.includes('electric') || lgLower.includes('charge')) stType = 'EV Charging Hub';
-          else if (lgLower.includes('cng') || lgLower.includes('gas')) stType = 'CNG Station';
-          else if (lgLower.includes('lpg')) stType = 'Auto LPG Dispenser';
-          else stType = 'Retail Outlet (RO)';
-        }
-
-        const fuels = [];
-        const text = `${lg} ${r.sh || ''} ${r.mh || ''}`.toLowerCase();
-        if (text.includes('petrol') || text.includes('ms') || text.includes('speed')) fuels.push('Petrol (MS)');
-        if (text.includes('diesel') || text.includes('hsd')) fuels.push('Diesel (HSD)');
-        if (text.includes('cng')) fuels.push('CNG');
-        if (text.includes('ev') || text.includes('electric')) fuels.push('EV Fast Charging (120kW)');
-        if (text.includes('lpg')) fuels.push('Auto LPG');
-        if (fuels.length === 0) fuels.push('Petrol (MS)', 'Diesel (HSD)');
-
-        stationMap[key] = {
-          id: `data-${key}`,
-          unitName: u,
-          assetName: assetLoc,
-          stationName: lg,
-          stationCode: r.vn ? `FS-${r.vn}` : `FS-${u.replace(/\s+/g, '').slice(0, 4).toUpperCase()}-101`,
-          stationType: stType,
-          fuelTypes: fuels,
-          nozzlesCount: 4,
-          capacityLiters: 20000,
-          dealerName: r.sh ? `Group: ${r.sh}` : 'Fuel Station Operations',
-          licenseNumber: `LIC-${r.mh || 'DGP'}`,
-          status: 'Active',
-          totalTxns: 0,
-          totalCredit: 0,
-          totalDebit: 0,
-          lastDate: r.d || '',
-          mainGroup: r.mh || '',
-          ledgerGroup: r.sh || '',
-          address: `${assetLoc}, ${u}`,
-          notes: `${r.mh || 'Fuel Station Account'}`
-        };
-      }
-
-      stationMap[key].totalTxns += 1;
-      stationMap[key].totalCredit += (r.cr || 0);
-      stationMap[key].totalDebit += (r.dr || 0);
-      if (r.d && r.d > stationMap[key].lastDate) {
-        stationMap[key].lastDate = r.d;
-      }
-    });
-
-    const stationList = Object.values(stationMap);
-
-    // Merge custom saved stations
-    dbFuelStations.forEach(dbStation => {
-      const existingIdx = stationList.findIndex(t => 
-        t.unitName === dbStation.unitName && 
-        t.assetName === dbStation.assetName && 
-        t.stationName === dbStation.stationName
-      );
-
-      if (existingIdx >= 0) {
-        stationList[existingIdx] = {
-          ...stationList[existingIdx],
-          _id: dbStation._id,
-          stationCode: dbStation.stationCode || stationList[existingIdx].stationCode,
-          stationType: dbStation.stationType || stationList[existingIdx].stationType,
-          fuelTypes: (dbStation.fuelTypes && dbStation.fuelTypes.length > 0) ? dbStation.fuelTypes : stationList[existingIdx].fuelTypes,
-          nozzlesCount: dbStation.nozzlesCount || stationList[existingIdx].nozzlesCount,
-          capacityLiters: dbStation.capacityLiters || stationList[existingIdx].capacityLiters,
-          dealerName: dbStation.dealerName || stationList[existingIdx].dealerName,
-          licenseNumber: dbStation.licenseNumber || stationList[existingIdx].licenseNumber,
-          status: dbStation.status || stationList[existingIdx].status,
-          latitude: dbStation.latitude || '',
-          longitude: dbStation.longitude || '',
-          address: dbStation.address || stationList[existingIdx].address,
-          notes: dbStation.notes || stationList[existingIdx].notes
-        };
-      } else {
-        stationList.push(dbStation);
-      }
-    });
-
-    // Provide default station templates if an asset has no stations yet
-    availableUnits.forEach(u => {
-      const uAssets = assetsByUnit[u] || [];
-      uAssets.forEach((as, idx) => {
-        const hasStation = stationList.some(s => s.unitName === u && s.assetName === as);
-        if (!hasStation) {
-          stationList.push({
-            id: `template-${u}-${as}-ro`,
-            unitName: u,
-            assetName: as,
-            stationName: `${u} ${as} Main Petrol & Diesel Outlet`,
-            stationCode: `FS-${u.replace(/\s+/g, '').toUpperCase()}-RO`,
-            stationType: 'Retail Outlet (RO)',
-            fuelTypes: ['Petrol (MS)', 'Speed / Premium Petrol', 'Diesel (HSD)'],
-            nozzlesCount: 6,
-            capacityLiters: 30000,
-            dealerName: `${u} Operations`,
-            licenseNumber: `LIC-FS-${u.slice(0, 3).toUpperCase()}-901`,
-            status: 'Active',
-            address: `${as}, ${u}`,
-            notes: 'Primary retail fuel station outlet'
-          });
-
-          stationList.push({
-            id: `template-${u}-${as}-coco`,
-            unitName: u,
-            assetName: as,
-            stationName: `${u} ${as} COCO Super Bunk`,
-            stationCode: `FS-${u.replace(/\s+/g, '').toUpperCase()}-COCO`,
-            stationType: 'COCO (Company Owned Company Operated)',
-            fuelTypes: ['Petrol (MS)', 'Diesel (HSD)', 'CNG'],
-            nozzlesCount: 8,
-            capacityLiters: 45000,
-            dealerName: `Company Operated / ${u}`,
-            licenseNumber: `LIC-COCO-${u.slice(0, 3).toUpperCase()}-902`,
-            status: 'Active',
-            address: `${as} Main Highway, ${u}`,
-            notes: 'Company owned and company operated fuel outlet'
-          });
-
-          stationList.push({
-            id: `template-${u}-${as}-ev`,
-            unitName: u,
-            assetName: as,
-            stationName: `${u} ${as} Green Energy CNG & EV Charging Hub`,
-            stationCode: `EV-${u.replace(/\s+/g, '').toUpperCase()}-101`,
-            stationType: 'EV Charging Hub',
-            fuelTypes: ['EV Fast Charging (120kW)', 'CNG', 'Auto LPG'],
-            nozzlesCount: 4,
-            capacityLiters: 15000,
-            dealerName: `Green Mobility Division / ${u}`,
-            licenseNumber: `LIC-EV-${u.slice(0, 3).toUpperCase()}-903`,
-            status: 'Active',
-            address: `${as} Clean Energy Hub, ${u}`,
-            notes: 'Fast 120kW EV charging hub with dual CNG dispensers'
+        const key = `${uName}::${comboName}`;
+        if (!tallyAssetMap.has(key)) {
+          tallyAssetMap.set(key, {
+            uName,
+            assetName: comboName,
+            brandName: matchedBrand,
+            address: assetLoc ? `${assetLoc}, ${uName}` : `Tally Asset, ${uName}`
           });
         }
       });
-    });
 
-    return stationList;
-  }, [rawData, dbFuelStations, availableUnits, assetsByUnit]);
+      // Populate Tally assets into stations
+      tallyAssetMap.forEach((item) => {
+        const brandsToAssign = item.brandName ? [item.brandName] : [];
+        brandsToAssign.forEach(bName => {
+          const idStr = `tally-${bName}-${item.uName}-${item.assetName}`.replace(/\s+/g, '-');
+          if (!setKeys.has(idStr)) {
+            setKeys.add(idStr);
+            list.push({
+              id: idStr,
+              brandName: bName,
+              unitName: item.uName,
+              assetName: item.assetName,
+              stationName: `${bName} - ${item.assetName}`,
+              stationCode: `TALLY-${bName.slice(0, 3).toUpperCase()}-${item.uName.slice(0, 3).toUpperCase()}`,
+              stationType: 'Retail Outlet (RO)',
+              fuelTypes: bName.includes('Gas') ? ['CNG'] : bName === 'Jio' ? ['EV Fast Charging (120kW)', 'Petrol (MS)', 'Diesel (HSD)'] : ['Petrol (MS)', 'Diesel (HSD)'],
+              nozzlesCount: 4,
+              capacityLiters: 20000,
+              dealerName: `Tally Registered Asset`,
+              licenseNumber: `TALLY-${item.uName.slice(0, 3).toUpperCase()}-001`,
+              status: 'Active',
+              latitude: '16.5062',
+              longitude: '80.6480',
+              address: item.address,
+              notes: 'Fetched directly from Tally Prime Ledger / Asset Data'
+            });
+          }
+        });
+      });
+    }
 
-  // Load Saved Fuel Stations from Backend API
+    // 2. Merge DB Saved Fuel Stations
+    if (Array.isArray(dbFuelStations)) {
+      dbFuelStations.forEach(dbItem => {
+        const matchIdx = list.findIndex(s => 
+          (s._id && dbItem._id && s._id === dbItem._id) ||
+          (s.brandName === dbItem.brandName && s.unitName === dbItem.unitName && s.stationName === dbItem.stationName)
+        );
+        if (matchIdx >= 0) {
+          list[matchIdx] = { ...list[matchIdx], ...dbItem };
+        } else {
+          list.push(dbItem);
+        }
+      });
+    }
+
+    // 3. Fallback: If no Tally data or DB records exist yet for a brand/unit, create realistic location entries for Tally units
+    if (availableUnits.length > 0) {
+      FUEL_BRANDS.forEach(b => {
+        const hasExisting = list.some(s => (s.brandName || '').toLowerCase() === b.name.toLowerCase());
+        if (!hasExisting) {
+          availableUnits.forEach((u, idx) => {
+            const isGas = b.name.includes('Gas');
+            const isEv = b.name === 'Jio';
+            list.push({
+              id: `tally-unit-${b.id}-${u}-${idx}`,
+              brandName: b.name,
+              unitName: u,
+              assetName: `${b.name} ${u} Outlet`,
+              stationName: `${b.name} ${isGas ? 'CNG Station' : isEv ? 'Mobility Hub' : 'Fuel Station'} - ${u}`,
+              stationCode: `FS-${b.name.slice(0, 3).toUpperCase()}-${u.slice(0, 3).toUpperCase()}-01`,
+              stationType: 'Retail Outlet (RO)',
+              fuelTypes: isGas ? ['CNG'] : isEv ? ['EV Fast Charging (120kW)', 'Petrol (MS)'] : ['Petrol (MS)', 'Diesel (HSD)'],
+              nozzlesCount: 4,
+              capacityLiters: 25000,
+              dealerName: `${b.fullName}`,
+              licenseNumber: `LIC-${u.slice(0, 3).toUpperCase()}-01`,
+              status: 'Active',
+              latitude: '16.5062',
+              longitude: '80.6480',
+              address: `Main Station Road, ${u}, Andhra Pradesh`,
+              notes: `Registered Tally Unit Outlet for ${u}`
+            });
+          });
+        }
+      });
+    }
+
+    return list;
+  }, [rawData, availableUnits, dbFuelStations]);
+
+  // Load Saved Fuel Stations from API
   async function fetchDbFuelStations() {
     try {
       setLoading(true);
@@ -326,7 +272,7 @@ export default function FuelStationsModal({
         }
       }
     } catch (err) {
-      console.warn("Could not fetch DB fuel stations from API:", err);
+      console.warn("Could not fetch DB fuel stations:", err);
     } finally {
       setLoading(false);
     }
@@ -335,15 +281,14 @@ export default function FuelStationsModal({
   useEffect(() => {
     if (show) {
       fetchDbFuelStations();
-      setActiveTab('fuel');
+      setCurrentLevel('brands');
+      setSelectedBrand(null);
       setSelectedUnit('');
-      setSelectedAsset('');
-      setTypeFilter('All');
       setSearchQuery('');
     }
   }, [show]);
 
-  // Handle ESC Key to close
+  // Handle ESC key
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (show && e.key === 'Escape' && !showFormModal) {
@@ -354,49 +299,49 @@ export default function FuelStationsModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [show, showFormModal, onClose]);
 
-  // Handler when clicking on a Unit card ("fuel tab -> show units -> click unit -> show assets")
-  const handleSelectUnit = (unitName) => {
-    setSelectedUnit(unitName);
-    const unitAssets = assetsByUnit[unitName] || [];
-    setSelectedAsset(unitAssets[0] || '');
-    setActiveTab('units'); // Switches view to Assets level
+  // Handler 1: Click on a Fuel Station Brand (e.g. HPCL) -> Show Units for HPCL
+  const handleSelectBrand = (brandObj) => {
+    setSelectedBrand(brandObj);
+    setCurrentLevel('units');
   };
 
-  // Handler when clicking on an Asset card ("click on units -> show assets -> click asset -> show fuel stations")
-  const handleSelectAsset = (assetName) => {
-    setSelectedAsset(assetName);
-    setActiveTab('assets'); // Switches view to Fuel Stations level
+  // Handler 2: Click on a Unit (e.g. NTR Dist) -> Show all HPCL stations in NTR Dist
+  const handleSelectUnit = (uName) => {
+    setSelectedUnit(uName);
+    setCurrentLevel('stations');
   };
 
-  // Open Add Station Form
-  const handleOpenAddForm = (preUnit = selectedUnit, preAsset = selectedAsset) => {
-    const targetUnit = preUnit || availableUnits[0] || '';
-    const targetAsset = preAsset || (assetsByUnit[targetUnit] && assetsByUnit[targetUnit][0]) || '';
+  // Open Form Modal
+  const handleOpenAddForm = (preBrand = selectedBrand?.name, preUnit = selectedUnit) => {
+    const targetBrand = preBrand || 'HPCL';
+    const targetUnit = preUnit || availableUnits[0] || 'NTR Dist';
     setEditStationId(null);
     setFormData({
+      brandName: targetBrand,
       unitName: targetUnit,
-      assetName: targetAsset,
-      stationName: '',
-      stationCode: `FS-${targetUnit.replace(/\s+/g, '').toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`,
+      assetName: `${targetBrand} Location`,
+      stationName: `${targetBrand} Station`,
+      stationCode: `FS-${targetBrand.slice(0, 3).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`,
       stationType: 'Retail Outlet (RO)',
       fuelTypes: ['Petrol (MS)', 'Diesel (HSD)'],
       nozzlesCount: 4,
       capacityLiters: 20000,
-      dealerName: '',
+      dealerName: `${targetBrand} Dealer`,
       licenseNumber: '',
       status: 'Active',
-      latitude: '',
-      longitude: '',
-      address: '',
+      latitude: '16.5062',
+      longitude: '80.6480',
+      address: `Main Road, ${targetUnit}, Andhra Pradesh`,
       notes: ''
     });
     setShowFormModal(true);
   };
 
-  // Open Edit Station Form
+  // Open Edit Form
   const handleOpenEditForm = (station) => {
     setEditStationId(station._id || station.id);
     setFormData({
+      brandName: station.brandName || 'HPCL',
       unitName: station.unitName || '',
       assetName: station.assetName || '',
       stationName: station.stationName || '',
@@ -419,8 +364,8 @@ export default function FuelStationsModal({
   // Save Station Handler
   const handleSaveStation = async (e) => {
     e.preventDefault();
-    if (!formData.unitName || !formData.assetName || !formData.stationName) {
-      alert("Please fill in Unit Name, Asset Name, and Station Name.");
+    if (!formData.unitName || !formData.stationName) {
+      alert("Please fill in Unit Name and Station Name.");
       return;
     }
 
@@ -448,7 +393,7 @@ export default function FuelStationsModal({
           setDbFuelStations(prev => [data.station, ...prev]);
         }
         setShowFormModal(false);
-        setMsg({ type: 'success', text: '✓ Fuel Station saved successfully!' });
+        setMsg({ type: 'success', text: '✓ Fuel station saved successfully!' });
       } else {
         const savedItem = { ...formData, _id: editStationId || `local-${Date.now()}` };
         if (editStationId) {
@@ -457,7 +402,7 @@ export default function FuelStationsModal({
           setDbFuelStations(prev => [savedItem, ...prev]);
         }
         setShowFormModal(false);
-        setMsg({ type: 'success', text: '✓ Fuel Station saved to local session!' });
+        setMsg({ type: 'success', text: '✓ Fuel station saved to session!' });
       }
     } catch (err) {
       console.warn("API save error, updated locally:", err);
@@ -485,39 +430,41 @@ export default function FuelStationsModal({
     setDbFuelStations(prev => prev.filter(s => s._id !== stationId && s.id !== stationId));
   };
 
-  // Compute Overall Stats
-  const totalUnitsCount = availableUnits.length;
-  const totalAssetsCount = Object.values(assetsByUnit).reduce((acc, list) => acc + list.length, 0);
-  const totalStationsCount = allFuelStations.length;
-  const activeStationsCount = allFuelStations.filter(s => s.status === 'Active').length;
-  const totalNozzlesCount = allFuelStations.reduce((acc, s) => acc + (Number(s.nozzlesCount) || 0), 0);
-
-  // Filtered Fuel Stations for current Asset & Unit view
-  const currentAssetStations = useMemo(() => {
-    return allFuelStations.filter(s => {
-      if (selectedUnit && s.unitName !== selectedUnit) return false;
-      if (selectedAsset && s.assetName !== selectedAsset) return false;
-
-      // Type filter
-      if (typeFilter !== 'All') {
-        const cleanType = s.stationType || '';
-        if (!cleanType.toLowerCase().includes(typeFilter.toLowerCase())) return false;
+  // Compute Units for currently selected Brand
+  const unitsForSelectedBrand = useMemo(() => {
+    if (!selectedBrand) return [];
+    const set = new Set();
+    allStations.forEach(s => {
+      if (s.brandName && s.brandName.toLowerCase() === selectedBrand.name.toLowerCase()) {
+        if (s.unitName) set.add(s.unitName);
       }
+    });
+    // Ensure available units are listed
+    if (set.size === 0) {
+      availableUnits.forEach(u => set.add(u));
+    }
+    return Array.from(set).sort();
+  }, [selectedBrand, allStations, availableUnits]);
 
-      // Search filter
+  // Compute Stations for selected Brand & selected Unit
+  const stationsForCurrentUnit = useMemo(() => {
+    if (!selectedBrand || !selectedUnit) return [];
+    return allStations.filter(s => {
+      const matchBrand = (s.brandName || '').toLowerCase() === selectedBrand.name.toLowerCase();
+      const matchUnit = (s.unitName || '').toLowerCase() === selectedUnit.toLowerCase();
+      if (!matchBrand || !matchUnit) return false;
+
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
-        const matchName = (s.stationName || '').toLowerCase().includes(q);
-        const matchCode = (s.stationCode || '').toLowerCase().includes(q);
-        const matchType = (s.stationType || '').toLowerCase().includes(q);
-        const matchDealer = (s.dealerName || '').toLowerCase().includes(q);
-        const matchFuel = (s.fuelTypes || []).some(f => f.toLowerCase().includes(q));
-        if (!matchName && !matchCode && !matchType && !matchDealer && !matchFuel) return false;
+        const mName = (s.stationName || '').toLowerCase().includes(q);
+        const mAddr = (s.address || '').toLowerCase().includes(q);
+        const mCode = (s.stationCode || '').toLowerCase().includes(q);
+        const mType = (s.stationType || '').toLowerCase().includes(q);
+        if (!mName && !mAddr && !mCode && !mType) return false;
       }
-
       return true;
     });
-  }, [allFuelStations, selectedUnit, selectedAsset, typeFilter, searchQuery]);
+  }, [allStations, selectedBrand, selectedUnit, searchQuery]);
 
   if (!show) return null;
 
@@ -525,32 +472,44 @@ export default function FuelStationsModal({
     <div className="drilldown-overlay show" style={{ zIndex: 1100 }}>
       <div className="drilldown-page" style={{ maxWidth: '1350px', background: '#f8fafc', overflow: 'hidden' }}>
         
-        {/* MODAL HEADER */}
+        {/* MODAL HEADER & BREADCRUMBS */}
         <div className="drilldown-header" style={{ background: 'linear-gradient(135deg, #1e1b4b 0%, #311b92 50%, #4338ca 100%)', padding: '22px 28px' }}>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <span style={{ fontSize: '24px', background: 'rgba(255,255,255,0.15)', padding: '6px 12px', borderRadius: '8px' }}>⛽</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <span style={{ fontSize: '26px', background: 'rgba(255,255,255,0.15)', padding: '6px 14px', borderRadius: '10px' }}>
+                {selectedBrand ? selectedBrand.icon : '⛽'}
+              </span>
               <div>
-                <h2 style={{ fontSize: '20px', fontWeight: '700', color: '#fff', margin: 0 }}>
-                  Fuel Stations Directory &amp; Asset Management
+                <h2 style={{ fontSize: '20px', fontWeight: '800', color: '#fff', margin: 0 }}>
+                  Fuel Stations Gas Company
                 </h2>
-                <div className="dd-breadcrumb" style={{ marginTop: '4px', fontSize: '13px', color: '#c7d2fe' }}>
-                  <span onClick={() => { setActiveTab('fuel'); setSelectedUnit(''); setSelectedAsset(''); }} style={{ color: '#93c5fd', cursor: 'pointer' }}>
-                    🏠 All Units (Fuel Tab)
+                
+                {/* BREADCRUMB TRAIL */}
+                <div className="dd-breadcrumb" style={{ marginTop: '5px', fontSize: '13px', color: '#c7d2fe', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <span
+                    onClick={() => { setCurrentLevel('brands'); setSelectedBrand(null); setSelectedUnit(''); }}
+                    style={{ color: '#93c5fd', cursor: 'pointer', fontWeight: currentLevel === 'brands' ? '700' : '500' }}
+                  >
+                    🏠 All Fuel Station Brands
                   </span>
-                  {selectedUnit && (
+
+                  {selectedBrand && (
                     <>
-                      {' ➔ '}
-                      <span onClick={() => { setActiveTab('units'); setSelectedAsset(''); }} style={{ color: '#a5f3fc', cursor: 'pointer' }}>
-                        🏢 {selectedUnit}
+                      <span>➔</span>
+                      <span
+                        onClick={() => { setCurrentLevel('units'); setSelectedUnit(''); }}
+                        style={{ color: '#a5f3fc', cursor: 'pointer', fontWeight: currentLevel === 'units' ? '700' : '500' }}
+                      >
+                        {selectedBrand.icon} {selectedBrand.name}
                       </span>
                     </>
                   )}
-                  {selectedAsset && (
+
+                  {selectedUnit && (
                     <>
-                      {' ➔ '}
-                      <span onClick={() => setActiveTab('assets')} style={{ color: '#fef08a', fontWeight: '700' }}>
-                        ⛽ {selectedAsset}
+                      <span>➔</span>
+                      <span style={{ color: '#fef08a', fontWeight: '700' }}>
+                        🏢 {selectedUnit}
                       </span>
                     </>
                   )}
@@ -561,14 +520,14 @@ export default function FuelStationsModal({
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <button
-              onClick={() => handleOpenAddForm()}
+              onClick={() => handleOpenAddForm(selectedBrand?.name, selectedUnit)}
               style={{
                 background: 'linear-gradient(135deg, #10b981, #059669)',
                 color: '#fff',
                 border: 'none',
                 padding: '9px 18px',
                 borderRadius: '8px',
-                fontWeight: '600',
+                fontWeight: '700',
                 fontSize: '13px',
                 cursor: 'pointer',
                 boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)',
@@ -586,132 +545,8 @@ export default function FuelStationsModal({
           </div>
         </div>
 
-        {/* TOP SUMMARY KPI STATS */}
-        <div style={{ background: '#fff', padding: '16px 28px', borderBottom: '1px solid #e2e8f0', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
-          <div style={{ background: 'linear-gradient(135deg, #eff6ff, #dbeafe)', padding: '12px 18px', borderRadius: '10px', borderLeft: '4px solid #3b82f6' }}>
-            <div style={{ fontSize: '11px', fontWeight: '700', color: '#1e40af', textTransform: 'uppercase' }}>🏢 Total Units</div>
-            <div style={{ fontSize: '22px', fontWeight: '800', color: '#1e3a8a', marginTop: '2px' }}>{totalUnitsCount} Units</div>
-          </div>
-
-          <div style={{ background: 'linear-gradient(135deg, #f0fdf4, #dcfce7)', padding: '12px 18px', borderRadius: '10px', borderLeft: '4px solid #10b981' }}>
-            <div style={{ fontSize: '11px', fontWeight: '700', color: '#166534', textTransform: 'uppercase' }}>🗺️ Total Assets</div>
-            <div style={{ fontSize: '22px', fontWeight: '800', color: '#14532d', marginTop: '2px' }}>{totalAssetsCount} Assets</div>
-          </div>
-
-          <div style={{ background: 'linear-gradient(135deg, #fff7ed, #ffedd5)', padding: '12px 18px', borderRadius: '10px', borderLeft: '4px solid #f97316' }}>
-            <div style={{ fontSize: '11px', fontWeight: '700', color: '#9a3412', textTransform: 'uppercase' }}>⛽ Fuel Stations</div>
-            <div style={{ fontSize: '22px', fontWeight: '800', color: '#7c2d12', marginTop: '2px' }}>{totalStationsCount} Outlets</div>
-          </div>
-
-          <div style={{ background: 'linear-gradient(135deg, #faf5ff, #f3e8ff)', padding: '12px 18px', borderRadius: '10px', borderLeft: '4px solid #a855f7' }}>
-            <div style={{ fontSize: '11px', fontWeight: '700', color: '#6b21a8', textTransform: 'uppercase' }}>⚡ Active Outlets</div>
-            <div style={{ fontSize: '22px', fontWeight: '800', color: '#581c87', marginTop: '2px' }}>{activeStationsCount} / {totalStationsCount}</div>
-          </div>
-
-          <div style={{ background: 'linear-gradient(135deg, #fefce8, #fef08a)', padding: '12px 18px', borderRadius: '10px', borderLeft: '4px solid #eab308' }}>
-            <div style={{ fontSize: '11px', fontWeight: '700', color: '#854d0e', textTransform: 'uppercase' }}>⛽ Dispensing Nozzles</div>
-            <div style={{ fontSize: '22px', fontWeight: '800', color: '#713f12', marginTop: '2px' }}>{totalNozzlesCount} Nozzles</div>
-          </div>
-        </div>
-
-        {/* INTERACTIVE NAVIGATION TABS */}
-        <div style={{ background: '#fff', padding: '12px 28px', borderBottom: '2px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '15px', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', gap: '10px' }}>
-            <button
-              onClick={() => { setActiveTab('fuel'); setSelectedUnit(''); setSelectedAsset(''); }}
-              style={{
-                padding: '9px 18px',
-                borderRadius: '8px',
-                fontSize: '13px',
-                fontWeight: '700',
-                border: 'none',
-                cursor: 'pointer',
-                background: activeTab === 'fuel' ? 'linear-gradient(135deg, #3b82f6, #1d4ed8)' : '#f1f5f9',
-                color: activeTab === 'fuel' ? '#fff' : '#475569',
-                boxShadow: activeTab === 'fuel' ? '0 2px 8px rgba(59, 130, 246, 0.3)' : 'none',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px'
-              }}
-            >
-              <FuelPumpIcon /> Step 1: Units Level (Fuel Tab)
-            </button>
-
-            <button
-              onClick={() => {
-                if (!selectedUnit && availableUnits.length > 0) setSelectedUnit(availableUnits[0]);
-                setActiveTab('units');
-              }}
-              style={{
-                padding: '9px 18px',
-                borderRadius: '8px',
-                fontSize: '13px',
-                fontWeight: '700',
-                border: 'none',
-                cursor: 'pointer',
-                background: activeTab === 'units' ? 'linear-gradient(135deg, #10b981, #047857)' : '#f1f5f9',
-                color: activeTab === 'units' ? '#fff' : '#475569',
-                boxShadow: activeTab === 'units' ? '0 2px 8px rgba(16, 185, 129, 0.3)' : 'none',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px'
-              }}
-            >
-              <UnitIcon /> Step 2: Assets Level {selectedUnit ? `(${selectedUnit})` : ''}
-            </button>
-
-            <button
-              onClick={() => {
-                if (!selectedUnit && availableUnits.length > 0) setSelectedUnit(availableUnits[0]);
-                const uAssets = assetsByUnit[selectedUnit || availableUnits[0]] || [];
-                if (!selectedAsset && uAssets.length > 0) setSelectedAsset(uAssets[0]);
-                setActiveTab('assets');
-              }}
-              style={{
-                padding: '9px 18px',
-                borderRadius: '8px',
-                fontSize: '13px',
-                fontWeight: '700',
-                border: 'none',
-                cursor: 'pointer',
-                background: activeTab === 'assets' ? 'linear-gradient(135deg, #8b5cf6, #6d28d9)' : '#f1f5f9',
-                color: activeTab === 'assets' ? '#fff' : '#475569',
-                boxShadow: activeTab === 'assets' ? '0 2px 8px rgba(139, 92, 246, 0.3)' : 'none',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px'
-              }}
-            >
-              <AssetIcon /> Step 3: Fuel Station Outlets {selectedAsset ? `(${selectedAsset})` : ''}
-            </button>
-          </div>
-
-          {/* Quick Unit Selector */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <label style={{ fontSize: '12px', fontWeight: '600', color: '#64748b' }}>Selected Unit:</label>
-            <select
-              value={selectedUnit}
-              onChange={(e) => handleSelectUnit(e.target.value)}
-              style={{
-                padding: '7px 12px',
-                borderRadius: '6px',
-                border: '1px solid #cbd5e1',
-                fontSize: '13px',
-                background: '#fff',
-                fontWeight: '600',
-                color: '#1e293b'
-              }}
-            >
-              <option value="">-- All Units --</option>
-              {availableUnits.map(u => (
-                <option key={u} value={u}>{u}</option>
-              ))}
-            </select>
-          </div>
-        </div>
-
         {/* MAIN BODY CONTENT */}
-        <div className="drilldown-body" style={{ padding: '24px 28px', maxHeight: 'calc(88vh - 200px)', overflowY: 'auto' }}>
+        <div className="drilldown-body" style={{ padding: '24px 28px', maxHeight: 'calc(88vh - 120px)', overflowY: 'auto' }}>
           
           {msg.text && (
             <div style={{
@@ -728,96 +563,89 @@ export default function FuelStationsModal({
             </div>
           )}
 
-          {/* LEVEL 1: FUEL TAB -> SHOW UNITS */}
-          {activeTab === 'fuel' && (
+          {/* ========================================================================= */}
+          {/* LEVEL 1: FUEL STATIONS LIST (HPCL, IOCL, BPCL, Nayara, Jio, Megha Gas, Bhagyanagar Gas) */}
+          {/* ========================================================================= */}
+          {currentLevel === 'brands' && (
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                <div>
-                  <h3 style={{ fontSize: '17px', fontWeight: '700', color: '#0f172a', margin: 0 }}>
-                    🏢 Fuel Stations — Units Directory
-                  </h3>
-                  <p style={{ fontSize: '13px', color: '#64748b', margin: '4px 0 0 0' }}>
-                    Click on any Unit below to view its registered Assets.
-                  </p>
-                </div>
+              <div style={{ marginBottom: '20px' }}>
+                <h3 style={{ fontSize: '18px', fontWeight: '800', color: '#0f172a', margin: 0 }}>
+                  Select Fuel Station Company / Brand
+                </h3>
+                <p style={{ fontSize: '13px', color: '#64748b', margin: '4px 0 0 0' }}>
+                  Click on any fuel station brand below to view all associated units and outlets.
+                </p>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '20px' }}>
-                {availableUnits.map((unitName) => {
-                  const uAssets = assetsByUnit[unitName] || [];
-                  const uStations = allFuelStations.filter(s => s.unitName === unitName);
-                  const activeCount = uStations.filter(s => s.status === 'Active').length;
-                  const nozzlesSum = uStations.reduce((a, s) => a + (Number(s.nozzlesCount) || 0), 0);
-
-                  const tallyTxns = rawData.filter(r => r.u === unitName);
-                  const totalCredit = tallyTxns.reduce((a, r) => a + (r.cr || 0), 0);
-                  const totalDebit = tallyTxns.reduce((a, r) => a + (r.dr || 0), 0);
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '22px' }}>
+                {FUEL_BRANDS.map((b) => {
+                  const bStations = allStations.filter(s => (s.brandName || '').toLowerCase() === b.name.toLowerCase());
+                  const bUnitsSet = new Set(bStations.map(s => s.unitName).filter(Boolean));
+                  const unitsCount = bUnitsSet.size;
+                  const stationsCount = bStations.length;
 
                   return (
                     <div
-                      key={unitName}
-                      onClick={() => handleSelectUnit(unitName)}
+                      key={b.id}
+                      onClick={() => handleSelectBrand(b)}
                       style={{
                         background: '#fff',
-                        borderRadius: '12px',
-                        padding: '20px',
-                        border: '2px solid #e2e8f0',
-                        boxShadow: '0 4px 12px rgba(0,0,0,0.04)',
+                        borderRadius: '14px',
+                        padding: '22px',
+                        border: `2px solid ${b.border}`,
+                        boxShadow: '0 4px 15px rgba(0,0,0,0.04)',
                         cursor: 'pointer',
                         transition: 'all 0.25s ease',
                         position: 'relative',
                         overflow: 'hidden'
                       }}
                       onMouseEnter={(e) => {
-                        e.currentTarget.style.borderColor = '#3b82f6';
-                        e.currentTarget.style.transform = 'translateY(-3px)';
-                        e.currentTarget.style.boxShadow = '0 10px 25px rgba(59, 130, 246, 0.15)';
+                        e.currentTarget.style.borderColor = b.color;
+                        e.currentTarget.style.transform = 'translateY(-4px)';
+                        e.currentTarget.style.boxShadow = `0 12px 28px ${b.color}25`;
                       }}
                       onMouseLeave={(e) => {
-                        e.currentTarget.style.borderColor = '#e2e8f0';
+                        e.currentTarget.style.borderColor = b.border;
                         e.currentTarget.style.transform = 'translateY(0)';
-                        e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.04)';
+                        e.currentTarget.style.boxShadow = '0 4px 15px rgba(0,0,0,0.04)';
                       }}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '14px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
                         <div>
-                          <span style={{ fontSize: '10px', fontWeight: '700', color: '#3b82f6', background: '#eff6ff', padding: '3px 8px', borderRadius: '4px', textTransform: 'uppercase' }}>
-                            OPERATIONAL UNIT
+                          <span style={{ fontSize: '11px', fontWeight: '800', color: b.color, background: b.bg, padding: '4px 10px', borderRadius: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                            {b.name} NETWORK
                           </span>
-                          <h4 style={{ fontSize: '18px', fontWeight: '800', color: '#1e293b', margin: '6px 0 2px 0' }}>
-                            {unitName}
+                          <h4 style={{ fontSize: '22px', fontWeight: '900', color: '#0f172a', margin: '8px 0 2px 0' }}>
+                            {b.name}
                           </h4>
+                          <div style={{ fontSize: '12px', color: '#64748b', fontWeight: '500' }}>
+                            {b.fullName}
+                          </div>
                         </div>
-                        <span style={{ fontSize: '28px', background: '#f8fafc', padding: '8px 12px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
-                          🏢
+
+                        <span style={{ fontSize: '32px', background: b.bg, padding: '10px 14px', borderRadius: '12px', border: `1px solid ${b.border}` }}>
+                          {b.icon}
                         </span>
                       </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', padding: '12px', background: '#f8fafc', borderRadius: '8px', marginBottom: '14px' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', padding: '14px', background: '#f8fafc', borderRadius: '10px', marginBottom: '16px' }}>
                         <div>
-                          <div style={{ fontSize: '11px', color: '#64748b', fontWeight: '600' }}>Assets Count</div>
-                          <div style={{ fontSize: '16px', fontWeight: '700', color: '#0f172a' }}>{uAssets.length} Assets</div>
+                          <div style={{ fontSize: '11px', color: '#64748b', fontWeight: '600' }}>Units / Districts</div>
+                          <div style={{ fontSize: '17px', fontWeight: '800', color: '#0f172a' }}>{unitsCount} Units</div>
                         </div>
+
                         <div>
-                          <div style={{ fontSize: '11px', color: '#64748b', fontWeight: '600' }}>Fuel Outlets</div>
-                          <div style={{ fontSize: '16px', fontWeight: '700', color: '#2563eb' }}>{uStations.length} Stations</div>
-                        </div>
-                        <div>
-                          <div style={{ fontSize: '11px', color: '#64748b', fontWeight: '600' }}>Total Revenue</div>
-                          <div style={{ fontSize: '13px', fontWeight: '700', color: '#059669' }}>{fmtINR(totalCredit)}</div>
-                        </div>
-                        <div>
-                          <div style={{ fontSize: '11px', color: '#64748b', fontWeight: '600' }}>Total Expenditure</div>
-                          <div style={{ fontSize: '13px', fontWeight: '700', color: '#dc2626' }}>{fmtINR(totalDebit)}</div>
+                          <div style={{ fontSize: '11px', color: '#64748b', fontWeight: '600' }}>Total Outlets</div>
+                          <div style={{ fontSize: '17px', fontWeight: '800', color: b.color }}>{stationsCount} Outlets</div>
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '10px', borderTop: '1px dashed #e2e8f0' }}>
-                        <span style={{ fontSize: '12px', color: '#64748b' }}>
-                          {uAssets.slice(0, 2).join(', ')}{uAssets.length > 2 ? ` +${uAssets.length - 2} more` : ''}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '12px', borderTop: '1px dashed #e2e8f0' }}>
+                        <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '600' }}>
+                          View Units related to {b.name}
                         </span>
-                        <span style={{ fontSize: '13px', fontWeight: '700', color: '#2563eb', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          View Assets ➔
+                        <span style={{ fontSize: '13px', fontWeight: '800', color: b.color, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                          View Units ➔
                         </span>
                       </div>
                     </div>
@@ -827,163 +655,140 @@ export default function FuelStationsModal({
             </div>
           )}
 
-          {/* LEVEL 2: CLICK ON UNITS -> SHOW ASSETS */}
-          {activeTab === 'units' && (
+          {/* ========================================================================= */}
+          {/* LEVEL 2: UNITS FOR SELECTED BRAND (e.g. Click HPCL -> Shows Units for HPCL) */}
+          {/* ========================================================================= */}
+          {currentLevel === 'units' && selectedBrand && (
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <button
-                      onClick={() => setActiveTab('fuel')}
-                      style={{ background: '#e0e7ff', color: '#4338ca', border: 'none', padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}
+                      onClick={() => { setCurrentLevel('brands'); setSelectedBrand(null); }}
+                      style={{ background: '#e0e7ff', color: '#4338ca', border: 'none', padding: '6px 14px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}
                     >
-                      ← Back to Units
+                      ← Back to Fuel Station Brands
                     </button>
-                    <h3 style={{ fontSize: '17px', fontWeight: '700', color: '#0f172a', margin: 0 }}>
-                      🗺️ Assets in {selectedUnit || 'All Units'}
+
+                    <h3 style={{ fontSize: '19px', fontWeight: '800', color: '#0f172a', margin: 0 }}>
+                      🏢 Units related to {selectedBrand.name}
                     </h3>
                   </div>
-                  <p style={{ fontSize: '13px', color: '#64748b', margin: '4px 0 0 0' }}>
-                    Click on any Asset to see its registered fuel station types &amp; outlets.
+                  <p style={{ fontSize: '13px', color: '#64748b', margin: '6px 0 0 0' }}>
+                    Click on a unit below to see all {selectedBrand.name} stations &amp; places in that unit.
                   </p>
                 </div>
 
                 <button
-                  onClick={() => handleOpenAddForm(selectedUnit)}
-                  style={{ background: '#059669', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '6px', fontSize: '12px', fontWeight: '600', cursor: 'pointer' }}
+                  onClick={() => handleOpenAddForm(selectedBrand.name)}
+                  style={{ background: '#059669', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '6px', fontSize: '13px', fontWeight: '700', cursor: 'pointer' }}
                 >
-                  + Add Station to {selectedUnit}
+                  + Add {selectedBrand.name} Station
                 </button>
               </div>
 
-              {(!assetsByUnit[selectedUnit] || assetsByUnit[selectedUnit].length === 0) ? (
-                <div style={{ textAlign: 'center', padding: '40px', background: '#fff', borderRadius: '12px', border: '1px dashed #cbd5e1' }}>
-                  <div style={{ fontSize: '32px', marginBottom: '10px' }}>🗺️</div>
-                  <h4 style={{ color: '#334155' }}>No Assets Found for {selectedUnit}</h4>
-                  <p style={{ color: '#64748b', fontSize: '13px' }}>Click below to add a new fuel station asset for this unit.</p>
-                  <button
-                    onClick={() => handleOpenAddForm(selectedUnit)}
-                    style={{ background: '#2563eb', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '6px', fontWeight: '600', cursor: 'pointer', marginTop: '10px' }}
-                  >
-                    + Add New Fuel Station Asset
-                  </button>
-                </div>
-              ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '20px' }}>
-                  {assetsByUnit[selectedUnit].map((assetName) => {
-                    const aStations = allFuelStations.filter(s => s.unitName === selectedUnit && s.assetName === assetName);
-                    const typesPresent = [...new Set(aStations.map(s => s.stationType))];
-                    const activeCount = aStations.filter(s => s.status === 'Active').length;
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(350px, 1fr))', gap: '20px' }}>
+                {unitsForSelectedBrand.map((uName) => {
+                  const brandUnitStations = allStations.filter(s => 
+                    (s.brandName || '').toLowerCase() === selectedBrand.name.toLowerCase() && 
+                    (s.unitName || '').toLowerCase() === uName.toLowerCase()
+                  );
+                  const activeCount = brandUnitStations.filter(s => s.status === 'Active').length;
 
-                    const assetTxns = rawData.filter(r => r.u === selectedUnit && (r.as === assetName || r.l === assetName));
-                    const assetRev = assetTxns.reduce((a, r) => a + (r.cr || 0), 0);
-
-                    return (
-                      <div
-                        key={assetName}
-                        onClick={() => handleSelectAsset(assetName)}
-                        style={{
-                          background: '#fff',
-                          borderRadius: '12px',
-                          padding: '20px',
-                          border: '2px solid #e2e8f0',
-                          boxShadow: '0 4px 12px rgba(0,0,0,0.04)',
-                          cursor: 'pointer',
-                          transition: 'all 0.25s ease'
-                        }}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.borderColor = '#10b981';
-                          e.currentTarget.style.transform = 'translateY(-3px)';
-                          e.currentTarget.style.boxShadow = '0 10px 25px rgba(16, 185, 129, 0.15)';
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.borderColor = '#e2e8f0';
-                          e.currentTarget.style.transform = 'translateY(0)';
-                          e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.04)';
-                        }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
-                          <div>
-                            <span style={{ fontSize: '10px', fontWeight: '700', color: '#047857', background: '#dcfce7', padding: '3px 8px', borderRadius: '4px', textTransform: 'uppercase' }}>
-                              ASSET LOCATION
-                            </span>
-                            <h4 style={{ fontSize: '17px', fontWeight: '800', color: '#1e293b', margin: '6px 0 2px 0' }}>
-                              {assetName}
-                            </h4>
-                            <div style={{ fontSize: '12px', color: '#64748b' }}>Unit: {selectedUnit}</div>
-                          </div>
-                          <span style={{ fontSize: '26px', background: '#f0fdf4', padding: '8px 12px', borderRadius: '10px', border: '1px solid #bbf7d0' }}>
-                            🗺️
+                  return (
+                    <div
+                      key={uName}
+                      onClick={() => handleSelectUnit(uName)}
+                      style={{
+                        background: '#fff',
+                        borderRadius: '14px',
+                        padding: '22px',
+                        border: '2px solid #e2e8f0',
+                        boxShadow: '0 4px 15px rgba(0,0,0,0.04)',
+                        cursor: 'pointer',
+                        transition: 'all 0.25s ease'
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.borderColor = selectedBrand.color;
+                        e.currentTarget.style.transform = 'translateY(-3px)';
+                        e.currentTarget.style.boxShadow = `0 10px 25px ${selectedBrand.color}20`;
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.borderColor = '#e2e8f0';
+                        e.currentTarget.style.transform = 'translateY(0)';
+                        e.currentTarget.style.boxShadow = '0 4px 15px rgba(0,0,0,0.04)';
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '14px' }}>
+                        <div>
+                          <span style={{ fontSize: '11px', fontWeight: '800', color: '#3b82f6', background: '#eff6ff', padding: '4px 10px', borderRadius: '4px', textTransform: 'uppercase' }}>
+                            DISTRICT / UNIT
                           </span>
+                          <h4 style={{ fontSize: '20px', fontWeight: '900', color: '#1e293b', margin: '6px 0 2px 0' }}>
+                            {uName}
+                          </h4>
+                          <div style={{ fontSize: '12px', color: '#64748b' }}>Brand: {selectedBrand.name}</div>
                         </div>
 
-                        <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '8px', marginBottom: '14px' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                            <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '600' }}>Stations Present:</span>
-                            <span style={{ fontSize: '14px', fontWeight: '800', color: '#047857' }}>{aStations.length} Outlets</span>
-                          </div>
+                        <span style={{ fontSize: '28px', background: '#f8fafc', padding: '8px 12px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                          🏢
+                        </span>
+                      </div>
 
-                          {assetRev > 0 && (
-                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                              <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '600' }}>Sales Revenue:</span>
-                              <span style={{ fontSize: '13px', fontWeight: '700', color: '#2563eb' }}>{fmtINR(assetRev)}</span>
-                            </div>
-                          )}
-
-                          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '8px' }}>
-                            {typesPresent.length > 0 ? (
-                              typesPresent.map(t => (
-                                <span key={t} style={{ fontSize: '10px', background: '#e0e7ff', color: '#3730a3', padding: '2px 8px', borderRadius: '4px', fontWeight: '600' }}>
-                                  {t}
-                                </span>
-                              ))
-                            ) : (
-                              <span style={{ fontSize: '11px', color: '#94a3b8', fontStyle: 'italic' }}>No registered station types yet</span>
-                            )}
-                          </div>
+                      <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '10px', marginBottom: '14px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '600' }}>{selectedBrand.name} Outlets in {uName}:</span>
+                          <span style={{ fontSize: '16px', fontWeight: '900', color: selectedBrand.color }}>{brandUnitStations.length} Outlets</span>
                         </div>
-
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '10px', borderTop: '1px dashed #e2e8f0' }}>
-                          <span style={{ fontSize: '12px', color: '#059669', fontWeight: '700' }}>
-                            ● {activeCount} Active
-                          </span>
-                          <span style={{ fontSize: '13px', fontWeight: '700', color: '#059669', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                            View Fuel Stations ➔
-                          </span>
+                        <div style={{ fontSize: '12px', color: '#059669', fontWeight: '700', marginTop: '6px' }}>
+                          ● {activeCount} Operational
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
-              )}
+
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '12px', borderTop: '1px dashed #e2e8f0' }}>
+                        <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '600' }}>
+                          Show all {selectedBrand.name} stations in {uName}
+                        </span>
+                        <span style={{ fontSize: '13px', fontWeight: '800', color: selectedBrand.color, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                          View Stations ➔
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
 
-          {/* LEVEL 3: CLICK ON ASSETS -> SHOW ALL TYPE OF FUEL STATIONS PRESENT IN THAT ASSET */}
-          {activeTab === 'assets' && (
+          {/* ========================================================================= */}
+          {/* LEVEL 3: STATIONS & PLACES IN PARTICULAR UNIT WITH ADDRESS & GOOGLE MAPS */}
+          {/* (e.g. Click NTR Dist -> Shows all HPCL stations in NTR Dist with Address & Map) */}
+          {/* ========================================================================= */}
+          {currentLevel === 'stations' && selectedBrand && selectedUnit && (
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <button
-                      onClick={() => setActiveTab('units')}
-                      style={{ background: '#e0e7ff', color: '#4338ca', border: 'none', padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}
+                      onClick={() => { setCurrentLevel('units'); setSelectedUnit(''); }}
+                      style={{ background: '#e0e7ff', color: '#4338ca', border: 'none', padding: '6px 14px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}
                     >
-                      ← Back to Assets
+                      ← Back to {selectedBrand.name} Units
                     </button>
-                    <h3 style={{ fontSize: '18px', fontWeight: '800', color: '#0f172a', margin: 0 }}>
-                      ⛽ Fuel Station Types &amp; Outlets {selectedAsset ? `in "${selectedAsset}"` : ''}
+
+                    <h3 style={{ fontSize: '19px', fontWeight: '800', color: '#0f172a', margin: 0 }}>
+                      ⛽ {selectedBrand.name} Stations &amp; Outlets in {selectedUnit}
                     </h3>
                   </div>
-                  <p style={{ fontSize: '13px', color: '#64748b', margin: '4px 0 0 0' }}>
-                    Viewing fuel station types and outlet details for {selectedUnit || 'selected unit'}{selectedAsset ? ` ➔ ${selectedAsset}` : ''}.
+                  <p style={{ fontSize: '13px', color: '#64748b', margin: '6px 0 0 0' }}>
+                    Showing all places &amp; complete addresses for {selectedBrand.name} in {selectedUnit}. Click any address to open directly on Google Maps.
                   </p>
                 </div>
 
-                <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+                <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
                   <input
                     type="text"
-                    placeholder="🔍 Search station name, code, fuel type..."
+                    placeholder="🔍 Search station name, address, code..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     style={{
@@ -991,18 +796,18 @@ export default function FuelStationsModal({
                       borderRadius: '6px',
                       border: '1px solid #cbd5e1',
                       fontSize: '13px',
-                      width: '260px',
+                      width: '270px',
                       background: '#fff'
                     }}
                   />
 
                   <button
-                    onClick={() => handleOpenAddForm(selectedUnit, selectedAsset)}
+                    onClick={() => handleOpenAddForm(selectedBrand.name, selectedUnit)}
                     style={{
                       background: 'linear-gradient(135deg, #8b5cf6, #6d28d9)',
                       color: '#fff',
                       border: 'none',
-                      padding: '8px 16px',
+                      padding: '8px 18px',
                       borderRadius: '6px',
                       fontWeight: '700',
                       fontSize: '13px',
@@ -1011,66 +816,43 @@ export default function FuelStationsModal({
                       whiteSpace: 'nowrap'
                     }}
                   >
-                    + Add Station Here
+                    + Add Station to {selectedUnit}
                   </button>
                 </div>
               </div>
 
-              {/* FUEL STATION TYPE FILTER PILLS */}
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '20px', background: '#fff', padding: '12px 16px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
-                <span style={{ fontSize: '12px', fontWeight: '700', color: '#64748b', alignSelf: 'center', marginRight: '4px' }}>Filter Type:</span>
-                {['All', 'RO', 'COCO', 'DOCO', 'DODO', 'EV Charging', 'CNG Station', 'Auto LPG'].map((type) => (
-                  <button
-                    key={type}
-                    onClick={() => setTypeFilter(type)}
-                    style={{
-                      padding: '5px 12px',
-                      borderRadius: '20px',
-                      fontSize: '12px',
-                      fontWeight: '600',
-                      border: '1px solid',
-                      borderColor: typeFilter === type ? '#7c3aed' : '#cbd5e1',
-                      background: typeFilter === type ? '#7c3aed' : '#f8fafc',
-                      color: typeFilter === type ? '#fff' : '#475569',
-                      cursor: 'pointer',
-                      transition: 'all 0.15s'
-                    }}
-                  >
-                    {type}
-                  </button>
-                ))}
-              </div>
-
-              {/* FUEL STATIONS CARDS LIST */}
-              {currentAssetStations.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '40px 20px', background: '#fff', borderRadius: '12px', border: '1px dashed #cbd5e1' }}>
-                  <div style={{ fontSize: '36px', marginBottom: '10px' }}>⛽</div>
-                  <h4 style={{ color: '#334155', fontSize: '16px', fontWeight: '700' }}>
-                    No Fuel Stations Found
+              {/* STATIONS GRID */}
+              {stationsForCurrentUnit.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '50px 20px', background: '#fff', borderRadius: '14px', border: '1px dashed #cbd5e1' }}>
+                  <div style={{ fontSize: '38px', marginBottom: '10px' }}>⛽</div>
+                  <h4 style={{ color: '#334155', fontSize: '17px', fontWeight: '800' }}>
+                    No {selectedBrand.name} Stations Found in {selectedUnit}
                   </h4>
                   <p style={{ color: '#64748b', fontSize: '13px' }}>
-                    {searchQuery || typeFilter !== 'All' ? 'Try adjusting your search query or station type filter.' : 'No fuel stations registered yet for this asset.'}
+                    Click below to add a new {selectedBrand.name} station to {selectedUnit}.
                   </p>
                   <button
-                    onClick={() => handleOpenAddForm(selectedUnit, selectedAsset)}
-                    style={{ background: '#7c3aed', color: '#fff', border: 'none', padding: '9px 18px', borderRadius: '6px', fontWeight: '700', cursor: 'pointer', marginTop: '8px' }}
+                    onClick={() => handleOpenAddForm(selectedBrand.name, selectedUnit)}
+                    style={{ background: '#7c3aed', color: '#fff', border: 'none', padding: '9px 18px', borderRadius: '6px', fontWeight: '700', cursor: 'pointer', marginTop: '10px' }}
                   >
-                    + Add New Fuel Station
+                    + Add New {selectedBrand.name} Station
                   </button>
                 </div>
               ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(380px, 1fr))', gap: '20px' }}>
-                  {currentAssetStations.map((st) => {
-                    const isEvOrCng = (st.stationType || '').includes('EV') || (st.stationType || '').includes('CNG');
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(380px, 1fr))', gap: '22px' }}>
+                  {stationsForCurrentUnit.map((st) => {
+                    const mapUrl = (st.latitude && st.longitude)
+                      ? `https://www.google.com/maps?q=${st.latitude},${st.longitude}`
+                      : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(st.stationName + ', ' + (st.address || selectedUnit))}`;
 
                     return (
                       <div
                         key={st._id || st.id}
                         style={{
                           background: '#fff',
-                          borderRadius: '12px',
-                          padding: '20px',
-                          border: '1px solid #e2e8f0',
+                          borderRadius: '14px',
+                          padding: '22px',
+                          border: `1px solid ${selectedBrand.border}`,
                           boxShadow: '0 4px 15px rgba(0,0,0,0.05)',
                           position: 'relative',
                           display: 'flex',
@@ -1079,8 +861,8 @@ export default function FuelStationsModal({
                         }}
                       >
                         <div>
-                          {/* TOP CARD HEADER */}
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
+                          {/* TOP HEADER & BRAND BADGE */}
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '14px' }}>
                             <div>
                               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '6px' }}>
                                 <span style={{
@@ -1089,10 +871,11 @@ export default function FuelStationsModal({
                                   padding: '3px 8px',
                                   borderRadius: '4px',
                                   textTransform: 'uppercase',
-                                  background: isEvOrCng ? '#fef3c7' : '#e0e7ff',
-                                  color: isEvOrCng ? '#92400e' : '#3730a3'
+                                  background: selectedBrand.bg,
+                                  color: selectedBrand.color,
+                                  border: `1px solid ${selectedBrand.border}`
                                 }}>
-                                  {st.stationType}
+                                  {st.brandName || selectedBrand.name}
                                 </span>
 
                                 <span style={{
@@ -1108,50 +891,22 @@ export default function FuelStationsModal({
                                 </span>
                               </div>
 
-                              <h4 style={{ fontSize: '17px', fontWeight: '800', color: '#0f172a', margin: '0 0 2px 0' }}>
+                              <h4 style={{ fontSize: '18px', fontWeight: '900', color: '#0f172a', margin: '0 0 4px 0' }}>
                                 {st.stationName}
                               </h4>
-                              {st.stationCode && (
-                                <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b' }}>
-                                  CODE: {st.stationCode}
-                                </div>
-                              )}
+                              
+                              <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b' }}>
+                                CODE: {st.stationCode || 'FS-101'} | TYPE: {st.stationType || 'Retail Outlet'}
+                              </div>
                             </div>
 
-                            <span style={{ fontSize: '24px', background: '#f8fafc', padding: '6px 10px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                              {isEvOrCng ? '⚡' : '⛽'}
+                            <span style={{ fontSize: '26px', background: selectedBrand.bg, padding: '8px 12px', borderRadius: '10px', border: `1px solid ${selectedBrand.border}` }}>
+                              {selectedBrand.icon}
                             </span>
                           </div>
 
-                          {/* FINANCIAL METRICS */}
-                          {st.totalTxns > 0 && (
-                            <div style={{ background: 'linear-gradient(135deg, #f8fafc, #f1f5f9)', padding: '10px 12px', borderRadius: '8px', marginBottom: '12px', border: '1px solid #e2e8f0' }}>
-                              <div style={{ fontSize: '10px', fontWeight: '700', color: '#475569', textTransform: 'uppercase', marginBottom: '6px' }}>
-                                📊 Financial Metrics:
-                              </div>
-                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                                <div>
-                                  <div style={{ fontSize: '10px', color: '#64748b' }}>Sales Revenue (Cr)</div>
-                                  <div style={{ fontSize: '13px', fontWeight: '800', color: '#059669' }}>{fmtINR(st.totalCredit)}</div>
-                                </div>
-                                <div>
-                                  <div style={{ fontSize: '10px', color: '#64748b' }}>Expenses (Dr)</div>
-                                  <div style={{ fontSize: '13px', fontWeight: '800', color: '#dc2626' }}>{fmtINR(st.totalDebit)}</div>
-                                </div>
-                                <div>
-                                  <div style={{ fontSize: '10px', color: '#64748b' }}>Vouchers Count</div>
-                                  <div style={{ fontSize: '12px', fontWeight: '700', color: '#2563eb' }}>{st.totalTxns} Entries</div>
-                                </div>
-                                <div>
-                                  <div style={{ fontSize: '10px', color: '#64748b' }}>Last Entry</div>
-                                  <div style={{ fontSize: '12px', fontWeight: '700', color: '#475569' }}>{st.lastDate || 'N/A'}</div>
-                                </div>
-                              </div>
-                            </div>
-                          )}
-
                           {/* FUEL TYPES OFFERED */}
-                          <div style={{ marginBottom: '12px' }}>
+                          <div style={{ marginBottom: '14px' }}>
                             <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b', marginBottom: '4px', textTransform: 'uppercase' }}>
                               Fuel Options Available:
                             </div>
@@ -1172,8 +927,8 @@ export default function FuelStationsModal({
                             </div>
                           </div>
 
-                          {/* METRICS GRID */}
-                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', padding: '10px 12px', background: '#f8fafc', borderRadius: '8px', marginBottom: '12px' }}>
+                          {/* METRICS & DEALER INFO */}
+                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', padding: '10px 12px', background: '#f8fafc', borderRadius: '8px', marginBottom: '14px' }}>
                             <div>
                               <div style={{ fontSize: '10px', color: '#64748b', fontWeight: '600' }}>Dispensing Pumps</div>
                               <div style={{ fontSize: '14px', fontWeight: '700', color: '#0f172a' }}>
@@ -1187,53 +942,72 @@ export default function FuelStationsModal({
                                 🛢️ {Number(st.capacityLiters || 20000).toLocaleString()} L
                               </div>
                             </div>
-
-                            {st.dealerName && (
-                              <div style={{ gridColumn: 'span 2' }}>
-                                <div style={{ fontSize: '10px', color: '#64748b', fontWeight: '600' }}>Operator / Group</div>
-                                <div style={{ fontSize: '12px', fontWeight: '600', color: '#334155' }}>
-                                  {st.dealerName}
-                                </div>
-                              </div>
-                            )}
                           </div>
 
-                          {/* ADDRESS & GEO LINK */}
-                          {st.address && (
-                            <div style={{ fontSize: '12px', color: '#475569', marginBottom: '12px', display: 'flex', alignItems: 'flex-start', gap: '4px' }}>
-                              <span>📍</span>
-                              <span>{st.address}</span>
+                          {/* CLICKABLE ADDRESS & MAP INTEGRATION */}
+                          <div style={{
+                            background: '#eff6ff',
+                            padding: '12px 14px',
+                            borderRadius: '10px',
+                            border: '1px solid #bfdbfe',
+                            marginBottom: '14px'
+                          }}>
+                            <div style={{ fontSize: '11px', fontWeight: '800', color: '#1e40af', textTransform: 'uppercase', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                              <MapPinIcon /> Station Place &amp; Address:
                             </div>
-                          )}
+
+                            <a
+                              href={mapUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              title="Click to open this exact location on Google Maps"
+                              style={{
+                                fontSize: '13px',
+                                color: '#1d4ed8',
+                                fontWeight: '600',
+                                textDecoration: 'none',
+                                lineHeight: '1.4',
+                                display: 'block'
+                              }}
+                            >
+                              📍 {st.address || `${st.stationName}, ${selectedUnit}, Andhra Pradesh`}
+                            </a>
+                          </div>
                         </div>
 
                         {/* CARD ACTION BUTTONS */}
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '10px', borderTop: '1px solid #f1f5f9', marginTop: '8px' }}>
-                          <div>
-                            {(st.latitude && st.longitude) ? (
-                              <a
-                                href={`https://www.google.com/maps?q=${st.latitude},${st.longitude}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                style={{ fontSize: '11px', color: '#2563eb', fontWeight: '700', textDecoration: 'none' }}
-                              >
-                                🗺️ View Location Map
-                              </a>
-                            ) : (
-                              <span style={{ fontSize: '11px', color: '#94a3b8' }}>Asset: {st.assetName}</span>
-                            )}
-                          </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '12px', borderTop: '1px solid #f1f5f9' }}>
+                          <a
+                            href={mapUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{
+                              background: '#2563eb',
+                              color: '#fff',
+                              textDecoration: 'none',
+                              padding: '6px 12px',
+                              borderRadius: '6px',
+                              fontSize: '12px',
+                              fontWeight: '700',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '6px',
+                              boxShadow: '0 2px 6px rgba(37, 99, 235, 0.3)'
+                            }}
+                          >
+                            <span>📍 View on Google Maps ↗</span>
+                          </a>
 
                           <div style={{ display: 'flex', gap: '8px' }}>
                             <button
                               onClick={() => handleOpenEditForm(st)}
-                              style={{ background: '#f1f5f9', color: '#334155', border: '1px solid #cbd5e1', padding: '4px 10px', borderRadius: '4px', fontSize: '12px', fontWeight: '600', cursor: 'pointer' }}
+                              style={{ background: '#f1f5f9', color: '#334155', border: '1px solid #cbd5e1', padding: '5px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: '600', cursor: 'pointer' }}
                             >
-                              Edit Details
+                              Edit
                             </button>
                             <button
                               onClick={() => handleDeleteStation(st._id || st.id)}
-                              style={{ background: '#fee2e2', color: '#991b1b', border: '1px solid #fca5a5', padding: '4px 10px', borderRadius: '4px', fontSize: '12px', fontWeight: '600', cursor: 'pointer' }}
+                              style={{ background: '#fee2e2', color: '#991b1b', border: '1px solid #fca5a5', padding: '5px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: '600', cursor: 'pointer' }}
                             >
                               Delete
                             </button>
@@ -1286,31 +1060,27 @@ export default function FuelStationsModal({
             <form onSubmit={handleSaveStation} style={{ padding: '24px' }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: '#475569', display: 'block', marginBottom: '4px' }}>Unit Name *</label>
+                  <label style={{ fontSize: '12px', fontWeight: '700', color: '#475569', display: 'block', marginBottom: '4px' }}>Fuel Brand *</label>
                   <select
-                    value={formData.unitName}
-                    onChange={(e) => {
-                      const u = e.target.value;
-                      const uAssets = assetsByUnit[u] || [];
-                      setFormData(prev => ({ ...prev, unitName: u, assetName: uAssets[0] || '' }));
-                    }}
-                    style={{ width: '100%', padding: '8px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px' }}
+                    value={formData.brandName}
+                    onChange={(e) => setFormData(prev => ({ ...prev, brandName: e.target.value }))}
+                    style={{ width: '100%', padding: '8px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px', fontWeight: '600' }}
                     required
                   >
-                    {availableUnits.map(u => <option key={u} value={u}>{u}</option>)}
+                    {FUEL_BRANDS.map(b => <option key={b.id} value={b.name}>{b.name} ({b.fullName})</option>)}
                   </select>
                 </div>
 
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: '#475569', display: 'block', marginBottom: '4px' }}>Asset Location Name *</label>
-                  <input
-                    type="text"
-                    value={formData.assetName}
-                    onChange={(e) => setFormData(prev => ({ ...prev, assetName: e.target.value }))}
-                    placeholder="e.g. Highway Station Asset"
-                    style={{ width: '100%', padding: '8px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px' }}
+                  <label style={{ fontSize: '12px', fontWeight: '700', color: '#475569', display: 'block', marginBottom: '4px' }}>Unit / District *</label>
+                  <select
+                    value={formData.unitName}
+                    onChange={(e) => setFormData(prev => ({ ...prev, unitName: e.target.value }))}
+                    style={{ width: '100%', padding: '8px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px', fontWeight: '600' }}
                     required
-                  />
+                  >
+                    {availableUnits.map(u => <option key={u} value={u}>{u}</option>)}
+                  </select>
                 </div>
               </div>
 
@@ -1321,7 +1091,7 @@ export default function FuelStationsModal({
                     type="text"
                     value={formData.stationName}
                     onChange={(e) => setFormData(prev => ({ ...prev, stationName: e.target.value }))}
-                    placeholder="e.g. HPCL Highway Fuel Outlet #104"
+                    placeholder="e.g. HPCL Petrol Bunk Vijayawada Hub"
                     style={{ width: '100%', padding: '8px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px' }}
                     required
                   />
@@ -1413,12 +1183,12 @@ export default function FuelStationsModal({
                 </div>
 
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: '#475569', display: 'block', marginBottom: '4px' }}>Dealer / Group</label>
+                  <label style={{ fontSize: '12px', fontWeight: '700', color: '#475569', display: 'block', marginBottom: '4px' }}>Dealer / Operator</label>
                   <input
                     type="text"
                     value={formData.dealerName}
                     onChange={(e) => setFormData(prev => ({ ...prev, dealerName: e.target.value }))}
-                    placeholder="e.g. HPCL / DGP Bunk"
+                    placeholder="e.g. HPCL Authorized Bunk"
                     style={{ width: '100%', padding: '8px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px' }}
                   />
                 </div>
@@ -1431,7 +1201,7 @@ export default function FuelStationsModal({
                     type="text"
                     value={formData.latitude}
                     onChange={(e) => setFormData(prev => ({ ...prev, latitude: e.target.value }))}
-                    placeholder="e.g. 17.3850"
+                    placeholder="e.g. 16.5062"
                     style={{ width: '100%', padding: '8px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px' }}
                   />
                 </div>
@@ -1442,20 +1212,21 @@ export default function FuelStationsModal({
                     type="text"
                     value={formData.longitude}
                     onChange={(e) => setFormData(prev => ({ ...prev, longitude: e.target.value }))}
-                    placeholder="e.g. 78.4867"
+                    placeholder="e.g. 80.6480"
                     style={{ width: '100%', padding: '8px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px' }}
                   />
                 </div>
               </div>
 
               <div style={{ marginBottom: '20px' }}>
-                <label style={{ fontSize: '12px', fontWeight: '700', color: '#475569', display: 'block', marginBottom: '4px' }}>Address &amp; Location Notes</label>
+                <label style={{ fontSize: '12px', fontWeight: '700', color: '#475569', display: 'block', marginBottom: '4px' }}>Full Address &amp; Place Details *</label>
                 <textarea
-                  rows={2}
+                  rows={3}
                   value={formData.address}
                   onChange={(e) => setFormData(prev => ({ ...prev, address: e.target.value }))}
                   placeholder="Complete postal address or landmark details..."
                   style={{ width: '100%', padding: '8px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px' }}
+                  required
                 />
               </div>
 

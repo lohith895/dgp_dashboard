@@ -62,6 +62,7 @@ router.post("/", authenticate, async (req, res) => {
         const {
             id,
             unitName,
+            brandName,
             assetName,
             stationName,
             stationCode,
@@ -90,6 +91,8 @@ router.post("/", authenticate, async (req, res) => {
 
         const stationData = {
             unitName: unitName.trim(),
+            brandName: (brandName || "HPCL").trim(),
+            assetName: assetName.trim(),
             assetName: assetName.trim(),
             stationName: stationName.trim(),
             stationCode: (stationCode || "").trim(),
