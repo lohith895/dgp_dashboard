@@ -29,11 +29,21 @@ const KeyIcon = () => (
   </svg>
 );
 
+const FuelIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '6px', verticalAlign: '-2px' }}>
+    <line x1="3" y1="22" x2="15" y2="22" />
+    <path d="M4 9h10" />
+    <path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18" />
+    <path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5.5" />
+  </svg>
+);
+
 export default function UnitReports({
   onOpenUnitReport,
   onOpenAuditModule,
   onOpenAssetMaster,
   onOpenUnitModal,
+  onOpenFuelStations,
   isAdmin
 }) {
   return (
@@ -67,6 +77,13 @@ export default function UnitReports({
           style={{ background: 'linear-gradient(135deg, #059669, #047857)', boxShadow: '0 2px 8px rgba(5, 150, 105, 0.3)' }}
         >
           <BankIcon /> Asset Level Master
+        </button>
+        <button
+          className="unit-report-btn"
+          onClick={() => onOpenUnitReport ? onOpenUnitReport('fuel') : onOpenFuelStations()}
+          style={{ background: 'linear-gradient(135deg, #d97706, #b45309)', boxShadow: '0 2px 8px rgba(217, 119, 6, 0.3)' }}
+        >
+          <FuelIcon /> Fuel Stations
         </button>
         {isAdmin && (
           <button

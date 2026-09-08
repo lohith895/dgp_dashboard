@@ -17,6 +17,7 @@ import LedgerTable from './components/LedgerTable';
 import DrilldownModal from './components/DrilldownModal';
 import AssetMasterModal from './components/AssetMasterModal';
 import UnitUserModal from './components/UnitUserModal';
+import FuelStationsModal from './components/FuelStationsModal';
 
 function TallyDashboard() {
   const { user, token, logout } = useAuth();
@@ -25,6 +26,7 @@ function TallyDashboard() {
 
   const [assetMasterShow, setAssetMasterShow] = useState(false);
   const [unitModalShow, setUnitModalShow] = useState(false);
+  const [fuelStationsShow, setFuelStationsShow] = useState(false);
 
   // Data State
   const [rawData, setRawData] = useState([]);
@@ -452,6 +454,7 @@ function TallyDashboard() {
           onOpenAuditModule={handleOpenAuditModule}
           onOpenAssetMaster={() => setAssetMasterShow(true)}
           onOpenUnitModal={() => setUnitModalShow(true)}
+          onOpenFuelStations={() => setFuelStationsShow(true)}
           isAdmin={isAdmin}
         />
 
@@ -501,6 +504,13 @@ function TallyDashboard() {
       <AssetMasterModal
         show={assetMasterShow}
         onClose={() => setAssetMasterShow(false)}
+        units={units}
+        rawData={rawData}
+      />
+
+      <FuelStationsModal
+        show={fuelStationsShow}
+        onClose={() => setFuelStationsShow(false)}
         units={units}
         rawData={rawData}
       />

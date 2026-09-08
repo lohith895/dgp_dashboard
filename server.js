@@ -27,6 +27,7 @@ const connectDB    = require("./server/db/database");
 const authRoutes   = require("./server/routes/auth");
 const adminRoutes  = require("./server/routes/admin");
 const assetsRoutes = require("./server/routes/assets");
+const fuelStationsRoutes = require("./server/routes/fuelStations");
 
 const Unit = require("./server/models/Unit");
 const { authenticate } = require("./server/middleware/auth");
@@ -80,6 +81,7 @@ app.use((req, res, next) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/assets", assetsRoutes);
+app.use("/api/fuel-stations", fuelStationsRoutes);
 
 // ===== SERVE STATIC FILES (from Public folder with UTF-8 charset) =====
 app.use(express.static(path.join(__dirname, "Public"), {

@@ -851,7 +851,7 @@ export default function DrilldownModal({
               <div className="dd-sum-label">Total Units</div>
               <div className="dd-sum-val" style={{ color: '#1e293b' }}>{unitList.length}</div>
             </div>
-            {rType === 'profit' && (
+            {(rType === 'profit' || rType === 'fuel' || rType === 'fuelStation') && (
               <>
                 <div className="dd-summary-card">
                   <div className="dd-sum-label">Revenue Income</div>
@@ -916,7 +916,7 @@ export default function DrilldownModal({
               <thead>
                 <tr>
                   <th onClick={() => handleSort('unit')} className={getSortClass('unit')}>Unit Name</th>
-                  {rType === 'profit' && (
+                  {(rType === 'profit' || rType === 'fuel' || rType === 'fuelStation') && (
                     <>
                       <th onClick={() => handleSort('revIncome', false)} className={getSortClass('revIncome')} style={{ textAlign: 'right' }}>Revenue Income (₹)</th>
                       <th onClick={() => handleSort('revExp', false)} className={getSortClass('revExp')} style={{ textAlign: 'right' }}>Revenue Exp (₹)</th>
@@ -949,7 +949,7 @@ export default function DrilldownModal({
                   filteredUnits.map((item) => {
                     const k = item.kpi;
                     let pctVal = null;
-                    if (rType === 'profit') pctVal = totals.netProfit !== 0 ? (k.netProfit / totals.netProfit) * 100 : null;
+                    if (rType === 'profit' || rType === 'fuel' || rType === 'fuelStation') pctVal = totals.netProfit !== 0 ? (k.netProfit / totals.netProfit) * 100 : null;
                     else if (rType === 'networth') pctVal = totals.netWorth !== 0 ? (k.netWorth / totals.netWorth) * 100 : null;
                     else pctVal = totals.workingCapital !== 0 ? (k.workingCapital / totals.workingCapital) * 100 : null;
                     return {
@@ -967,13 +967,13 @@ export default function DrilldownModal({
                       pct: pctVal
                     };
                   }),
-                  rType === 'profit' ? 'netProfit' : rType === 'networth' ? 'netWorth' : 'workingCapital',
+                  (rType === 'profit' || rType === 'fuel' || rType === 'fuelStation') ? 'netProfit' : rType === 'networth' ? 'netWorth' : 'workingCapital',
                   false,
                   ['revIncome', 'revExp', 'distExp', 'netProfit', 'capExp', 'curAssets', 'capFunds', 'netWorth', 'curLiab', 'workingCapital', 'pct']
                 ).map((item, idx) => (
                   <tr key={idx} onClick={() => pushState({ type: 'unitAssets', reportType: rType, unit: item.unit })}>
                     <td className="acct-name">{item.unit} →</td>
-                    {rType === 'profit' && (
+                    {(rType === 'profit' || rType === 'fuel' || rType === 'fuelStation') && (
                       <>
                         <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(item.revIncome)}</td>
                         <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{fmtINR(item.revExp)}</td>
@@ -1063,7 +1063,7 @@ export default function DrilldownModal({
             <thead>
               <tr>
                 <th onClick={() => handleSort('asset')} className={getSortClass('asset')}>Asset Name</th>
-                {rType === 'profit' && (
+                {(rType === 'profit' || rType === 'fuel' || rType === 'fuelStation') && (
                   <>
                     <th onClick={() => handleSort('revIncome', false)} className={getSortClass('revIncome')} style={{ textAlign: 'right' }}>Revenue Income (₹)</th>
                     <th onClick={() => handleSort('revExp', false)} className={getSortClass('revExp')} style={{ textAlign: 'right' }}>Revenue Exp (₹)</th>
@@ -1096,7 +1096,7 @@ export default function DrilldownModal({
                 filteredAssets.map((item) => {
                   const k = item.kpi;
                   let pctVal = null;
-                  if (rType === 'profit') pctVal = assetTotals.netProfit !== 0 ? (k.netProfit / assetTotals.netProfit) * 100 : null;
+                  if (rType === 'profit' || rType === 'fuel' || rType === 'fuelStation') pctVal = assetTotals.netProfit !== 0 ? (k.netProfit / assetTotals.netProfit) * 100 : null;
                   else if (rType === 'networth') pctVal = assetTotals.netWorth !== 0 ? (k.netWorth / assetTotals.netWorth) * 100 : null;
                   else pctVal = assetTotals.workingCapital !== 0 ? (k.workingCapital / assetTotals.workingCapital) * 100 : null;
 
@@ -1115,13 +1115,13 @@ export default function DrilldownModal({
                     pct: pctVal
                   };
                 }),
-                rType === 'profit' ? 'netProfit' : rType === 'networth' ? 'netWorth' : 'workingCapital',
+                (rType === 'profit' || rType === 'fuel' || rType === 'fuelStation') ? 'netProfit' : rType === 'networth' ? 'netWorth' : 'workingCapital',
                 false,
                 ['revIncome', 'revExp', 'distExp', 'netProfit', 'capExp', 'curAssets', 'capFunds', 'netWorth', 'curLiab', 'workingCapital', 'pct']
               ).map((item, idx) => (
                 <tr key={idx} onClick={() => pushState({ type: 'unitAccounts', reportType: rType, unit, asset: item.asset })}>
                   <td className="acct-name">{item.asset} →</td>
-                  {rType === 'profit' && (
+                  {(rType === 'profit' || rType === 'fuel' || rType === 'fuelStation') && (
                     <>
                       <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(item.revIncome)}</td>
                       <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{fmtINR(item.revExp)}</td>
@@ -3706,12 +3706,12 @@ export default function DrilldownModal({
     }
 
     if (type === 'unitReport') {
-      const titles = { profit: 'Unit Wise Profit Report', networth: 'Unit Wise Net Worth Report', working: 'Unit Wise Working Capital Report' };
-      return <><span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> → <strong>{titles[reportType] || 'Unit Report'}</strong></>;
+      const titles = { profit: 'Unit Wise Profit Report', networth: 'Unit Wise Net Worth Report', working: 'Unit Wise Working Capital Report', fuel: 'Unit Wise Fuel Station Report', fuelStation: 'Unit Wise Fuel Station Report' };
+      return <><span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> → <strong>{titles[reportType] || 'Unit Wise Fuel Station Report'}</strong></>;
     }
     if (type === 'unitAssets') {
-      const titles = { profit: 'Profit', networth: 'Net Worth', working: 'Working Capital' };
-      return <><span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> → <span onClick={() => pushState({ type: 'unitReport', reportType })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Unit Reports ({titles[reportType]})</span> → <strong>{unit}</strong></>;
+      const titles = { profit: 'Profit', networth: 'Net Worth', working: 'Working Capital', fuel: 'Fuel Stations', fuelStation: 'Fuel Stations' };
+      return <><span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> → <span onClick={() => pushState({ type: 'unitReport', reportType })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Unit Reports ({titles[reportType] || 'Fuel Stations'})</span> → <strong>{unit}</strong></>;
     }
     if (type === 'unitAccounts') {
       return <><span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> → <span onClick={() => pushState({ type: 'unitAssets', reportType, unit })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>{unit}</span> → <strong>{asset}</strong></>;
@@ -3812,6 +3812,7 @@ export default function DrilldownModal({
       if (account) return `${account} — Ledger`;
       if (asset) return `${unit} / ${asset} — Accounts`;
       if (unit) return `${unit} — Assets Breakdown`;
+      if (reportType === 'fuel' || reportType === 'fuelStation') return '⛽ Unit Wise Fuel Station Report';
       if (reportType === 'profit' || reportType === 'unitProfit') return '📊 Unit Wise Profit Report';
       if (reportType === 'networth' || reportType === 'unitNetWorth') return '📊 Unit Wise Net Worth Report';
       if (reportType === 'working' || reportType === 'unitWorking') return '📊 Unit Wise Working Capital Report';
