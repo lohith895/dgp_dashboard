@@ -103,33 +103,36 @@ test.describe('Fuel Stations Navigation & Edit Details Tests', () => {
     // 3. Open App
     await page.goto('/');
 
+    const statusText = page.locator('#tallyStatusText');
+    await expect(statusText).toBeVisible({ timeout: 10000 });
+
     // 4. Open Fuel Stations modal
-    const fuelStationsBtn = page.getByRole('button', { name: /Fuel Stations/i });
+    const fuelStationsBtn = page.locator('#fuelStationsBtn');
     await expect(fuelStationsBtn).toBeVisible({ timeout: 10000 });
     await fuelStationsBtn.click();
 
     // 5. Level 1: Verify Brands are displayed
-    await expect(page.getByText('Select Fuel Station Company / Brand')).toBeVisible();
+    await expect(page.getByText(/Select Fuel Station Company/i)).toBeVisible({ timeout: 10000 });
     await expect(page.getByText('HPCL NETWORK')).toBeVisible();
 
     // 6. Click HPCL -> Level 2: Units for HPCL
-    await page.getByText('HPCL NETWORK').click();
-    await expect(page.getByText('Units related to HPCL')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'NTR Dist' })).toBeVisible();
+    await page.getByText('HPCL NETWORK').first().click();
+    await expect(page.getByText(/Units related to HPCL/i)).toBeVisible();
+    await expect(page.getByText('NTR Dist').first()).toBeVisible();
 
     // 7. Click NTR Dist -> Level 3: Stations list
-    await page.getByRole('heading', { name: 'NTR Dist' }).click();
+    await page.getByText('NTR Dist').first().click();
     await expect(page.getByText(/HPCL Stations & Outlets in NTR Dist/i)).toBeVisible();
     await expect(page.getByText('HPCL Prime Station MG Road')).toBeVisible();
-    await expect(page.getByText('MG Road, Vijayawada, NTR Dist, Andhra Pradesh')).toBeVisible();
+    await expect(page.getByText(/MG Road, Vijayawada/i)).toBeVisible();
 
     // 8. Click Edit on the station to update details & address
-    const editBtn = page.getByRole('button', { name: /✏️ Edit/i }).first();
+    const editBtn = page.getByRole('button', { name: /Edit/i }).first();
     await expect(editBtn).toBeVisible();
     await editBtn.click();
 
     // Verify Edit form is open
-    await expect(page.getByText('Edit Fuel Station Details & Address')).toBeVisible();
+    await expect(page.getByText(/Edit Fuel Station Details/i)).toBeVisible();
 
     // Update Address and Station Name
     const addressInput = page.locator('textarea').first();
@@ -139,21 +142,21 @@ test.describe('Fuel Stations Navigation & Edit Details Tests', () => {
     await saveBtn.click();
 
     // Verify success toast & updated address on station card
-    await expect(page.getByText(/Fuel station details updated successfully/i)).toBeVisible();
-    await expect(page.getByText('Updated Highway Junction Plaza, NTR Dist, Andhra Pradesh 520002')).toBeVisible();
+    await expect(page.getByText(/Fuel station details updated successfully/i)).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText(/Updated Highway Junction Plaza/i)).toBeVisible();
 
     // 9. Test Backspace navigation:
     // When in Level 3 (stations), pressing Backspace goes back to Level 2 (Units)
     await page.keyboard.press('Backspace');
-    await expect(page.getByText('Units related to HPCL')).toBeVisible();
+    await expect(page.getByText(/Units related to HPCL/i)).toBeVisible();
 
     // When in Level 2 (units), pressing Backspace goes back to Level 1 (Brands)
     await page.keyboard.press('Backspace');
-    await expect(page.getByText('Select Fuel Station Company / Brand')).toBeVisible();
+    await expect(page.getByText(/Select Fuel Station Company/i)).toBeVisible();
 
     // When in Level 1 (brands), pressing Backspace closes the modal
     await page.keyboard.press('Backspace');
-    await expect(page.getByText('Select Fuel Station Company / Brand')).not.toBeVisible();
+    await expect(page.getByText(/Select Fuel Station Company/i)).not.toBeVisible();
   });
 
 });

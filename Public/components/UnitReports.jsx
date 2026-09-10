@@ -79,6 +79,7 @@ export default function UnitReports({
           <BankIcon /> Asset Level Master
         </button>
         <button
+          id="fuelStationsBtn"
           className="unit-report-btn"
           onClick={onOpenFuelStations}
           style={{ background: 'linear-gradient(135deg, #d97706, #b45309)', boxShadow: '0 2px 8px rgba(217, 119, 6, 0.3)' }}
