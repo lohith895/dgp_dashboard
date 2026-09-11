@@ -45,14 +45,184 @@ const MapPinIcon = () => (
   </svg>
 );
 
+// Comprehensive GPS Coordinates and names for all AP Police Districts & Units
+export const AP_DISTRICT_COORDINATES = {
+  // Anantapur / Ananthapur
+  'ananthapur': { lat: 14.6819, lng: 77.6006, name: 'Anantapur' },
+  'anantapur': { lat: 14.6819, lng: 77.6006, name: 'Anantapur' },
+  'atp': { lat: 14.6819, lng: 77.6006, name: 'Anantapur' },
+  'dargah': { lat: 14.6819, lng: 77.6006, name: 'Anantapur' },
+
+  // Sri Sathya Sai / Puttaparthi
+  'sri sathya sai': { lat: 14.1662, lng: 77.8109, name: 'Puttaparthi' },
+  'sathya sai': { lat: 14.1662, lng: 77.8109, name: 'Puttaparthi' },
+  'puttaparthi': { lat: 14.1662, lng: 77.8109, name: 'Puttaparthi' },
+  'dharmavaram': { lat: 14.4137, lng: 77.7126, name: 'Dharmavaram' },
+  'kadiri': { lat: 14.1130, lng: 78.1600, name: 'Kadiri' },
+
+  // Kurnool
+  'kurnool': { lat: 15.8281, lng: 78.0373, name: 'Kurnool' },
+  'knl': { lat: 15.8281, lng: 78.0373, name: 'Kurnool' },
+
+  // Nandyal
+  'nandyal': { lat: 15.4786, lng: 78.4836, name: 'Nandyal' },
+  'allagadda': { lat: 15.1333, lng: 78.5167, name: 'Allagadda' },
+
+  // YSR Kadapa / Cuddapah
+  'kadapa': { lat: 14.4673, lng: 78.8242, name: 'Kadapa' },
+  'ysr kadapa': { lat: 14.4673, lng: 78.8242, name: 'Kadapa' },
+  'cuddapah': { lat: 14.4673, lng: 78.8242, name: 'Kadapa' },
+  'proddatur': { lat: 14.7500, lng: 78.5500, name: 'Proddatur' },
+
+  // Annamayya / Rayachoty
+  'annamayya': { lat: 14.0560, lng: 78.7523, name: 'Rayachoty' },
+  'rayachoti': { lat: 14.0560, lng: 78.7523, name: 'Rayachoty' },
+  'rayachoty': { lat: 14.0560, lng: 78.7523, name: 'Rayachoty' },
+  'madanapalle': { lat: 13.5500, lng: 78.5000, name: 'Madanapalle' },
+
+  // Chittoor
+  'chittoor': { lat: 13.2172, lng: 79.1003, name: 'Chittoor' },
+  'ctr': { lat: 13.2172, lng: 79.1003, name: 'Chittoor' },
+  'palamaner': { lat: 13.2000, lng: 78.7500, name: 'Palamaner' },
+
+  // Tirupati
+  'tirupati': { lat: 13.6288, lng: 79.4192, name: 'Tirupati' },
+  'tpt': { lat: 13.6288, lng: 79.4192, name: 'Tirupati' },
+  'tirupathi': { lat: 13.6288, lng: 79.4192, name: 'Tirupati' },
+  'srikalahasti': { lat: 13.7500, lng: 79.7000, name: 'Srikalahasti' },
+
+  // Nellore / SPSR Nellore
+  'nellore': { lat: 14.4426, lng: 79.9865, name: 'Nellore' },
+  'spsr nellore': { lat: 14.4426, lng: 79.9865, name: 'Nellore' },
+  'nlr': { lat: 14.4426, lng: 79.9865, name: 'Nellore' },
+  'gudur': { lat: 14.1500, lng: 79.8500, name: 'Gudur' },
+  'kavali': { lat: 14.9167, lng: 79.9833, name: 'Kavali' },
+
+  // Prakasam / Ongole
+  'prakasam': { lat: 15.5057, lng: 80.0499, name: 'Ongole' },
+  'ongole': { lat: 15.5057, lng: 80.0499, name: 'Ongole' },
+  'pkm': { lat: 15.5057, lng: 80.0499, name: 'Ongole' },
+  'chirala': { lat: 15.8200, lng: 80.3500, name: 'Chirala' },
+  'markapur': { lat: 15.7333, lng: 79.2833, name: 'Markapur' },
+
+  // Bapatla
+  'bapatla': { lat: 15.9042, lng: 80.4676, name: 'Bapatla' },
+
+  // Guntur
+  'guntur': { lat: 16.3067, lng: 80.4365, name: 'Guntur' },
+  'gnt': { lat: 16.3067, lng: 80.4365, name: 'Guntur' },
+  'tenali': { lat: 16.2430, lng: 80.6400, name: 'Tenali' },
+
+  // Palnadu / Narasaraopet
+  'palnadu': { lat: 16.2359, lng: 80.0494, name: 'Narasaraopet' },
+  'narasaraopet': { lat: 16.2359, lng: 80.0494, name: 'Narasaraopet' },
+  'macherla': { lat: 16.4800, lng: 79.4300, name: 'Macherla' },
+
+  // Krishna / Machilipatnam
+  'krishna': { lat: 16.1875, lng: 81.1389, name: 'Machilipatnam' },
+  'krsn': { lat: 16.1875, lng: 81.1389, name: 'Machilipatnam' },
+  'ksna': { lat: 16.1875, lng: 81.1389, name: 'Machilipatnam' },
+  'machilipatnam': { lat: 16.1875, lng: 81.1389, name: 'Machilipatnam' },
+  'gudivada': { lat: 16.4300, lng: 80.9900, name: 'Gudivada' },
+
+  // NTR District / Vijayawada
+  'ntr': { lat: 16.5062, lng: 80.6480, name: 'Vijayawada' },
+  'vijayawada': { lat: 16.5062, lng: 80.6480, name: 'Vijayawada' },
+  'vja': { lat: 16.5062, lng: 80.6480, name: 'Vijayawada' },
+  'nandigama': { lat: 16.7800, lng: 80.3000, name: 'Nandigama' },
+  'jaggayyapeta': { lat: 16.8900, lng: 80.1000, name: 'Jaggayyapeta' },
+
+  // Eluru / West Godavari
+  'eluru': { lat: 16.7107, lng: 81.0952, name: 'Eluru' },
+  'west godavari': { lat: 16.5449, lng: 81.5212, name: 'Bhimavaram' },
+  'bhimavaram': { lat: 16.5449, lng: 81.5212, name: 'Bhimavaram' },
+  'tadepalligudem': { lat: 16.8130, lng: 81.5270, name: 'Tadepalligudem' },
+  'wg': { lat: 16.7107, lng: 81.0952, name: 'Eluru' },
+
+  // East Godavari / Rajahmundry
+  'east godavari': { lat: 17.0005, lng: 81.8040, name: 'Rajahmundry' },
+  'rajahmundry': { lat: 17.0005, lng: 81.8040, name: 'Rajahmundry' },
+  'rajamahendravaram': { lat: 17.0005, lng: 81.8040, name: 'Rajahmundry' },
+  'eg': { lat: 17.0005, lng: 81.8040, name: 'Rajahmundry' },
+
+  // Kakinada
+  'kakinada': { lat: 16.9891, lng: 82.2475, name: 'Kakinada' },
+  'tuni': { lat: 17.3500, lng: 82.5500, name: 'Tuni' },
+  'peddapuram': { lat: 17.0800, lng: 82.1300, name: 'Peddapuram' },
+
+  // Konaseema / Amalapuram
+  'konaseema': { lat: 16.5787, lng: 82.0061, name: 'Amalapuram' },
+  'amalapuram': { lat: 16.5787, lng: 82.0061, name: 'Amalapuram' },
+  'ravulapalem': { lat: 16.7500, lng: 81.8400, name: 'Ravulapalem' },
+
+  // Visakhapatnam
+  'visakhapatnam': { lat: 17.6868, lng: 83.2185, name: 'Visakhapatnam' },
+  'vizag': { lat: 17.6868, lng: 83.2185, name: 'Visakhapatnam' },
+  'anakapalli': { lat: 17.6913, lng: 83.0039, name: 'Anakapalli' },
+  'anakapalle': { lat: 17.6913, lng: 83.0039, name: 'Anakapalli' },
+  'gajuwaka': { lat: 17.6900, lng: 83.2100, name: 'Gajuwaka' },
+  'vsp': { lat: 17.6868, lng: 83.2185, name: 'Visakhapatnam' },
+
+  // Alluri Sitharama Raju / Paderu
+  'alluri sitharama raju': { lat: 18.0833, lng: 82.6667, name: 'Paderu' },
+  'asr': { lat: 18.0833, lng: 82.6667, name: 'Paderu' },
+  'paderu': { lat: 18.0833, lng: 82.6667, name: 'Paderu' },
+  'araku': { lat: 18.3333, lng: 82.8667, name: 'Araku' },
+
+  // Vizianagaram
+  'vizianagaram': { lat: 18.1067, lng: 83.3956, name: 'Vizianagaram' },
+  'vzm': { lat: 18.1067, lng: 83.3956, name: 'Vizianagaram' },
+  'bobbili': { lat: 18.5700, lng: 83.3700, name: 'Bobbili' },
+
+  // Parvathipuram Manyam
+  'parvathipuram manyam': { lat: 18.7797, lng: 83.4286, name: 'Parvathipuram' },
+  'parvathipuram': { lat: 18.7797, lng: 83.4286, name: 'Parvathipuram' },
+  'manyam': { lat: 18.7797, lng: 83.4286, name: 'Parvathipuram' },
+
+  // Srikakulam
+  'srikakulam': { lat: 18.2949, lng: 83.8938, name: 'Srikakulam' },
+  'sklm': { lat: 18.2949, lng: 83.8938, name: 'Srikakulam' },
+  'palasa': { lat: 18.7700, lng: 84.4200, name: 'Palasa' },
+  'tekkali': { lat: 18.6200, lng: 84.2300, name: 'Tekkali' },
+
+  // Special Units / Police Training / Battalions / Mangalagiri
+  'pts ananthapur': { lat: 14.6819, lng: 77.6006, name: 'PTS Anantapur' },
+  'police training college': { lat: 14.6819, lng: 77.6006, name: 'Anantapur' },
+  'mangalagiri': { lat: 16.4300, lng: 80.5600, name: 'Mangalagiri' },
+  'dgp office': { lat: 16.4300, lng: 80.5600, name: 'Mangalagiri' },
+  'cid ap': { lat: 16.4300, lng: 80.5600, name: 'Mangalagiri' },
+  'apsyll': { lat: 16.4300, lng: 80.5600, name: 'Mangalagiri' },
+  'battalion': { lat: 16.4300, lng: 80.5600, name: 'Mangalagiri' }
+};
+
+// Helper to look up District Center Coordinates & standardized District Name
+export function getDistrictCoordinates(unitName = '') {
+  if (!unitName) return null;
+  const raw = String(unitName).toLowerCase();
+
+  if (AP_DISTRICT_COORDINATES[raw]) return AP_DISTRICT_COORDINATES[raw];
+
+  const clean = raw.replace(/district|dist|city|rural|urban|\.|,/g, '').trim();
+  if (AP_DISTRICT_COORDINATES[clean]) return AP_DISTRICT_COORDINATES[clean];
+
+  for (const [key, coords] of Object.entries(AP_DISTRICT_COORDINATES)) {
+    if (clean.includes(key) || key.includes(clean)) {
+      return coords;
+    }
+  }
+  return null;
+}
+
 // Function to generate the exact Google Maps URL for any fuel station
 export function getGoogleMapsUrl(st, defaultUnit = '') {
   if (!st) return 'https://www.google.com/maps';
 
   const lat = String(st.latitude || '').trim();
   const lng = String(st.longitude || '').trim();
+  const unit = (st.unitName || defaultUnit || '').trim();
+  const distCoords = getDistrictCoordinates(unit);
 
-  // If valid custom GPS coordinates are set (and not default placeholder 16.5062, 80.6480)
+  // 1. If valid custom GPS coordinates are set
   const isCustomGps = lat && lng && 
     !isNaN(Number(lat)) && !isNaN(Number(lng)) &&
     Number(lat) !== 0 && Number(lng) !== 0 &&
@@ -62,41 +232,59 @@ export function getGoogleMapsUrl(st, defaultUnit = '') {
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${lat},${lng}`)}`;
   }
 
-  // Construct precise search query combining Brand, Station Name, Address & Unit
+  // 2. Construct clean search query
   const brand = (st.brandName || '').trim();
   const name = (st.stationName || '').trim();
   const addr = (st.address || '').trim();
-  const unit = (st.unitName || defaultUnit || '').trim();
 
-  const queryParts = [];
-
-  // Add brand if not already in station name
-  if (brand && !name.toLowerCase().includes(brand.toLowerCase())) {
-    queryParts.push(brand);
+  // Clean brand prefix from station name if present (e.g. "HPCL - Dargah" -> "Dargah")
+  let locality = name;
+  if (brand && locality.toLowerCase().startsWith(brand.toLowerCase())) {
+    locality = locality.slice(brand.length).replace(/^[\s\-:]+/, '').trim();
   }
 
-  if (name) {
-    queryParts.push(name);
+  const queryTerms = [];
+
+  // Add brand and fuel category
+  if (brand.toLowerCase().includes('gas')) {
+    queryTerms.push(`${brand} CNG Station`);
+  } else if (brand.toLowerCase() === 'jio') {
+    queryTerms.push('Jio-bp Fuel Station');
+  } else if (brand) {
+    queryTerms.push(`${brand} Petrol Pump`);
   }
 
-  // Add address / locality
+  // Add locality / sub-place name (e.g. "Dargah", "Clock Tower")
+  if (locality && locality.toLowerCase() !== brand.toLowerCase()) {
+    queryTerms.push(locality);
+  }
+
+  // Add specific address part if not redundant
   if (addr) {
-    if (!name.toLowerCase().includes(addr.toLowerCase())) {
-      queryParts.push(addr);
-    }
-  } else if (unit) {
-    if (!name.toLowerCase().includes(unit.toLowerCase())) {
-      queryParts.push(unit);
+    const cleanAddr = addr.replace(/,\s*Andhra Pradesh/gi, '').replace(/,\s*AP/gi, '').trim();
+    if (!cleanAddr.toLowerCase().includes(locality.toLowerCase()) &&
+        !cleanAddr.toLowerCase().includes(unit.toLowerCase())) {
+      queryTerms.push(cleanAddr);
     }
   }
 
-  // Ensure state context so Google Maps navigates to exact station in Andhra Pradesh
-  if (!queryParts.some(p => p.toLowerCase().includes('andhra pradesh') || p.toLowerCase().includes('ap'))) {
-    queryParts.push('Andhra Pradesh');
+  // Add District Name (e.g. "Anantapur")
+  const districtName = distCoords ? distCoords.name : unit;
+  if (districtName && !queryTerms.some(t => t.toLowerCase().includes(districtName.toLowerCase()))) {
+    queryTerms.push(districtName);
   }
 
-  const queryString = queryParts.join(', ');
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(queryString)}`;
+  // Ensure Andhra Pradesh state context
+  queryTerms.push('Andhra Pradesh');
+
+  const fullQuery = queryTerms.filter(Boolean).join(', ');
+
+  // Center camera directly at the district GPS coordinates so Google Maps NEVER defaults to Vijayawada / current location
+  if (distCoords && distCoords.lat && distCoords.lng) {
+    return `https://www.google.com/maps/search/${encodeURIComponent(fullQuery)}/@${distCoords.lat},${distCoords.lng},14z`;
+  }
+
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullQuery)}`;
 }
 
 // Function to accurately match brand from all Tally transaction strings
@@ -205,6 +393,34 @@ function isFuelRelatedText(...textSources) {
   return fuelKeywords.some(kw => combined.includes(kw));
 }
 
+// Extract dispensing nozzles and tank capacity directly from Tally metadata/transactions
+function extractTallyPumpAndCapacity(...textSources) {
+  const combined = textSources.filter(Boolean).join(' ');
+  if (!combined.trim()) return { nozzles: null, capacity: null };
+
+  let nozzles = null;
+  let capacity = null;
+
+  // 1. Look for Nozzles / Pumps / Dispensers (e.g. "4 Nozzles", "2 Dispensing Pumps", "6 Dispensers", "8 MPD", "4 Pumps")
+  const nozzleMatch = combined.match(/(\d+)\s*(?:nozzle|nozzles|dispensing pump|dispenser|dispensers|pumps?|mpd)/i);
+  if (nozzleMatch) {
+    nozzles = parseInt(nozzleMatch[1], 10);
+  }
+
+  // 2. Look for Tank Capacity (e.g. "20 KL", "25000 Liters", "20000 Ltr", "3000 Kg", "45000 L")
+  const klMatch = combined.match(/(\d+(?:\.\d+)?)\s*(?:kl|kilo\s*liters?|kilo\s*litres?)/i);
+  if (klMatch) {
+    capacity = parseFloat(klMatch[1]) * 1000;
+  } else {
+    const literMatch = combined.match(/(\d+(?:,\d+)*(?:\.\d+)?)\s*(?:liters?|litres?|ltrs?|kg)/i);
+    if (literMatch) {
+      capacity = parseFloat(literMatch[1].replace(/,/g, ''));
+    }
+  }
+
+  return { nozzles, capacity };
+}
+
 export default function FuelStationsModal({
   show,
   onClose,
@@ -248,8 +464,8 @@ export default function FuelStationsModal({
     stationCode: '',
     stationType: 'Retail Outlet (RO)',
     fuelTypes: ['Petrol (MS)', 'Diesel (HSD)'],
-    nozzlesCount: 4,
-    capacityLiters: 20000,
+    nozzlesCount: '',
+    capacityLiters: '',
     dealerName: '',
     licenseNumber: '',
     status: 'Active',
@@ -317,13 +533,42 @@ export default function FuelStationsModal({
           const stationDisplayName = assetSub || ledgerName || `${finalBrand} Station`;
           const key = `${uName}::${finalBrand}::${stationDisplayName}`;
 
+          const distCoords = getDistrictCoordinates(uName);
+          const districtName = distCoords ? distCoords.name : uName;
+
+          // Check if Tally row has nozzles/capacity in direct fields or text
+          let tallyNozzles = null;
+          let tallyCapacity = null;
+          if (r.nz) tallyNozzles = parseInt(r.nz, 10) || null;
+          if (r.cap) tallyCapacity = parseFloat(r.cap) || null;
+
+          const extracted = extractTallyPumpAndCapacity(narration, assetSub, assetLoc, ledgerName, assetType, subHead);
+          if (!tallyNozzles && extracted.nozzles) tallyNozzles = extracted.nozzles;
+          if (!tallyCapacity && extracted.capacity) tallyCapacity = extracted.capacity;
+
+          // Build clean, non-duplicate address (e.g. "Dargah, Ananthapur District, Andhra Pradesh")
+          const addrParts = [];
+          if (assetLoc && assetLoc.toLowerCase() !== uName.toLowerCase() && assetLoc.toLowerCase() !== districtName.toLowerCase()) {
+            addrParts.push(assetLoc);
+          }
+          if (assetSub && assetSub.toLowerCase() !== uName.toLowerCase() && assetSub.toLowerCase() !== districtName.toLowerCase() && !addrParts.includes(assetSub)) {
+            addrParts.push(assetSub);
+          }
+          addrParts.push(uName);
+          addrParts.push('Andhra Pradesh');
+          const cleanAddress = addrParts.join(', ');
+
           if (!tallyAssetMap.has(key)) {
             tallyAssetMap.set(key, {
               uName,
               brandName: finalBrand,
               stationName: stationDisplayName,
               assetName: stationDisplayName,
-              address: assetLoc ? `${assetLoc}, ${uName}` : `${stationDisplayName}, ${uName}`,
+              address: cleanAddress,
+              latitude: distCoords ? String(distCoords.lat) : '',
+              longitude: distCoords ? String(distCoords.lng) : '',
+              nozzlesCount: tallyNozzles || null,
+              capacityLiters: tallyCapacity || null,
               ledgerName,
               subHead,
               txnCount: 1,
@@ -336,6 +581,8 @@ export default function FuelStationsModal({
             existing.txnCount += 1;
             existing.totalDr += (r.dr || 0);
             existing.totalCr += (r.cr || 0);
+            if (!existing.nozzlesCount && tallyNozzles) existing.nozzlesCount = tallyNozzles;
+            if (!existing.capacityLiters && tallyCapacity) existing.capacityLiters = tallyCapacity;
             if (r.d && (!existing.latestDate || r.d > existing.latestDate)) {
               existing.latestDate = r.d;
             }
@@ -358,13 +605,13 @@ export default function FuelStationsModal({
             stationCode: `TALLY-${bName.slice(0, 3).toUpperCase()}-${item.uName.slice(0, 3).toUpperCase()}`,
             stationType: 'Retail Outlet (RO)',
             fuelTypes: bName.includes('Gas') ? ['CNG'] : bName === 'Jio' ? ['EV Fast Charging (120kW)', 'Petrol (MS)', 'Diesel (HSD)'] : ['Petrol (MS)', 'Diesel (HSD)'],
-            nozzlesCount: 4,
-            capacityLiters: 20000,
+            nozzlesCount: item.nozzlesCount || null,
+            capacityLiters: item.capacityLiters || null,
             dealerName: `Tally Registered Asset`,
             licenseNumber: `TALLY-${item.uName.slice(0, 3).toUpperCase()}-001`,
             status: 'Active',
-            latitude: '',
-            longitude: '',
+            latitude: item.latitude || '',
+            longitude: item.longitude || '',
             address: item.address,
             notes: `Synced from Tally Prime (${item.txnCount} transactions, Volume ₹${(item.totalDr + item.totalCr).toLocaleString('en-IN')})`,
             txnCount: item.txnCount,
@@ -1108,9 +1355,9 @@ export default function FuelStationsModal({
                     <button
                       onClick={() => { setCurrentLevel('brands'); setSelectedBrand(null); }}
                       style={{ background: '#e0e7ff', color: '#4338ca', border: 'none', padding: '6px 14px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
-                      title="Press Backspace on keyboard to go back"
+                      title="Back to Brands"
                     >
-                      ← ⌫ Back to Brands
+                      ← Back to Brands
                     </button>
 
                     <h3 style={{ fontSize: '19px', fontWeight: '800', color: '#0f172a', margin: 0 }}>
@@ -1240,9 +1487,9 @@ export default function FuelStationsModal({
                         }
                       }}
                       style={{ background: '#e0e7ff', color: '#4338ca', border: 'none', padding: '6px 14px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
-                      title="Press Backspace on keyboard to go back"
+                      title="Back"
                     >
-                      ← ⌫ Back to {selectedBrand ? `${selectedBrand.name} Units` : 'All Units'}
+                      ← Back to {selectedBrand ? `${selectedBrand.name} Units` : 'All Units'}
                     </button>
 
                     <h3 style={{ fontSize: '19px', fontWeight: '800', color: '#0f172a', margin: 0 }}>
@@ -1311,6 +1558,7 @@ export default function FuelStationsModal({
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(380px, 1fr))', gap: '22px' }}>
                   {stationsForCurrentUnit.map((st) => {
                     const brandMeta = FUEL_BRANDS.find(b => b.name.toLowerCase() === (st.brandName || '').toLowerCase()) || selectedBrand || FUEL_BRANDS[0];
+                    const distCoords = getDistrictCoordinates(st.unitName || selectedUnit);
                     const mapUrl = getGoogleMapsUrl(st, selectedUnit);
                     const hasCoordinates = st.latitude && st.longitude && st.latitude !== '16.5062' && st.longitude !== '80.6480';
 
@@ -1413,15 +1661,15 @@ export default function FuelStationsModal({
                           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', padding: '10px 12px', background: '#f8fafc', borderRadius: '8px', marginBottom: '14px' }}>
                             <div>
                               <div style={{ fontSize: '10px', color: '#64748b', fontWeight: '600' }}>Dispensing Pumps</div>
-                              <div style={{ fontSize: '14px', fontWeight: '700', color: '#0f172a' }}>
-                                ⛽ {st.nozzlesCount || 4} Nozzles
+                              <div style={{ fontSize: '13px', fontWeight: '700', color: st.nozzlesCount ? '#0f172a' : '#94a3b8' }}>
+                                {st.nozzlesCount ? `⛽ ${st.nozzlesCount} Nozzles` : '— (From Tally)'}
                               </div>
                             </div>
 
                             <div>
                               <div style={{ fontSize: '10px', color: '#64748b', fontWeight: '600' }}>Tank Capacity</div>
-                              <div style={{ fontSize: '14px', fontWeight: '700', color: '#2563eb' }}>
-                                🛢️ {Number(st.capacityLiters || 20000).toLocaleString()} L
+                              <div style={{ fontSize: '13px', fontWeight: '700', color: st.capacityLiters ? '#2563eb' : '#94a3b8' }}>
+                                {st.capacityLiters ? `🛢️ ${Number(st.capacityLiters).toLocaleString()} ${st.brandName?.toLowerCase().includes('gas') ? 'Kg' : 'L'}` : '— (From Tally)'}
                               </div>
                             </div>
                           </div>
@@ -1473,15 +1721,9 @@ export default function FuelStationsModal({
                               📍 {st.address || `${st.stationName}, ${selectedUnit}, Andhra Pradesh`}
                             </a>
 
-                            {hasCoordinates ? (
-                              <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px' }}>
-                                🌐 GPS: {st.latitude}, {st.longitude}
-                              </div>
-                            ) : (
-                              <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px' }}>
-                                🗺️ Mapped to: {st.stationName}, {selectedUnit}
-                              </div>
-                            )}
+                            <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px' }}>
+                              🗺️ District: <strong>{distCoords ? distCoords.name : (st.unitName || selectedUnit)}</strong> | GPS: {st.latitude || distCoords?.lat || '14.6819'}, {st.longitude || distCoords?.lng || '77.6006'}
+                            </div>
                           </div>
                         </div>
 
@@ -1737,10 +1979,10 @@ export default function FuelStationsModal({
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '20px' }}>
                 <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
                   <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', marginBottom: '4px' }}>
-                    Fuel Dispensing Nozzles
+                    Fuel Dispensing Pumps
                   </div>
-                  <div style={{ fontSize: '20px', fontWeight: '800', color: '#0f172a' }}>
-                    ⛽ {selectedStationDetail.nozzlesCount || 4} Nozzles
+                  <div style={{ fontSize: '18px', fontWeight: '800', color: selectedStationDetail.nozzlesCount ? '#0f172a' : '#64748b' }}>
+                    {selectedStationDetail.nozzlesCount ? `⛽ ${selectedStationDetail.nozzlesCount} Nozzles` : 'As per Tally: Not Specified'}
                   </div>
                 </div>
 
@@ -1748,8 +1990,8 @@ export default function FuelStationsModal({
                   <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', marginBottom: '4px' }}>
                     Storage Tank Capacity
                   </div>
-                  <div style={{ fontSize: '20px', fontWeight: '800', color: '#2563eb' }}>
-                    🛢️ {Number(selectedStationDetail.capacityLiters || 20000).toLocaleString()} Liters
+                  <div style={{ fontSize: '18px', fontWeight: '800', color: selectedStationDetail.capacityLiters ? '#2563eb' : '#64748b' }}>
+                    {selectedStationDetail.capacityLiters ? `🛢️ ${Number(selectedStationDetail.capacityLiters).toLocaleString()} ${selectedStationDetail.brandName?.toLowerCase().includes('gas') ? 'Kg' : 'Liters'}` : 'As per Tally: Not Specified'}
                   </div>
                 </div>
               </div>
@@ -1817,7 +2059,7 @@ export default function FuelStationsModal({
                   onClick={() => setSelectedStationDetail(null)}
                   style={{ background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', padding: '9px 18px', borderRadius: '6px', fontWeight: '600', cursor: 'pointer' }}
                 >
-                  Close (Esc / ⌫)
+                  Close (Esc)
                 </button>
                 <button
                   type="button"

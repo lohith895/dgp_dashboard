@@ -202,6 +202,9 @@ async function fetchFromTally(triggerSource = "periodic") {
             }
             if (dateFormatted) dates.add(dateFormatted);
 
+            const nozzlesRaw = str(entry.NOZZLE || entry.NOZZLES || entry.NOZZLECOUNT || entry.DISPENSERS || entry.PUMPS);
+            const capacityRaw = str(entry.CAPACITY || entry.TANKCAPACITY || entry.CAPACITYLITERS || entry.VOLUME || entry.QTY);
+
             rows.push({
                 u: unitName,
                 c: companyName,
@@ -217,7 +220,9 @@ async function fetchFromTally(triggerSource = "periodic") {
                 di: narration,
                 dr: dr,
                 cr: cr,
-                cat: cat
+                cat: cat,
+                nz: nozzlesRaw || null,
+                cap: capacityRaw || null
             });
         }
 
