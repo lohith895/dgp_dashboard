@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { fmtINR } from '../utils/formatters';
 
-// Defined list of fuel station brands requested by user
+// Defined list of 7 fuel station brands requested by user
 const FUEL_BRANDS = [
   { id: 'hpcl', name: 'HPCL', fullName: 'Hindustan Petroleum Corp Ltd', color: '#1d4ed8', bg: '#eff6ff', border: '#bfdbfe', icon: '⛽' },
   { id: 'iocl', name: 'IOCL', fullName: 'Indian Oil Corporation Ltd', color: '#c2410c', bg: '#fff7ed', border: '#fed7aa', icon: '⛽' },
@@ -38,34 +38,172 @@ const FUEL_OPTIONS = [
 ];
 
 // SVG Icons
-const FuelPumpIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <line x1="3" y1="22" x2="15" y2="22" />
-    <path d="M4 9h10" />
-    <path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18" />
-    <path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5.5" />
-  </svg>
-);
-
-const UnitIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="4" y="2" width="16" height="20" rx="2" ry="2" />
-    <line x1="9" y1="6" x2="9.01" y2="6" />
-    <line x1="15" y1="6" x2="15.01" y2="6" />
-    <line x1="9" y1="10" x2="9.01" y2="10" />
-    <line x1="15" y1="10" x2="15.01" y2="10" />
-    <line x1="9" y1="14" x2="9.01" y2="14" />
-    <line x1="15" y1="14" x2="15.01" y2="14" />
-    <line x1="9" y1="18" x2="15" y2="18" />
-  </svg>
-);
-
 const MapPinIcon = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
     <circle cx="12" cy="10" r="3" />
   </svg>
 );
+
+// Function to generate the exact Google Maps URL for any fuel station
+export function getGoogleMapsUrl(st, defaultUnit = '') {
+  if (!st) return 'https://www.google.com/maps';
+
+  const lat = String(st.latitude || '').trim();
+  const lng = String(st.longitude || '').trim();
+
+  // If valid custom GPS coordinates are set (and not default placeholder 16.5062, 80.6480)
+  const isCustomGps = lat && lng && 
+    !isNaN(Number(lat)) && !isNaN(Number(lng)) &&
+    Number(lat) !== 0 && Number(lng) !== 0 &&
+    lat !== '16.5062' && lng !== '80.6480';
+
+  if (isCustomGps) {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${lat},${lng}`)}`;
+  }
+
+  // Construct precise search query combining Brand, Station Name, Address & Unit
+  const brand = (st.brandName || '').trim();
+  const name = (st.stationName || '').trim();
+  const addr = (st.address || '').trim();
+  const unit = (st.unitName || defaultUnit || '').trim();
+
+  const queryParts = [];
+
+  // Add brand if not already in station name
+  if (brand && !name.toLowerCase().includes(brand.toLowerCase())) {
+    queryParts.push(brand);
+  }
+
+  if (name) {
+    queryParts.push(name);
+  }
+
+  // Add address / locality
+  if (addr) {
+    if (!name.toLowerCase().includes(addr.toLowerCase())) {
+      queryParts.push(addr);
+    }
+  } else if (unit) {
+    if (!name.toLowerCase().includes(unit.toLowerCase())) {
+      queryParts.push(unit);
+    }
+  }
+
+  // Ensure state context so Google Maps navigates to exact station in Andhra Pradesh
+  if (!queryParts.some(p => p.toLowerCase().includes('andhra pradesh') || p.toLowerCase().includes('ap'))) {
+    queryParts.push('Andhra Pradesh');
+  }
+
+  const queryString = queryParts.join(', ');
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(queryString)}`;
+}
+
+// Function to accurately match brand from all Tally transaction strings
+function detectBrandFromTexts(...textSources) {
+  const combined = textSources.filter(Boolean).join(' ').toLowerCase();
+  if (!combined.trim()) return null;
+
+  // 1. HPCL
+  if (
+    combined.includes('hpcl') ||
+    combined.includes('hindustan petroleum') ||
+    combined.includes('h.p.c.l') ||
+    combined.includes('hp petrol') ||
+    combined.includes('hp gas') ||
+    combined.includes('hp auto') ||
+    combined.includes('hp bunk') ||
+    combined.includes('hp retail')
+  ) {
+    return 'HPCL';
+  }
+
+  // 2. IOCL
+  if (
+    combined.includes('iocl') ||
+    combined.includes('indian oil') ||
+    combined.includes('indianoil') ||
+    combined.includes('i.o.c.l') ||
+    combined.includes('indane') ||
+    combined.includes('ioc petrol') ||
+    combined.includes('ioc bunk') ||
+    combined.includes('ioc auto') ||
+    combined.includes('indian oil corp')
+  ) {
+    return 'IOCL';
+  }
+
+  // 3. BPCL
+  if (
+    combined.includes('bpcl') ||
+    combined.includes('bharat petroleum') ||
+    combined.includes('b.p.c.l') ||
+    combined.includes('bharat gas') ||
+    combined.includes('bpcl petrol') ||
+    combined.includes('bpcl bunk') ||
+    combined.includes('bharat petrol') ||
+    combined.includes('bharat petroleum corp')
+  ) {
+    return 'BPCL';
+  }
+
+  // 4. Nayara
+  if (
+    combined.includes('nayara') ||
+    combined.includes('nayara energy') ||
+    combined.includes('essar') ||
+    combined.includes('essar oil') ||
+    combined.includes('nayara petrol') ||
+    combined.includes('nayara bunk')
+  ) {
+    return 'Nayara';
+  }
+
+  // 5. Jio
+  if (
+    combined.includes('jio-bp') ||
+    combined.includes('jio bp') ||
+    combined.includes('jiobp') ||
+    combined.includes('jio') ||
+    combined.includes('reliance petroleum') ||
+    combined.includes('reliance petrol') ||
+    combined.includes('jio mobility')
+  ) {
+    return 'Jio';
+  }
+
+  // 6. Megha Gas
+  if (
+    combined.includes('megha gas') ||
+    combined.includes('megha city gas') ||
+    combined.includes('mcgd') ||
+    (combined.includes('megha') && (combined.includes('gas') || combined.includes('cng') || combined.includes('fuel')))
+  ) {
+    return 'Megha Gas';
+  }
+
+  // 7. Bhagyanagar Gas
+  if (
+    combined.includes('bhagyanagar gas') ||
+    combined.includes('bhagyanagar') ||
+    combined.includes('bgl') ||
+    combined.includes('bhagyanagar gas ltd')
+  ) {
+    return 'Bhagyanagar Gas';
+  }
+
+  return null;
+}
+
+function isFuelRelatedText(...textSources) {
+  const combined = textSources.filter(Boolean).join(' ').toLowerCase();
+  const fuelKeywords = [
+    'petrol', 'diesel', 'fuel', 'hsd', 'ms', 'pol bunk', 'pol station',
+    'petrol bunk', 'service station', 'cng', 'auto lpg', 'dispenser',
+    'fuel depot', 'fuel outlet', 'filling station', 'gas station'
+  ];
+  return fuelKeywords.some(kw => combined.includes(kw));
+}
 
 export default function FuelStationsModal({
   show,
@@ -76,10 +214,13 @@ export default function FuelStationsModal({
   const { token, user } = useAuth();
 
   // Navigation Level State:
-  // 'brands': Level 1 - List of Brands (HPCL, IOCL, BPCL, Nayara, Jio, Megha gas, Bhagyanagar gas)
+  // 'brands': Level 1 - List of Brands (HPCL, IOCL, BPCL, Nayara, Jio, Megha gas, Bhagyanagar gas) or Unit Overview
   // 'units': Level 2 - List of Units for Selected Brand (e.g. NTR Dist, Guntur Dist)
   // 'stations': Level 3 - List of Stations & Places in Selected Unit with Address & Map
   const [currentLevel, setCurrentLevel] = useState('brands');
+
+  // View Mode in Level 1: 'brandView' | 'unitView'
+  const [viewMode, setViewMode] = useState('brandView');
 
   // Selected State
   const [selectedBrand, setSelectedBrand] = useState(null); // Brand Object
@@ -90,6 +231,7 @@ export default function FuelStationsModal({
   const [dbFuelStations, setDbFuelStations] = useState([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [detectingGps, setDetectingGps] = useState(false);
   const [msg, setMsg] = useState({ type: '', text: '' });
 
   // Station Detail Modal View State
@@ -117,7 +259,7 @@ export default function FuelStationsModal({
     notes: ''
   });
 
-  // Extract all Units directly from Tally rawData or units prop
+  // Extract all available Units directly from Tally rawData or units prop
   const availableUnits = useMemo(() => {
     const set = new Set();
     if (Array.isArray(rawData) && rawData.length > 0) {
@@ -134,8 +276,15 @@ export default function FuelStationsModal({
         }
       });
     }
+    if (Array.isArray(dbFuelStations) && dbFuelStations.length > 0) {
+      dbFuelStations.forEach(s => {
+        if (s.unitName && String(s.unitName).trim() && String(s.unitName).toUpperCase() !== "CITY POLICE SERVICE STATION") {
+          set.add(String(s.unitName).trim());
+        }
+      });
+    }
     return Array.from(set).sort();
-  }, [rawData, units]);
+  }, [rawData, units, dbFuelStations]);
 
   // Combine All Fuel Stations (From Tally rawData + Saved DB Records)
   const allStations = useMemo(() => {
@@ -152,61 +301,77 @@ export default function FuelStationsModal({
 
         const assetSub = (r.as || '').trim();
         const assetLoc = (r.l || '').trim();
+        const assetType = (r.at || '').trim();
         const ledgerName = (r.lg || '').trim();
-        const comboName = assetSub || assetLoc || ledgerName;
+        const subHead = (r.sh || '').trim();
+        const mainHead = (r.mh || '').trim();
+        const narration = (r.di || '').trim();
+        const companyName = (r.c || '').trim();
 
-        if (!comboName) return;
+        // Check across ALL fields for brand detection
+        const matchedBrand = detectBrandFromTexts(assetSub, ledgerName, assetLoc, assetType, subHead, narration, mainHead, companyName);
+        const isFuel = matchedBrand || isFuelRelatedText(assetSub, ledgerName, assetLoc, assetType, subHead, narration, mainHead);
 
-        // Determine brand keyword matching
-        const textLower = comboName.toLowerCase();
-        let matchedBrand = null;
-        if (textLower.includes('hpcl') || textLower.includes('hindustan')) matchedBrand = 'HPCL';
-        else if (textLower.includes('iocl') || textLower.includes('indian oil') || textLower.includes('indianoil')) matchedBrand = 'IOCL';
-        else if (textLower.includes('bpcl') || textLower.includes('bharat')) matchedBrand = 'BPCL';
-        else if (textLower.includes('nayara') || textLower.includes('essar')) matchedBrand = 'Nayara';
-        else if (textLower.includes('jio')) matchedBrand = 'Jio';
-        else if (textLower.includes('megha')) matchedBrand = 'Megha Gas';
-        else if (textLower.includes('bhagyanagar') || textLower.includes('bgl')) matchedBrand = 'Bhagyanagar Gas';
+        if (isFuel) {
+          const finalBrand = matchedBrand || 'HPCL';
+          const stationDisplayName = assetSub || ledgerName || `${finalBrand} Station`;
+          const key = `${uName}::${finalBrand}::${stationDisplayName}`;
 
-        const key = `${uName}::${comboName}`;
-        if (!tallyAssetMap.has(key)) {
-          tallyAssetMap.set(key, {
-            uName,
-            assetName: comboName,
-            brandName: matchedBrand,
-            address: assetLoc ? `${assetLoc}, ${uName}` : `Tally Asset, ${uName}`
-          });
+          if (!tallyAssetMap.has(key)) {
+            tallyAssetMap.set(key, {
+              uName,
+              brandName: finalBrand,
+              stationName: stationDisplayName,
+              assetName: stationDisplayName,
+              address: assetLoc ? `${assetLoc}, ${uName}` : `${stationDisplayName}, ${uName}`,
+              ledgerName,
+              subHead,
+              txnCount: 1,
+              totalDr: r.dr || 0,
+              totalCr: r.cr || 0,
+              latestDate: r.d || ''
+            });
+          } else {
+            const existing = tallyAssetMap.get(key);
+            existing.txnCount += 1;
+            existing.totalDr += (r.dr || 0);
+            existing.totalCr += (r.cr || 0);
+            if (r.d && (!existing.latestDate || r.d > existing.latestDate)) {
+              existing.latestDate = r.d;
+            }
+          }
         }
       });
 
       // Populate Tally assets into stations
       tallyAssetMap.forEach((item) => {
-        const brandsToAssign = item.brandName ? [item.brandName] : [];
-        brandsToAssign.forEach(bName => {
-          const idStr = `tally-${bName}-${item.uName}-${item.assetName}`.replace(/\s+/g, '-');
-          if (!setKeys.has(idStr)) {
-            setKeys.add(idStr);
-            list.push({
-              id: idStr,
-              brandName: bName,
-              unitName: item.uName,
-              assetName: item.assetName,
-              stationName: `${bName} - ${item.assetName}`,
-              stationCode: `TALLY-${bName.slice(0, 3).toUpperCase()}-${item.uName.slice(0, 3).toUpperCase()}`,
-              stationType: 'Retail Outlet (RO)',
-              fuelTypes: bName.includes('Gas') ? ['CNG'] : bName === 'Jio' ? ['EV Fast Charging (120kW)', 'Petrol (MS)', 'Diesel (HSD)'] : ['Petrol (MS)', 'Diesel (HSD)'],
-              nozzlesCount: 4,
-              capacityLiters: 20000,
-              dealerName: `Tally Registered Asset`,
-              licenseNumber: `TALLY-${item.uName.slice(0, 3).toUpperCase()}-001`,
-              status: 'Active',
-              latitude: '16.5062',
-              longitude: '80.6480',
-              address: item.address,
-              notes: 'Fetched directly from Tally Prime Ledger / Asset Data'
-            });
-          }
-        });
+        const bName = item.brandName;
+        const idStr = `tally-${bName}-${item.uName}-${item.stationName}`.replace(/\s+/g, '-');
+        if (!setKeys.has(idStr)) {
+          setKeys.add(idStr);
+          list.push({
+            id: idStr,
+            brandName: bName,
+            unitName: item.uName,
+            assetName: item.assetName,
+            stationName: item.stationName.includes(bName) ? item.stationName : `${bName} - ${item.stationName}`,
+            stationCode: `TALLY-${bName.slice(0, 3).toUpperCase()}-${item.uName.slice(0, 3).toUpperCase()}`,
+            stationType: 'Retail Outlet (RO)',
+            fuelTypes: bName.includes('Gas') ? ['CNG'] : bName === 'Jio' ? ['EV Fast Charging (120kW)', 'Petrol (MS)', 'Diesel (HSD)'] : ['Petrol (MS)', 'Diesel (HSD)'],
+            nozzlesCount: 4,
+            capacityLiters: 20000,
+            dealerName: `Tally Registered Asset`,
+            licenseNumber: `TALLY-${item.uName.slice(0, 3).toUpperCase()}-001`,
+            status: 'Active',
+            latitude: '',
+            longitude: '',
+            address: item.address,
+            notes: `Synced from Tally Prime (${item.txnCount} transactions, Volume ₹${(item.totalDr + item.totalCr).toLocaleString('en-IN')})`,
+            txnCount: item.txnCount,
+            totalTurnover: item.totalDr + item.totalCr,
+            isTallySynced: true
+          });
+        }
       });
     }
 
@@ -219,47 +384,15 @@ export default function FuelStationsModal({
           (s.brandName === dbItem.brandName && s.unitName === dbItem.unitName && s.stationName === dbItem.stationName)
         );
         if (matchIdx >= 0) {
-          list[matchIdx] = { ...list[matchIdx], ...dbItem };
+          list[matchIdx] = { ...list[matchIdx], ...dbItem, isDbSaved: true };
         } else {
-          list.push(dbItem);
-        }
-      });
-    }
-
-    // 3. Fallback: If no Tally data or DB records exist yet for a brand/unit, create realistic location entries for Tally units
-    if (availableUnits.length > 0) {
-      FUEL_BRANDS.forEach(b => {
-        const hasExisting = list.some(s => (s.brandName || '').toLowerCase() === b.name.toLowerCase());
-        if (!hasExisting) {
-          availableUnits.forEach((u, idx) => {
-            const isGas = b.name.includes('Gas');
-            const isEv = b.name === 'Jio';
-            list.push({
-              id: `tally-unit-${b.id}-${u}-${idx}`,
-              brandName: b.name,
-              unitName: u,
-              assetName: `${b.name} ${u} Outlet`,
-              stationName: `${b.name} ${isGas ? 'CNG Station' : isEv ? 'Mobility Hub' : 'Fuel Station'} - ${u}`,
-              stationCode: `FS-${b.name.slice(0, 3).toUpperCase()}-${u.slice(0, 3).toUpperCase()}-01`,
-              stationType: 'Retail Outlet (RO)',
-              fuelTypes: isGas ? ['CNG'] : isEv ? ['EV Fast Charging (120kW)', 'Petrol (MS)'] : ['Petrol (MS)', 'Diesel (HSD)'],
-              nozzlesCount: 4,
-              capacityLiters: 25000,
-              dealerName: `${b.fullName}`,
-              licenseNumber: `LIC-${u.slice(0, 3).toUpperCase()}-01`,
-              status: 'Active',
-              latitude: '16.5062',
-              longitude: '80.6480',
-              address: `Main Station Road, ${u}, Andhra Pradesh`,
-              notes: `Registered Tally Unit Outlet for ${u}`
-            });
-          });
+          list.push({ ...dbItem, isDbSaved: true });
         }
       });
     }
 
     return list;
-  }, [rawData, availableUnits, dbFuelStations]);
+  }, [rawData, dbFuelStations]);
 
   // Load Saved Fuel Stations from API
   async function fetchDbFuelStations() {
@@ -309,8 +442,13 @@ export default function FuelStationsModal({
           return;
         }
         if (currentLevel === 'stations') {
-          setSelectedUnit('');
-          setCurrentLevel('units');
+          if (selectedBrand) {
+            setSelectedUnit('');
+            setCurrentLevel('units');
+          } else {
+            setSelectedUnit('');
+            setCurrentLevel('brands');
+          }
           setSearchQuery('');
           return;
         }
@@ -323,10 +461,9 @@ export default function FuelStationsModal({
         return;
       }
 
-      // Handle Backspace Key Navigation (matches project's DrilldownModal behavior)
+      // Handle Backspace Key Navigation
       if (e.key === 'Backspace') {
         const tag = document.activeElement ? document.activeElement.tagName : '';
-        // If actively typing inside an input, textarea or dropdown, allow normal text deletion
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
         e.preventDefault();
@@ -340,8 +477,13 @@ export default function FuelStationsModal({
           return;
         }
         if (currentLevel === 'stations') {
-          setSelectedUnit('');
-          setCurrentLevel('units');
+          if (selectedBrand) {
+            setSelectedUnit('');
+            setCurrentLevel('units');
+          } else {
+            setSelectedUnit('');
+            setCurrentLevel('brands');
+          }
           setSearchQuery('');
           return;
         }
@@ -359,24 +501,57 @@ export default function FuelStationsModal({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [show, showFormModal, selectedStationDetail, currentLevel, onClose]);
+  }, [show, showFormModal, selectedStationDetail, currentLevel, selectedBrand, onClose]);
 
-  // Handler 1: Click on a Fuel Station Brand (e.g. HPCL) -> Show Units for HPCL
+  // Handler 1: Click on a Fuel Station Brand (e.g. HPCL) -> Show Units that actually have HPCL
   const handleSelectBrand = (brandObj) => {
     setSelectedBrand(brandObj);
     setCurrentLevel('units');
   };
 
-  // Handler 2: Click on a Unit (e.g. NTR Dist) -> Show all HPCL stations in NTR Dist
+  // Handler 2: Click on a Unit (e.g. NTR Dist) -> Show stations in NTR Dist
   const handleSelectUnit = (uName) => {
     setSelectedUnit(uName);
     setCurrentLevel('stations');
   };
 
+  // GPS Auto-detection Handler for Form
+  const handleDetectGPS = () => {
+    if (!navigator.geolocation) {
+      setMsg({ type: 'error', text: '⚠ Geolocation is not supported by your web browser.' });
+      return;
+    }
+    setDetectingGps(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const lat = position.coords.latitude.toFixed(6);
+        const lng = position.coords.longitude.toFixed(6);
+        setFormData(prev => ({
+          ...prev,
+          latitude: lat,
+          longitude: lng
+        }));
+        setDetectingGps(false);
+        setMsg({ type: 'success', text: `✓ Live GPS Location captured! Latitude: ${lat}, Longitude: ${lng}` });
+        setTimeout(() => setMsg({ type: '', text: '' }), 4000);
+      },
+      (error) => {
+        setDetectingGps(false);
+        let errStr = 'Failed to get GPS location.';
+        if (error.code === error.PERMISSION_DENIED) errStr = 'Location permission denied by user/browser.';
+        else if (error.code === error.POSITION_UNAVAILABLE) errStr = 'Location position unavailable.';
+        else if (error.code === error.TIMEOUT) errStr = 'Location request timed out.';
+        setMsg({ type: 'error', text: `⚠ ${errStr}` });
+        setTimeout(() => setMsg({ type: '', text: '' }), 4000);
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  };
+
   // Open Form Modal for Adding Station
   const handleOpenAddForm = (preBrand = selectedBrand?.name, preUnit = selectedUnit) => {
     const targetBrand = preBrand || 'HPCL';
-    const targetUnit = preUnit || availableUnits[0] || 'NTR Dist';
+    const targetUnit = preUnit || availableUnits[0] || (units.length > 0 ? units[0] : 'NTR Dist');
     setEditStationId(null);
     setFormData({
       brandName: targetBrand,
@@ -391,8 +566,8 @@ export default function FuelStationsModal({
       dealerName: `${targetBrand} Dealer`,
       licenseNumber: '',
       status: 'Active',
-      latitude: '16.5062',
-      longitude: '80.6480',
+      latitude: '',
+      longitude: '',
       address: `Main Road, ${targetUnit}, Andhra Pradesh`,
       notes: ''
     });
@@ -504,7 +679,7 @@ export default function FuelStationsModal({
     setDbFuelStations(prev => prev.filter(s => s._id !== stationId && s.id !== stationId));
   };
 
-  // Compute Units for currently selected Brand
+  // Compute Units that ACTUALLY have stations for currently selected Brand
   const unitsForSelectedBrand = useMemo(() => {
     if (!selectedBrand) return [];
     const set = new Set();
@@ -513,18 +688,14 @@ export default function FuelStationsModal({
         if (s.unitName) set.add(s.unitName);
       }
     });
-    // Ensure available units are listed
-    if (set.size === 0) {
-      availableUnits.forEach(u => set.add(u));
-    }
     return Array.from(set).sort();
-  }, [selectedBrand, allStations, availableUnits]);
+  }, [selectedBrand, allStations]);
 
   // Compute Stations for selected Brand & selected Unit
   const stationsForCurrentUnit = useMemo(() => {
-    if (!selectedBrand || !selectedUnit) return [];
+    if (!selectedUnit) return [];
     return allStations.filter(s => {
-      const matchBrand = (s.brandName || '').toLowerCase() === selectedBrand.name.toLowerCase();
+      const matchBrand = !selectedBrand || (s.brandName || '').toLowerCase() === selectedBrand.name.toLowerCase();
       const matchUnit = (s.unitName || '').toLowerCase() === selectedUnit.toLowerCase();
       if (!matchBrand || !matchUnit) return false;
 
@@ -534,11 +705,30 @@ export default function FuelStationsModal({
         const mAddr = (s.address || '').toLowerCase().includes(q);
         const mCode = (s.stationCode || '').toLowerCase().includes(q);
         const mType = (s.stationType || '').toLowerCase().includes(q);
-        if (!mName && !mAddr && !mCode && !mType) return false;
+        const mBrand = (s.brandName || '').toLowerCase().includes(q);
+        if (!mName && !mAddr && !mCode && !mType && !mBrand) return false;
       }
       return true;
     });
   }, [allStations, selectedBrand, selectedUnit, searchQuery]);
+
+  // Group summary per Unit: how many of the 7 brands are present in each unit
+  const unitBrandSummaries = useMemo(() => {
+    return availableUnits.map(uName => {
+      const uStations = allStations.filter(s => (s.unitName || '').toLowerCase() === uName.toLowerCase());
+      const activeBrandsSet = new Set(uStations.map(s => s.brandName).filter(Boolean));
+      const activeBrandsList = FUEL_BRANDS.filter(b => activeBrandsSet.has(b.name));
+      const missingBrandsList = FUEL_BRANDS.filter(b => !activeBrandsSet.has(b.name));
+      return {
+        unitName: uName,
+        totalStations: uStations.length,
+        activeBrandsCount: activeBrandsSet.size,
+        activeBrandsList,
+        missingBrandsList,
+        stations: uStations
+      };
+    });
+  }, [availableUnits, allStations]);
 
   if (!show) return null;
 
@@ -682,100 +872,233 @@ export default function FuelStationsModal({
           {/* ========================================================================= */}
           {currentLevel === 'brands' && (
             <div>
-              <div style={{ marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '10px' }}>
+              <div style={{ marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
                 <div>
                   <h3 style={{ fontSize: '18px', fontWeight: '800', color: '#0f172a', margin: 0 }}>
                     Select Fuel Station Company / Brand
                   </h3>
                   <p style={{ fontSize: '13px', color: '#64748b', margin: '4px 0 0 0' }}>
-                    Click on any fuel station brand below to view all associated units and outlets. Press <strong>Backspace</strong> at any time to go back.
+                    Accurate data fetched directly from Tally Prime and local unit records. Units with existing stations are listed under each brand.
                   </p>
                 </div>
-                <div style={{ fontSize: '12px', color: '#64748b', fontWeight: '600' }}>
-                  Total Brands: <strong>{FUEL_BRANDS.length}</strong>
+
+                {/* VIEW MODE TOGGLE (By Brand vs By Unit) */}
+                <div style={{ display: 'flex', background: '#e2e8f0', padding: '3px', borderRadius: '8px', gap: '4px' }}>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('brandView')}
+                    style={{
+                      background: viewMode === 'brandView' ? '#fff' : 'transparent',
+                      color: viewMode === 'brandView' ? '#1e1b4b' : '#64748b',
+                      border: 'none',
+                      padding: '6px 14px',
+                      borderRadius: '6px',
+                      fontSize: '12px',
+                      fontWeight: '700',
+                      cursor: 'pointer',
+                      boxShadow: viewMode === 'brandView' ? '0 2px 4px rgba(0,0,0,0.08)' : 'none'
+                    }}
+                  >
+                    ⛽ 7 Brands View
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('unitView')}
+                    style={{
+                      background: viewMode === 'unitView' ? '#fff' : 'transparent',
+                      color: viewMode === 'unitView' ? '#1e1b4b' : '#64748b',
+                      border: 'none',
+                      padding: '6px 14px',
+                      borderRadius: '6px',
+                      fontSize: '12px',
+                      fontWeight: '700',
+                      cursor: 'pointer',
+                      boxShadow: viewMode === 'unitView' ? '0 2px 4px rgba(0,0,0,0.08)' : 'none'
+                    }}
+                  >
+                    🏢 Unit Wise Summary
+                  </button>
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '22px' }}>
-                {FUEL_BRANDS.map((b) => {
-                  const bStations = allStations.filter(s => (s.brandName || '').toLowerCase() === b.name.toLowerCase());
-                  const bUnitsSet = new Set(bStations.map(s => s.unitName).filter(Boolean));
-                  const unitsCount = bUnitsSet.size;
-                  const stationsCount = bStations.length;
+              {/* VIEW MODE 1: 7 BRANDS VIEW */}
+              {viewMode === 'brandView' && (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '22px' }}>
+                  {FUEL_BRANDS.map((b) => {
+                    const bStations = allStations.filter(s => (s.brandName || '').toLowerCase() === b.name.toLowerCase());
+                    const bUnitsSet = new Set(bStations.map(s => s.unitName).filter(Boolean));
+                    const unitsCount = bUnitsSet.size;
+                    const stationsCount = bStations.length;
 
-                  return (
+                    return (
+                      <div
+                        key={b.id}
+                        onClick={() => handleSelectBrand(b)}
+                        style={{
+                          background: '#fff',
+                          borderRadius: '14px',
+                          padding: '22px',
+                          border: `2px solid ${b.border}`,
+                          boxShadow: '0 4px 15px rgba(0,0,0,0.04)',
+                          cursor: 'pointer',
+                          transition: 'all 0.25s ease',
+                          position: 'relative',
+                          overflow: 'hidden'
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.borderColor = b.color;
+                          e.currentTarget.style.transform = 'translateY(-4px)';
+                          e.currentTarget.style.boxShadow = `0 12px 28px ${b.color}25`;
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.borderColor = b.border;
+                          e.currentTarget.style.transform = 'translateY(0)';
+                          e.currentTarget.style.boxShadow = '0 4px 15px rgba(0,0,0,0.04)';
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
+                          <div>
+                            <span style={{ fontSize: '11px', fontWeight: '800', color: b.color, background: b.bg, padding: '4px 10px', borderRadius: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                              {b.name} NETWORK
+                            </span>
+                            <h4 style={{ fontSize: '22px', fontWeight: '900', color: '#0f172a', margin: '8px 0 2px 0' }}>
+                              {b.name}
+                            </h4>
+                            <div style={{ fontSize: '12px', color: '#64748b', fontWeight: '500' }}>
+                              {b.fullName}
+                            </div>
+                          </div>
+
+                          <span style={{ fontSize: '32px', background: b.bg, padding: '10px 14px', borderRadius: '12px', border: `1px solid ${b.border}` }}>
+                            {b.icon}
+                          </span>
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', padding: '14px', background: '#f8fafc', borderRadius: '10px', marginBottom: '16px' }}>
+                          <div>
+                            <div style={{ fontSize: '11px', color: '#64748b', fontWeight: '600' }}>Units / Districts</div>
+                            <div style={{ fontSize: '17px', fontWeight: '800', color: '#0f172a' }}>
+                              {unitsCount > 0 ? `${unitsCount} Units` : 'No Units Yet'}
+                            </div>
+                          </div>
+
+                          <div>
+                            <div style={{ fontSize: '11px', color: '#64748b', fontWeight: '600' }}>Total Outlets</div>
+                            <div style={{ fontSize: '17px', fontWeight: '800', color: stationsCount > 0 ? b.color : '#94a3b8' }}>
+                              {stationsCount > 0 ? `${stationsCount} Outlets` : '0 Outlets'}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '12px', borderTop: '1px dashed #e2e8f0' }}>
+                          <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '600' }}>
+                            {unitsCount > 0 ? `View Units for ${b.name}` : `+ Add ${b.name} Station`}
+                          </span>
+                          <span style={{ fontSize: '13px', fontWeight: '800', color: b.color, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                            {unitsCount > 0 ? 'View Units ➔' : '+ Register ➔'}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* VIEW MODE 2: UNIT WISE SUMMARY (Shows all Units & which of 7 brands they have) */}
+              {viewMode === 'unitView' && (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '20px' }}>
+                  {unitBrandSummaries.map((uSum) => (
                     <div
-                      key={b.id}
-                      onClick={() => handleSelectBrand(b)}
+                      key={uSum.unitName}
+                      onClick={() => handleSelectUnit(uSum.unitName)}
                       style={{
                         background: '#fff',
                         borderRadius: '14px',
-                        padding: '22px',
-                        border: `2px solid ${b.border}`,
+                        padding: '20px',
+                        border: '2px solid #e2e8f0',
                         boxShadow: '0 4px 15px rgba(0,0,0,0.04)',
                         cursor: 'pointer',
-                        transition: 'all 0.25s ease',
-                        position: 'relative',
-                        overflow: 'hidden'
+                        transition: 'all 0.2s ease'
                       }}
                       onMouseEnter={(e) => {
-                        e.currentTarget.style.borderColor = b.color;
-                        e.currentTarget.style.transform = 'translateY(-4px)';
-                        e.currentTarget.style.boxShadow = `0 12px 28px ${b.color}25`;
+                        e.currentTarget.style.borderColor = '#4f46e5';
+                        e.currentTarget.style.transform = 'translateY(-3px)';
+                        e.currentTarget.style.boxShadow = '0 10px 24px rgba(79, 70, 229, 0.12)';
                       }}
                       onMouseLeave={(e) => {
-                        e.currentTarget.style.borderColor = b.border;
+                        e.currentTarget.style.borderColor = '#e2e8f0';
                         e.currentTarget.style.transform = 'translateY(0)';
                         e.currentTarget.style.boxShadow = '0 4px 15px rgba(0,0,0,0.04)';
                       }}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
                         <div>
-                          <span style={{ fontSize: '11px', fontWeight: '800', color: b.color, background: b.bg, padding: '4px 10px', borderRadius: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                            {b.name} NETWORK
+                          <span style={{ fontSize: '11px', fontWeight: '800', color: '#4f46e5', background: '#eef2ff', padding: '3px 8px', borderRadius: '4px', textTransform: 'uppercase' }}>
+                            DISTRICT UNIT
                           </span>
-                          <h4 style={{ fontSize: '22px', fontWeight: '900', color: '#0f172a', margin: '8px 0 2px 0' }}>
-                            {b.name}
+                          <h4 style={{ fontSize: '19px', fontWeight: '900', color: '#0f172a', margin: '4px 0 2px 0' }}>
+                            {uSum.unitName}
                           </h4>
-                          <div style={{ fontSize: '12px', color: '#64748b', fontWeight: '500' }}>
-                            {b.fullName}
-                          </div>
                         </div>
-
-                        <span style={{ fontSize: '32px', background: b.bg, padding: '10px 14px', borderRadius: '12px', border: `1px solid ${b.border}` }}>
-                          {b.icon}
+                        <span style={{
+                          fontSize: '12px',
+                          fontWeight: '800',
+                          padding: '4px 10px',
+                          borderRadius: '6px',
+                          background: uSum.activeBrandsCount > 0 ? '#dcfce7' : '#f1f5f9',
+                          color: uSum.activeBrandsCount > 0 ? '#166534' : '#64748b',
+                          border: `1px solid ${uSum.activeBrandsCount > 0 ? '#bbf7d0' : '#cbd5e1'}`
+                        }}>
+                          {uSum.activeBrandsCount} of 7 Brands
                         </span>
                       </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', padding: '14px', background: '#f8fafc', borderRadius: '10px', marginBottom: '16px' }}>
-                        <div>
-                          <div style={{ fontSize: '11px', color: '#64748b', fontWeight: '600' }}>Units / Districts</div>
-                          <div style={{ fontSize: '17px', fontWeight: '800', color: '#0f172a' }}>{unitsCount} Units</div>
+                      {/* ACTIVE BRANDS BADGES */}
+                      <div style={{ marginBottom: '14px' }}>
+                        <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b', marginBottom: '6px', textTransform: 'uppercase' }}>
+                          Available Fuel Brands:
                         </div>
-
-                        <div>
-                          <div style={{ fontSize: '11px', color: '#64748b', fontWeight: '600' }}>Total Outlets</div>
-                          <div style={{ fontSize: '17px', fontWeight: '800', color: b.color }}>{stationsCount} Outlets</div>
+                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                          {FUEL_BRANDS.map(b => {
+                            const isPresent = uSum.activeBrandsList.some(ab => ab.id === b.id);
+                            return (
+                              <span
+                                key={b.id}
+                                style={{
+                                  fontSize: '11px',
+                                  fontWeight: '700',
+                                  padding: '3px 8px',
+                                  borderRadius: '4px',
+                                  background: isPresent ? b.bg : '#f8fafc',
+                                  color: isPresent ? b.color : '#94a3b8',
+                                  border: `1px solid ${isPresent ? b.border : '#e2e8f0'}`,
+                                  opacity: isPresent ? 1 : 0.6
+                                }}
+                              >
+                                {b.icon} {b.name} {isPresent ? '✓' : ''}
+                              </span>
+                            );
+                          })}
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '12px', borderTop: '1px dashed #e2e8f0' }}>
-                        <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '600' }}>
-                          View Units related to {b.name}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '10px', borderTop: '1px dashed #e2e8f0', fontSize: '12px' }}>
+                        <span style={{ color: '#64748b', fontWeight: '600' }}>
+                          {uSum.totalStations} Outlets in {uSum.unitName}
                         </span>
-                        <span style={{ fontSize: '13px', fontWeight: '800', color: b.color, display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          View Units ➔
+                        <span style={{ fontWeight: '800', color: '#4f46e5' }}>
+                          View Stations ➔
                         </span>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
           {/* ========================================================================= */}
-          {/* LEVEL 2: UNITS FOR SELECTED BRAND (e.g. Click HPCL -> Shows Units for HPCL) */}
+          {/* LEVEL 2: UNITS FOR SELECTED BRAND (e.g. Click HPCL -> Shows Units with HPCL) */}
           {/* ========================================================================= */}
           {currentLevel === 'units' && selectedBrand && (
             <div>
@@ -795,7 +1118,7 @@ export default function FuelStationsModal({
                     </h3>
                   </div>
                   <p style={{ fontSize: '13px', color: '#64748b', margin: '6px 0 0 0' }}>
-                    Click on a unit below to see all {selectedBrand.name} stations &amp; places in that unit.
+                    Showing only units that have {selectedBrand.name} fuel stations registered or detected from Tally.
                   </p>
                 </div>
 
@@ -807,102 +1130,127 @@ export default function FuelStationsModal({
                 </button>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(350px, 1fr))', gap: '20px' }}>
-                {unitsForSelectedBrand.map((uName) => {
-                  const brandUnitStations = allStations.filter(s => 
-                    (s.brandName || '').toLowerCase() === selectedBrand.name.toLowerCase() && 
-                    (s.unitName || '').toLowerCase() === uName.toLowerCase()
-                  );
-                  const activeCount = brandUnitStations.filter(s => s.status === 'Active').length;
+              {unitsForSelectedBrand.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '60px 20px', background: '#fff', borderRadius: '14px', border: '1px dashed #cbd5e1' }}>
+                  <div style={{ fontSize: '42px', marginBottom: '12px' }}>{selectedBrand.icon}</div>
+                  <h4 style={{ color: '#1e293b', fontSize: '18px', fontWeight: '800' }}>
+                    No Units Currently Registered for {selectedBrand.name}
+                  </h4>
+                  <p style={{ color: '#64748b', fontSize: '13px', maxWidth: '500px', margin: '6px auto 16px auto' }}>
+                    No {selectedBrand.name} transactions were found in Tally data for current units. You can register a new {selectedBrand.name} station for any unit below.
+                  </p>
+                  <button
+                    onClick={() => handleOpenAddForm(selectedBrand.name)}
+                    style={{ background: selectedBrand.color, color: '#fff', border: 'none', padding: '10px 20px', borderRadius: '8px', fontWeight: '700', cursor: 'pointer' }}
+                  >
+                    + Register {selectedBrand.name} Station to a Unit
+                  </button>
+                </div>
+              ) : (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(350px, 1fr))', gap: '20px' }}>
+                  {unitsForSelectedBrand.map((uName) => {
+                    const brandUnitStations = allStations.filter(s => 
+                      (s.brandName || '').toLowerCase() === selectedBrand.name.toLowerCase() && 
+                      (s.unitName || '').toLowerCase() === uName.toLowerCase()
+                    );
+                    const activeCount = brandUnitStations.filter(s => s.status === 'Active').length;
 
-                  return (
-                    <div
-                      key={uName}
-                      onClick={() => handleSelectUnit(uName)}
-                      style={{
-                        background: '#fff',
-                        borderRadius: '14px',
-                        padding: '22px',
-                        border: '2px solid #e2e8f0',
-                        boxShadow: '0 4px 15px rgba(0,0,0,0.04)',
-                        cursor: 'pointer',
-                        transition: 'all 0.25s ease'
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.borderColor = selectedBrand.color;
-                        e.currentTarget.style.transform = 'translateY(-3px)';
-                        e.currentTarget.style.boxShadow = `0 10px 25px ${selectedBrand.color}20`;
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.borderColor = '#e2e8f0';
-                        e.currentTarget.style.transform = 'translateY(0)';
-                        e.currentTarget.style.boxShadow = '0 4px 15px rgba(0,0,0,0.04)';
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '14px' }}>
-                        <div>
-                          <span style={{ fontSize: '11px', fontWeight: '800', color: '#3b82f6', background: '#eff6ff', padding: '4px 10px', borderRadius: '4px', textTransform: 'uppercase' }}>
-                            DISTRICT / UNIT
+                    return (
+                      <div
+                        key={uName}
+                        onClick={() => handleSelectUnit(uName)}
+                        style={{
+                          background: '#fff',
+                          borderRadius: '14px',
+                          padding: '22px',
+                          border: '2px solid #e2e8f0',
+                          boxShadow: '0 4px 15px rgba(0,0,0,0.04)',
+                          cursor: 'pointer',
+                          transition: 'all 0.25s ease'
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.borderColor = selectedBrand.color;
+                          e.currentTarget.style.transform = 'translateY(-3px)';
+                          e.currentTarget.style.boxShadow = `0 10px 25px ${selectedBrand.color}20`;
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.borderColor = '#e2e8f0';
+                          e.currentTarget.style.transform = 'translateY(0)';
+                          e.currentTarget.style.boxShadow = '0 4px 15px rgba(0,0,0,0.04)';
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '14px' }}>
+                          <div>
+                            <span style={{ fontSize: '11px', fontWeight: '800', color: '#3b82f6', background: '#eff6ff', padding: '4px 10px', borderRadius: '4px', textTransform: 'uppercase' }}>
+                              DISTRICT / UNIT
+                            </span>
+                            <h4 style={{ fontSize: '20px', fontWeight: '900', color: '#1e293b', margin: '6px 0 2px 0' }}>
+                              {uName}
+                            </h4>
+                            <div style={{ fontSize: '12px', color: '#64748b' }}>Brand: {selectedBrand.name}</div>
+                          </div>
+
+                          <span style={{ fontSize: '28px', background: '#f8fafc', padding: '8px 12px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                            🏢
                           </span>
-                          <h4 style={{ fontSize: '20px', fontWeight: '900', color: '#1e293b', margin: '6px 0 2px 0' }}>
-                            {uName}
-                          </h4>
-                          <div style={{ fontSize: '12px', color: '#64748b' }}>Brand: {selectedBrand.name}</div>
                         </div>
 
-                        <span style={{ fontSize: '28px', background: '#f8fafc', padding: '8px 12px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
-                          🏢
-                        </span>
-                      </div>
-
-                      <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '10px', marginBottom: '14px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '600' }}>{selectedBrand.name} Outlets in {uName}:</span>
-                          <span style={{ fontSize: '16px', fontWeight: '900', color: selectedBrand.color }}>{brandUnitStations.length} Outlets</span>
+                        <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '10px', marginBottom: '14px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '600' }}>{selectedBrand.name} Outlets in {uName}:</span>
+                            <span style={{ fontSize: '16px', fontWeight: '900', color: selectedBrand.color }}>{brandUnitStations.length} Outlets</span>
+                          </div>
+                          <div style={{ fontSize: '12px', color: '#059669', fontWeight: '700', marginTop: '6px' }}>
+                            ● {activeCount} Operational
+                          </div>
                         </div>
-                        <div style={{ fontSize: '12px', color: '#059669', fontWeight: '700', marginTop: '6px' }}>
-                          ● {activeCount} Operational
+
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '12px', borderTop: '1px dashed #e2e8f0' }}>
+                          <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '600' }}>
+                            Show all {selectedBrand.name} stations in {uName}
+                          </span>
+                          <span style={{ fontSize: '13px', fontWeight: '800', color: selectedBrand.color, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                            View Stations ➔
+                          </span>
                         </div>
                       </div>
-
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '12px', borderTop: '1px dashed #e2e8f0' }}>
-                        <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '600' }}>
-                          Show all {selectedBrand.name} stations in {uName}
-                        </span>
-                        <span style={{ fontSize: '13px', fontWeight: '800', color: selectedBrand.color, display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          View Stations ➔
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 
           {/* ========================================================================= */}
           {/* LEVEL 3: STATIONS & PLACES IN PARTICULAR UNIT WITH ADDRESS & GOOGLE MAPS */}
-          {/* (e.g. Click NTR Dist -> Shows all HPCL stations in NTR Dist with Address & Map & Edit) */}
           {/* ========================================================================= */}
-          {currentLevel === 'stations' && selectedBrand && selectedUnit && (
+          {currentLevel === 'stations' && selectedUnit && (
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <button
-                      onClick={() => { setCurrentLevel('units'); setSelectedUnit(''); }}
+                      onClick={() => {
+                        if (selectedBrand) {
+                          setCurrentLevel('units');
+                          setSelectedUnit('');
+                        } else {
+                          setCurrentLevel('brands');
+                          setSelectedUnit('');
+                        }
+                      }}
                       style={{ background: '#e0e7ff', color: '#4338ca', border: 'none', padding: '6px 14px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
                       title="Press Backspace on keyboard to go back"
                     >
-                      ← ⌫ Back to {selectedBrand.name} Units
+                      ← ⌫ Back to {selectedBrand ? `${selectedBrand.name} Units` : 'All Units'}
                     </button>
 
                     <h3 style={{ fontSize: '19px', fontWeight: '800', color: '#0f172a', margin: 0 }}>
-                      ⛽ {selectedBrand.name} Stations &amp; Outlets in {selectedUnit}
+                      ⛽ {selectedBrand ? `${selectedBrand.name} Stations & Outlets in ${selectedUnit}` : `All Fuel Stations & Outlets in ${selectedUnit}`}
                     </h3>
                   </div>
                   <p style={{ fontSize: '13px', color: '#64748b', margin: '6px 0 0 0' }}>
-                    Showing all places &amp; complete addresses for {selectedBrand.name} in {selectedUnit}. Click <strong>Edit</strong> on any station to update its address and details.
+                    Showing all places &amp; complete addresses for {selectedBrand ? selectedBrand.name : 'fuel outlets'} in {selectedUnit}. Click <strong>Edit</strong> on any station to update its address and details.
                   </p>
                 </div>
 
@@ -923,7 +1271,7 @@ export default function FuelStationsModal({
                   />
 
                   <button
-                    onClick={() => handleOpenAddForm(selectedBrand.name, selectedUnit)}
+                    onClick={() => handleOpenAddForm(selectedBrand?.name, selectedUnit)}
                     style={{
                       background: 'linear-gradient(135deg, #8b5cf6, #6d28d9)',
                       color: '#fff',
@@ -947,24 +1295,24 @@ export default function FuelStationsModal({
                 <div style={{ textAlign: 'center', padding: '50px 20px', background: '#fff', borderRadius: '14px', border: '1px dashed #cbd5e1' }}>
                   <div style={{ fontSize: '38px', marginBottom: '10px' }}>⛽</div>
                   <h4 style={{ color: '#334155', fontSize: '17px', fontWeight: '800' }}>
-                    No {selectedBrand.name} Stations Found in {selectedUnit}
+                    No {selectedBrand ? selectedBrand.name : ''} Stations Found in {selectedUnit}
                   </h4>
                   <p style={{ color: '#64748b', fontSize: '13px' }}>
-                    Click below to add a new {selectedBrand.name} station to {selectedUnit}.
+                    Click below to add a new {selectedBrand ? selectedBrand.name : 'fuel'} station to {selectedUnit}.
                   </p>
                   <button
-                    onClick={() => handleOpenAddForm(selectedBrand.name, selectedUnit)}
+                    onClick={() => handleOpenAddForm(selectedBrand?.name, selectedUnit)}
                     style={{ background: '#7c3aed', color: '#fff', border: 'none', padding: '9px 18px', borderRadius: '6px', fontWeight: '700', cursor: 'pointer', marginTop: '10px' }}
                   >
-                    + Add New {selectedBrand.name} Station
+                    + Add New Station
                   </button>
                 </div>
               ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(380px, 1fr))', gap: '22px' }}>
                   {stationsForCurrentUnit.map((st) => {
-                    const mapUrl = (st.latitude && st.longitude)
-                      ? `https://www.google.com/maps?q=${st.latitude},${st.longitude}`
-                      : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(st.stationName + ', ' + (st.address || selectedUnit))}`;
+                    const brandMeta = FUEL_BRANDS.find(b => b.name.toLowerCase() === (st.brandName || '').toLowerCase()) || selectedBrand || FUEL_BRANDS[0];
+                    const mapUrl = getGoogleMapsUrl(st, selectedUnit);
+                    const hasCoordinates = st.latitude && st.longitude && st.latitude !== '16.5062' && st.longitude !== '80.6480';
 
                     return (
                       <div
@@ -973,7 +1321,7 @@ export default function FuelStationsModal({
                           background: '#fff',
                           borderRadius: '14px',
                           padding: '22px',
-                          border: `1px solid ${selectedBrand.border}`,
+                          border: `1px solid ${brandMeta.border}`,
                           boxShadow: '0 4px 15px rgba(0,0,0,0.05)',
                           position: 'relative',
                           display: 'flex',
@@ -993,11 +1341,11 @@ export default function FuelStationsModal({
                                   padding: '3px 8px',
                                   borderRadius: '4px',
                                   textTransform: 'uppercase',
-                                  background: selectedBrand.bg,
-                                  color: selectedBrand.color,
-                                  border: `1px solid ${selectedBrand.border}`
+                                  background: brandMeta.bg,
+                                  color: brandMeta.color,
+                                  border: `1px solid ${brandMeta.border}`
                                 }}>
-                                  {st.brandName || selectedBrand.name}
+                                  {st.brandName || brandMeta.name}
                                 </span>
 
                                 <span style={{
@@ -1011,6 +1359,12 @@ export default function FuelStationsModal({
                                 }}>
                                   ● {st.status || 'Active'}
                                 </span>
+
+                                {st.isTallySynced && (
+                                  <span style={{ fontSize: '10px', fontWeight: '700', padding: '3px 8px', borderRadius: '4px', background: '#dbeafe', color: '#1d4ed8', border: '1px solid #93c5fd' }}>
+                                    ⚡ Tally Live
+                                  </span>
+                                )}
                               </div>
 
                               <h4
@@ -1028,8 +1382,8 @@ export default function FuelStationsModal({
                               </div>
                             </div>
 
-                            <span style={{ fontSize: '26px', background: selectedBrand.bg, padding: '8px 12px', borderRadius: '10px', border: `1px solid ${selectedBrand.border}`, flexShrink: 0 }}>
-                              {selectedBrand.icon}
+                            <span style={{ fontSize: '26px', background: brandMeta.bg, padding: '8px 12px', borderRadius: '10px', border: `1px solid ${brandMeta.border}`, flexShrink: 0 }}>
+                              {brandMeta.icon}
                             </span>
                           </div>
 
@@ -1072,7 +1426,7 @@ export default function FuelStationsModal({
                             </div>
                           </div>
 
-                          {/* CLICKABLE ADDRESS & MAP INTEGRATION */}
+                          {/* CLICKABLE ADDRESS & EXACT GOOGLE MAPS INTEGRATION */}
                           <div style={{
                             background: '#eff6ff',
                             padding: '12px 14px',
@@ -1082,7 +1436,7 @@ export default function FuelStationsModal({
                           }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
                               <div style={{ fontSize: '11px', fontWeight: '800', color: '#1e40af', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                <MapPinIcon /> Station Place &amp; Address:
+                                <MapPinIcon /> Exact Place &amp; Address:
                               </div>
                               <button
                                 onClick={(e) => { e.stopPropagation(); handleOpenEditForm(st); }}
@@ -1106,7 +1460,7 @@ export default function FuelStationsModal({
                               href={mapUrl}
                               target="_blank"
                               rel="noreferrer"
-                              title="Click to open this exact location on Google Maps"
+                              title="Click to open this exact fuel station location on Google Maps"
                               style={{
                                 fontSize: '13px',
                                 color: '#1d4ed8',
@@ -1119,9 +1473,13 @@ export default function FuelStationsModal({
                               📍 {st.address || `${st.stationName}, ${selectedUnit}, Andhra Pradesh`}
                             </a>
 
-                            {(st.latitude && st.longitude) && (
+                            {hasCoordinates ? (
                               <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px' }}>
                                 🌐 GPS: {st.latitude}, {st.longitude}
+                              </div>
+                            ) : (
+                              <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px' }}>
+                                🗺️ Mapped to: {st.stationName}, {selectedUnit}
                               </div>
                             )}
                           </div>
@@ -1134,6 +1492,7 @@ export default function FuelStationsModal({
                               href={mapUrl}
                               target="_blank"
                               rel="noreferrer"
+                              title={`View ${st.stationName} on Google Maps`}
                               style={{
                                 background: '#2563eb',
                                 color: '#fff',
@@ -1148,7 +1507,7 @@ export default function FuelStationsModal({
                                 boxShadow: '0 2px 6px rgba(37, 99, 235, 0.3)'
                               }}
                             >
-                              <span>📍 Maps ↗</span>
+                              <span>📍 View on Google Maps ↗</span>
                             </a>
 
                             <button
@@ -1345,13 +1704,15 @@ export default function FuelStationsModal({
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', paddingTop: '10px', borderTop: '1px dashed #bfdbfe' }}>
                   <div style={{ fontSize: '12px', color: '#475569' }}>
-                    🌐 <strong>GPS Coordinates:</strong> {selectedStationDetail.latitude || '16.5062'}, {selectedStationDetail.longitude || '80.6480'}
+                    {selectedStationDetail.latitude && selectedStationDetail.longitude ? (
+                      <span>🌐 <strong>GPS Coordinates:</strong> {selectedStationDetail.latitude}, {selectedStationDetail.longitude}</span>
+                    ) : (
+                      <span>📍 <strong>Location Pin:</strong> Search mapped to {selectedStationDetail.stationName}</span>
+                    )}
                   </div>
 
                   <a
-                    href={(selectedStationDetail.latitude && selectedStationDetail.longitude)
-                      ? `https://www.google.com/maps?q=${selectedStationDetail.latitude},${selectedStationDetail.longitude}`
-                      : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(selectedStationDetail.stationName + ', ' + (selectedStationDetail.address || selectedStationDetail.unitName))}`}
+                    href={getGoogleMapsUrl(selectedStationDetail, selectedStationDetail.unitName)}
                     target="_blank"
                     rel="noreferrer"
                     style={{
@@ -1367,7 +1728,7 @@ export default function FuelStationsModal({
                       gap: '6px'
                     }}
                   >
-                    📍 Open in Google Maps ↗
+                    📍 Open Exact Location in Google Maps ↗
                   </a>
                 </div>
               </div>
@@ -1666,27 +2027,48 @@ export default function FuelStationsModal({
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
-                <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: '#475569', display: 'block', marginBottom: '4px' }}>Latitude</label>
-                  <input
-                    type="text"
-                    value={formData.latitude}
-                    onChange={(e) => setFormData(prev => ({ ...prev, latitude: e.target.value }))}
-                    placeholder="e.g. 16.5062"
-                    style={{ width: '100%', padding: '8px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px' }}
-                  />
+              <div style={{ marginBottom: '16px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                  <label style={{ fontSize: '12px', fontWeight: '700', color: '#475569' }}>
+                    GPS Coordinates (Optional - for pin-point location)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleDetectGPS}
+                    disabled={detectingGps}
+                    style={{
+                      background: '#e0e7ff',
+                      color: '#4338ca',
+                      border: '1px solid #c7d2fe',
+                      padding: '2px 8px',
+                      borderRadius: '4px',
+                      fontSize: '11px',
+                      fontWeight: '700',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {detectingGps ? '⏳ Detecting GPS...' : '📍 Auto-Detect Current GPS'}
+                  </button>
                 </div>
-
-                <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: '#475569', display: 'block', marginBottom: '4px' }}>Longitude</label>
-                  <input
-                    type="text"
-                    value={formData.longitude}
-                    onChange={(e) => setFormData(prev => ({ ...prev, longitude: e.target.value }))}
-                    placeholder="e.g. 80.6480"
-                    style={{ width: '100%', padding: '8px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px' }}
-                  />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                  <div>
+                    <input
+                      type="text"
+                      value={formData.latitude}
+                      onChange={(e) => setFormData(prev => ({ ...prev, latitude: e.target.value }))}
+                      placeholder="Latitude (e.g. 16.5062)"
+                      style={{ width: '100%', padding: '8px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px' }}
+                    />
+                  </div>
+                  <div>
+                    <input
+                      type="text"
+                      value={formData.longitude}
+                      onChange={(e) => setFormData(prev => ({ ...prev, longitude: e.target.value }))}
+                      placeholder="Longitude (e.g. 80.6480)"
+                      style={{ width: '100%', padding: '8px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px' }}
+                    />
+                  </div>
                 </div>
               </div>
 

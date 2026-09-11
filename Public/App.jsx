@@ -418,7 +418,6 @@ function TallyDashboard() {
       <TallyBar
         connected={liveConnected}
         statusText={tallyStatusText}
-        company={tallyCompany}
         onForceRefresh={forceRefresh}
       />
 

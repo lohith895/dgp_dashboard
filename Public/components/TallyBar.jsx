@@ -1,6 +1,6 @@
 import React from 'react';
 
-export default function TallyBar({ connected, statusText, company, onForceRefresh }) {
+export default function TallyBar({ connected, statusText, onForceRefresh }) {
   const dotClass = connected ? 'tally-dot online' : 'tally-dot loading';
 
   return (
@@ -10,11 +10,6 @@ export default function TallyBar({ connected, statusText, company, onForceRefres
         <span id="tallyStatusText">{statusText}</span>
       </div>
       <div>
-        {company && String(company).trim().toUpperCase() !== 'CITY POLICE SERVICE STATION' && (
-          <span id="tallyCompany" style={{ marginRight: '15px', fontWeight: 600 }}>
-            {company}
-          </span>
-        )}
         <button onClick={onForceRefresh}>↻ Refresh Now</button>
       </div>
     </div>
