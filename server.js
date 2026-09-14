@@ -207,8 +207,8 @@ async function fetchFromTally(triggerSource = "periodic") {
             const nozzlesRaw = str(entry.NOZZLE || entry.NOZZLES || entry.NOZZLECOUNT || entry.DISPENSERS || entry.PUMPS);
             const capacityRaw = str(entry.CAPACITY || entry.TANKCAPACITY || entry.CAPACITYLITERS || entry.VOLUME || entry.QTY);
 
-            // Extract Opening Balance from entry if available
-            const obRaw = entry.OPENINGBALANCE || entry.OPENINGBAL || entry.OPENING_BALANCE || entry.OB;
+            // Extract Opening Balance from entry if available (handles all Tally TDL variations)
+            const obRaw = entry.OPENINGBALANCE || entry.OPENINGBAL || entry.OPENING_BALANCE || entry.OPENING || entry.OPENINGVALUE || entry.OB;
             const obDrRaw = entry.OBDR || entry.OPENINGBALANCEDR;
             const obCrRaw = entry.OBCR || entry.OPENINGBALANCECR;
             const isOpeningVoucher = (vchType && vchType.toLowerCase().includes("opening")) || (str(entry.ISOPENING) === "Yes");
@@ -253,15 +253,19 @@ async function fetchFromTally(triggerSource = "periodic") {
                 }
             }
 
-            // Extract Closing Stock from entry if available
-            const csRaw = entry.CLOSINGSTOCK || entry.CLOSINGSTOCKVALUE || entry.CLOSINGBALANCE || entry.STOCKVALUE;
-            const csQtyRaw = entry.CLOSINGQTY || entry.STOCKQTY || entry.CLOSINGSTOCKQTY;
+            // Extract Closing Stock from entry if available (handles all Tally TDL variations)
+            const csRaw = entry.CLOSINGSTOCK || entry.CLOSINGSTOCKVALUE || entry.CLOSINGBALANCE || entry.CLOSINGBAL || entry.CLOSING_BALANCE || entry.STOCKVALUE || entry.STOCKVAL || entry.INVENTORYVALUE || entry.CLOSINGVALUE;
+            const csQtyRaw = entry.CLOSINGQTY || entry.STOCKQTY || entry.CLOSINGSTOCKQTY || entry.QTY || entry.ACTUALQTY;
             const csUnitRaw = entry.STOCKUNIT || entry.UOM || entry.BASEUNITS;
 
-            if (csRaw !== undefined && csRaw !== null && csRaw !== "") {
-                const csVal = Math.abs(parseFloat(csRaw) || 0);
+            const isStockLedger = (mainGroup && (mainGroup.toLowerCase().includes("stock") || mainGroup.toLowerCase().includes("inventory"))) ||
+                                  (ledgerGroup && (ledgerGroup.toLowerCase().includes("stock") || ledgerGroup.toLowerCase().includes("inventory"))) ||
+                                  (assetType && (assetType.toLowerCase().includes("stock") || assetType.toLowerCase().includes("inventory")));
+
+            if ((csRaw !== undefined && csRaw !== null && csRaw !== "") || isStockLedger) {
+                const csVal = csRaw !== undefined ? Math.abs(parseFloat(csRaw) || 0) : Math.abs(amount || 0);
                 if (csVal > 0) {
-                    const csKey = `${unitName || ""}::${ledgerGroup || mainGroup || ""}::${ledgerName || ""}`;
+                    const csKey = `${unitName || ""}::${ledgerGroup || mainGroup || "Stock"}::${ledgerName || assetSubType || "Stock Item"}`;
                     if (!closingStockMap.has(csKey)) {
                         closingStockMap.set(csKey, {
                             u: unitName,
@@ -301,6 +305,53 @@ async function fetchFromTally(triggerSource = "periodic") {
                     nz: nozzlesRaw || null,
                     cap: capacityRaw || null
                 });
+            }
+        }
+
+        // Also check if COLLECTION has dedicated STOCKITEM or INVENTORY entries
+        const collection = data?.ENVELOPE?.BODY?.DATA?.COLLECTION;
+        const extraStockItems = collection?.STOCKITEM || collection?.INVENTORYENTRY || collection?.STOCKENTRY || [];
+        const extraStockList = Array.isArray(extraStockItems) ? extraStockItems : (extraStockItems ? [extraStockItems] : []);
+
+        for (const item of extraStockList) {
+            const uName = str(item.UNITNAME || item.UNIT);
+            const itemName = str(item.NAME || item.STOCKITEMNAME || item.STOCKITEM || item.ITEM);
+            const grp = str(item.PARENT || item.STOCKGROUP || "Stock-in-Hand");
+            const csVal = Math.abs(parseFloat(item.CLOSINGBALANCE || item.CLOSINGVALUE || item.CLOSINGSTOCK || item.BALANCE || item.AMOUNT) || 0);
+            const obVal = Math.abs(parseFloat(item.OPENINGBALANCE || item.OPENINGVALUE || item.OPENINGBAL || item.OB) || 0);
+            const qty = parseFloat(item.CLOSINGQTY || item.OPENINGQTY || item.QTY || item.ACTUALQTY) || 0;
+            const uom = str(item.BASEUNITS || item.UOM || item.STOCKUNIT || "Ltrs");
+
+            if (csVal > 0 && itemName) {
+                const csKey = `${uName}::${grp}::${itemName}`;
+                if (!closingStockMap.has(csKey)) {
+                    closingStockMap.set(csKey, {
+                        u: uName,
+                        mh: "Stock-in-Hand",
+                        sh: grp,
+                        lg: itemName,
+                        as: itemName,
+                        value: csVal,
+                        qty: qty,
+                        unit: uom
+                    });
+                }
+            }
+
+            if (obVal > 0 && itemName) {
+                const obKey = `${uName}::Current Assets::Stock::${itemName}`;
+                if (!openingBalancesMap.has(obKey)) {
+                    openingBalancesMap.set(obKey, {
+                        u: uName,
+                        cat: "Current Assets",
+                        mh: "Stock-in-Hand",
+                        sh: grp,
+                        lg: itemName,
+                        as: itemName,
+                        obDr: obVal,
+                        obCr: 0
+                    });
+                }
             }
         }
 

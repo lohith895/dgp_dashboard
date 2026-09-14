@@ -11,7 +11,8 @@ export default function DrilldownModal({
   getEffectiveOB,
   computeKPIs,
   rawData,
-  openingBalances
+  openingBalances,
+  closingStock = []
 }) {
   const [accountSearch, setAccountSearch] = useState('');
   const [history, setHistory] = useState([]);
@@ -307,39 +308,50 @@ export default function DrilldownModal({
     </div>
   );
 
-  // Helper for cash & bank sub-heads / ledgers detection
+  // Helper for cash, bank & stock detection directly from Tally record properties
   const getBalTypeData = (type) => {
-    const cashSubHeads = ["Cash-in-Hand", "Gnt Cash in Hand"];
-    const bankLedgers = ["Axis Bank", "Axis Bank(Rental Account)-5460", "SBI A/C 1230"];
-
     if (type === 'cash') {
-      return data.filter((r) => cashSubHeads.includes(r.sh) || (r.mh && r.mh.toLowerCase() === 'cash-in-hand'));
+      return data.filter((r) => {
+        const mh = (r.mh || '').toLowerCase();
+        const sh = (r.sh || '').toLowerCase();
+        const lg = (r.lg || '').toLowerCase();
+        return mh.includes('cash') || sh.includes('cash') || lg.includes('cash');
+      });
     }
     if (type === 'bank') {
-      return data.filter((r) => bankLedgers.includes(r.lg) || (r.sh && r.sh.toLowerCase().includes('bank')) || (r.mh && r.mh.toLowerCase() === 'bank accounts'));
+      return data.filter((r) => {
+        const mh = (r.mh || '').toLowerCase();
+        const sh = (r.sh || '').toLowerCase();
+        const lg = (r.lg || '').toLowerCase();
+        return mh.includes('bank') || sh.includes('bank') || lg.includes('bank') || ["sbi", "hdfc", "icici", "axis", "pnb", "canara", "bob"].some(b => lg.includes(b));
+      });
     }
     if (type === 'stock') {
       return data.filter((r) => {
         const mh = (r.mh || '').toLowerCase();
         const sh = (r.sh || '').toLowerCase();
-        return mh.includes('stock') || sh.includes('stock') || sh.includes('inventory') || mh.includes('inventory');
+        const lg = (r.lg || '').toLowerCase();
+        const as = (r.as || '').toLowerCase();
+        const at = (r.at || '').toLowerCase();
+        const cat = (r.cat || '').toLowerCase();
+        return mh.includes('stock') || sh.includes('stock') || sh.includes('inventory') || mh.includes('inventory') || lg.includes('stock') || lg.includes('inventory') || as.includes('stock') || as.includes('inventory') || at.includes('stock') || at.includes('inventory') || cat.includes('stock');
       });
     }
     return [];
   };
 
   const getBalTypeOB = (type) => {
-    const cashSubHeads = ["Cash-in-Hand", "Gnt Cash in Hand"];
-    const bankLedgers = ["Axis Bank", "Axis Bank(Rental Account)-5460", "SBI A/C 1230"];
     const effOB = getEffectiveOB ? getEffectiveOB() : [];
 
     return effOB.filter((ob) => {
       const mh = (ob.mh || '').toLowerCase();
       const sh = (ob.sh || '').toLowerCase();
       const lg = (ob.lg || '').toLowerCase();
-      if (type === 'cash') return cashSubHeads.includes(ob.sh) || mh === 'cash-in-hand';
-      if (type === 'bank') return bankLedgers.includes(ob.lg) || sh.includes('bank') || mh === 'bank accounts';
-      if (type === 'stock') return mh.includes('stock') || sh.includes('stock') || sh.includes('inventory') || mh.includes('inventory');
+      const as = (ob.as || '').toLowerCase();
+      const cat = (ob.cat || '').toLowerCase();
+      if (type === 'cash') return mh.includes('cash') || sh.includes('cash') || lg.includes('cash');
+      if (type === 'bank') return mh.includes('bank') || sh.includes('bank') || lg.includes('bank') || ["sbi", "hdfc", "icici", "axis", "pnb", "canara", "bob"].some(b => lg.includes(b));
+      if (type === 'stock') return mh.includes('stock') || sh.includes('stock') || sh.includes('inventory') || mh.includes('inventory') || lg.includes('stock') || lg.includes('inventory') || as.includes('stock') || as.includes('inventory') || cat.includes('stock');
       return false;
     });
   };
@@ -371,6 +383,20 @@ export default function DrilldownModal({
       const typeOBs = getBalTypeOB(balType);
 
       const unitsMap = {};
+
+      // If balType === 'stock', ensure all active units in data/rawData/closingStock are included
+      if (balType === 'stock') {
+        const allKnownUnits = new Set();
+        (rawData || []).forEach((r) => { if (r.u && String(r.u).trim().toUpperCase() !== "CITY POLICE SERVICE STATION") allKnownUnits.add(String(r.u).trim()); });
+        (data || []).forEach((r) => { if (r.u && String(r.u).trim().toUpperCase() !== "CITY POLICE SERVICE STATION") allKnownUnits.add(String(r.u).trim()); });
+        (closingStock || []).forEach((cs) => { if (cs.u && String(cs.u).trim().toUpperCase() !== "CITY POLICE SERVICE STATION") allKnownUnits.add(String(cs.u).trim()); });
+        (openingBalances || []).forEach((ob) => { if (ob.u && String(ob.u).trim().toUpperCase() !== "CITY POLICE SERVICE STATION") allKnownUnits.add(String(ob.u).trim()); });
+
+        allKnownUnits.forEach((uName) => {
+          unitsMap[uName] = { dr: 0, cr: 0, obDr: 0, obCr: 0, accts: new Set() };
+        });
+      }
+
       relevantData.forEach((r) => {
         const uKey = r.u || 'Unassigned Unit';
         if (!unitsMap[uKey]) unitsMap[uKey] = { dr: 0, cr: 0, obDr: 0, obCr: 0, accts: new Set() };
@@ -384,7 +410,17 @@ export default function DrilldownModal({
         if (!unitsMap[uKey]) unitsMap[uKey] = { dr: 0, cr: 0, obDr: 0, obCr: 0, accts: new Set() };
         unitsMap[uKey].obDr += ob.obDr || 0;
         unitsMap[uKey].obCr += ob.obCr || 0;
+        unitsMap[uKey].accts.add(ob.lg || 'Opening Stock');
       });
+
+      if (balType === 'stock' && Array.isArray(closingStock)) {
+        closingStock.forEach((cs) => {
+          const uKey = cs.u || 'Unassigned Unit';
+          if (!unitsMap[uKey]) unitsMap[uKey] = { dr: 0, cr: 0, obDr: 0, obCr: 0, accts: new Set() };
+          unitsMap[uKey].dr += (cs.value || 0);
+          unitsMap[uKey].accts.add(cs.lg || 'Closing Stock');
+        });
+      }
 
       let totalDr = 0, totalCr = 0, totalOB = 0;
       relevantData.forEach((r) => { totalDr += r.dr; totalCr += r.cr; });
@@ -495,7 +531,22 @@ export default function DrilldownModal({
         if (!assetsMap[aKey]) assetsMap[aKey] = { dr: 0, cr: 0, obDr: 0, obCr: 0, accts: new Set() };
         assetsMap[aKey].obDr += ob.obDr || 0;
         assetsMap[aKey].obCr += ob.obCr || 0;
+        assetsMap[aKey].accts.add(ob.lg || 'Opening Stock');
       });
+
+      if (balType === 'stock' && Array.isArray(closingStock)) {
+        const unitCS = closingStock.filter((cs) => (cs.u || 'Unassigned Unit') === unit);
+        unitCS.forEach((cs) => {
+          const aKey = cs.as || 'Stock & Inventory';
+          if (!assetsMap[aKey]) assetsMap[aKey] = { dr: 0, cr: 0, obDr: 0, obCr: 0, accts: new Set() };
+          assetsMap[aKey].dr += (cs.value || 0);
+          assetsMap[aKey].accts.add(cs.lg || 'Closing Stock');
+        });
+      }
+
+      if (balType === 'stock' && Object.keys(assetsMap).length === 0) {
+        assetsMap['Stock & Inventory'] = { dr: 0, cr: 0, obDr: 0, obCr: 0, accts: new Set(['Stock Account']) };
+      }
 
       let totalDr = 0, totalCr = 0, totalOB = 0;
       relevantData.forEach((r) => { totalDr += r.dr; totalCr += r.cr; });
@@ -605,7 +656,22 @@ export default function DrilldownModal({
         if (!acctMap[lgKey]) acctMap[lgKey] = { dr: 0, cr: 0, obDr: 0, obCr: 0, count: 0 };
         acctMap[lgKey].obDr += ob.obDr || 0;
         acctMap[lgKey].obCr += ob.obCr || 0;
+        acctMap[lgKey].count++;
       });
+
+      if (balType === 'stock' && Array.isArray(closingStock)) {
+        const unitCS = closingStock.filter((cs) => (cs.u || 'Unassigned Unit') === unit);
+        unitCS.forEach((cs) => {
+          const lgKey = cs.lg || 'Closing Stock';
+          if (!acctMap[lgKey]) acctMap[lgKey] = { dr: 0, cr: 0, obDr: 0, obCr: 0, count: 0 };
+          acctMap[lgKey].dr += (cs.value || 0);
+          acctMap[lgKey].count++;
+        });
+      }
+
+      if (balType === 'stock' && Object.keys(acctMap).length === 0) {
+        acctMap['Stock-in-Hand'] = { dr: 0, cr: 0, obDr: 0, obCr: 0, count: 0 };
+      }
 
       let totalDr = 0, totalCr = 0, totalOB = 0;
       relevantData.forEach((r) => { totalDr += r.dr; totalCr += r.cr; });

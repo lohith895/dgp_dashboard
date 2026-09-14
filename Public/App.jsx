@@ -28,12 +28,12 @@ function TallyDashboard() {
   const [unitModalShow, setUnitModalShow] = useState(false);
   const [fuelStationsShow, setFuelStationsShow] = useState(false);
 
-  // Data State
+  // Data State (Strictly dynamically populated from Tally DGPAPICollection)
   const [rawData, setRawData] = useState([]);
   const [openingBalances, setOpeningBalances] = useState([]);
   const [closingStock, setClosingStock] = useState([]);
-  const [bankLedgers, setBankLedgers] = useState(["Axis Bank", "Axis Bank(Rental Account)-5460", "SBI A/C 1230"]);
-  const [cashSubHeads, setCashSubHeads] = useState(["Cash-in-Hand", "Gnt Cash in Hand"]);
+  const [bankLedgers, setBankLedgers] = useState([]);
+  const [cashSubHeads, setCashSubHeads] = useState([]);
 
   // Server & Connection State
   const [liveConnected, setLiveConnected] = useState(false);
@@ -503,6 +503,7 @@ function TallyDashboard() {
         computeKPIs={computeKPIs}
         rawData={rawData}
         openingBalances={openingBalances}
+        closingStock={closingStock}
       />
 
       <AssetMasterModal
