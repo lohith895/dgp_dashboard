@@ -6,11 +6,24 @@ export default function CashBankBalances({
   cashSubHeads,
   bankLedgers,
   getBalTypeOB,
+  openingBalances = [],
+  closingStock = [],
+  filterUnit = 'All',
   onOpenBalanceDrilldown
 }) {
   const cashOBs = getBalTypeOB('cash');
   const bankOBs = getBalTypeOB('bank');
   const stockOBs = getBalTypeOB('stock');
+
+  const totalCashOB = cashOBs.reduce((acc, ob) => acc + ((ob.obDr || 0) - (ob.obCr || 0)), 0);
+  const totalBankOB = bankOBs.reduce((acc, ob) => acc + ((ob.obDr || 0) - (ob.obCr || 0)), 0);
+  const totalStockOB = stockOBs.reduce((acc, ob) => acc + ((ob.obDr || 0) - (ob.obCr || 0)), 0);
+
+  const relevantClosingStock = (closingStock || []).filter(cs => {
+    if (!filterUnit || filterUnit === 'All') return true;
+    return cs.u === filterUnit;
+  });
+  const totalClosingStockValue = relevantClosingStock.reduce((acc, cs) => acc + (cs.value || 0), 0);
 
   // 1. CASH IN HAND
   const cashAccounts = {};
@@ -79,8 +92,15 @@ export default function CashBankBalances({
     stockAccounts[key].dr += ob.obDr || 0;
     stockAccounts[key].cr += ob.obCr || 0;
   });
+  relevantClosingStock.forEach((cs) => {
+    const key = cs.lg || 'Closing Stock';
+    if (!stockAccounts[key]) stockAccounts[key] = { dr: 0, cr: 0 };
+    stockAccounts[key].dr += cs.value || 0;
+  });
+
   let totalStock = 0;
   Object.values(stockAccounts).forEach((a) => (totalStock += a.dr - a.cr));
+  const effectiveStockValue = totalStock !== 0 ? totalStock : totalClosingStockValue;
   const stockNames = Object.keys(stockAccounts).sort();
 
   return (
@@ -106,6 +126,11 @@ export default function CashBankBalances({
             <div className={`bal-total-value ${totalCash >= 0 ? 'pos' : 'neg'}`}>
               {fmtINR(totalCash)}
             </div>
+            {totalCashOB !== 0 && (
+              <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px', fontWeight: 500 }}>
+                DGP Opening Bal: <span style={{ color: totalCashOB >= 0 ? '#10b981' : '#ef4444', fontWeight: 600 }}>{fmtINR(totalCashOB)}</span>
+              </div>
+            )}
           </div>
           {cashNames.length > 0 && (
             <div className="bal-accounts-preview">
@@ -155,6 +180,11 @@ export default function CashBankBalances({
             <div className={`bal-total-value ${totalBank >= 0 ? 'pos' : 'neg'}`}>
               {fmtINR(totalBank)}
             </div>
+            {totalBankOB !== 0 && (
+              <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px', fontWeight: 500 }}>
+                DGP Opening Bal: <span style={{ color: totalBankOB >= 0 ? '#10b981' : '#ef4444', fontWeight: 600 }}>{fmtINR(totalBankOB)}</span>
+              </div>
+            )}
           </div>
           {bankNames.length > 0 && (
             <div className="bal-accounts-preview">
@@ -195,31 +225,45 @@ export default function CashBankBalances({
             <div>
               <div className="bal-title">Stock in Hand</div>
               <div className="bal-subtitle">
-                {stockNames.length} account{stockNames.length !== 1 ? 's' : ''}
+                {stockNames.length > 0 ? `${stockNames.length} account${stockNames.length !== 1 ? 's' : ''}` : 'Inventory & Stock Items'}
               </div>
             </div>
           </div>
-          {stockNames.length > 0 ? (
+          {stockNames.length > 0 || effectiveStockValue > 0 ? (
             <>
               <div className="bal-total">
                 <div className="bal-total-label">Total Value</div>
-                <div className={`bal-total-value ${totalStock >= 0 ? 'pos' : 'neg'}`}>
-                  {fmtINR(totalStock)}
+                <div className={`bal-total-value ${effectiveStockValue >= 0 ? 'pos' : 'neg'}`}>
+                  {fmtINR(effectiveStockValue)}
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1px', marginTop: '2px' }}>
+                  {totalStockOB !== 0 && (
+                    <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 500 }}>
+                      DGP Opening Bal: <span style={{ color: '#10b981', fontWeight: 600 }}>{fmtINR(totalStockOB)}</span>
+                    </div>
+                  )}
+                  {totalClosingStockValue > 0 && (
+                    <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 500 }}>
+                      DGP Closing Stock: <span style={{ color: '#3b82f6', fontWeight: 600 }}>{fmtINR(totalClosingStockValue)}</span>
+                    </div>
+                  )}
                 </div>
               </div>
-              <div className="bal-accounts-preview">
-                {stockNames.slice(0, 4).map((name) => {
-                  const bal = stockAccounts[name].dr - stockAccounts[name].cr;
-                  return (
-                    <div key={name} className="bal-acct-row">
-                      <span className="bal-acct-name">{name}</span>
-                      <span className={`bal-acct-amt ${bal >= 0 ? 'pos' : 'neg'}`}>
-                        {fmtINR(bal)}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
+              {stockNames.length > 0 && (
+                <div className="bal-accounts-preview">
+                  {stockNames.slice(0, 4).map((name) => {
+                    const bal = stockAccounts[name].dr - stockAccounts[name].cr;
+                    return (
+                      <div key={name} className="bal-acct-row">
+                        <span className="bal-acct-name">{name}</span>
+                        <span className={`bal-acct-amt ${bal >= 0 ? 'pos' : 'neg'}`}>
+                          {fmtINR(bal)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </>
           ) : (
             <>

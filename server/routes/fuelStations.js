@@ -11,16 +11,7 @@ const router = express.Router();
  */
 router.get("/", authenticate, async (req, res) => {
     try {
-        let filter = {};
-
-        if (req.user && req.user.accountType !== "admin" && req.user.role !== "admin") {
-            const unitName = req.user.unitName;
-            if (unitName) {
-                filter.unitName = unitName;
-            }
-        }
-
-        const stations = await FuelStation.find(filter).sort({ unitName: 1, assetName: 1, stationName: 1 });
+        const stations = await FuelStation.find({}).sort({ unitName: 1, assetName: 1, stationName: 1 });
         return res.json({
             success: true,
             stations

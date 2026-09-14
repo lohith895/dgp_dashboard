@@ -110,55 +110,28 @@ export default function AssetMasterModal({
     }
   }, [show, token]);
 
-  // Fetch all available units from backend & props when modal is open
+  // Sync unitOptions strictly from Tally units prop & user assigned unit (no extra API calls)
   useEffect(() => {
     if (!show) return;
 
-    let isMounted = true;
-    async function loadUnits() {
-      const set = new Set((units || []).filter(Boolean));
-      if (user?.unitName) set.add(user.unitName);
+    const set = new Set((units || []).filter(Boolean));
+    if (user?.unitName) set.add(user.unitName);
 
-      try {
-        const headers = { Authorization: `Bearer ${token}` };
-
-        // Try admin available units
-        try {
-          const res = await fetch('/api/admin/available-units', { headers });
-          if (res.ok) {
-            const data = await res.json();
-            if (data.success && Array.isArray(data.units)) {
-              data.units.forEach((u) => u && set.add(u));
-            }
-          }
-        } catch (e) {}
-
-        // Try existing saved assets
-        try {
-          const resAssets = await fetch('/api/assets', { headers });
-          if (resAssets.ok) {
-            const dataAssets = await resAssets.json();
-            if (dataAssets.success && Array.isArray(dataAssets.assets)) {
-              dataAssets.assets.forEach((a) => a.unitName && set.add(a.unitName));
-            }
-          }
-        } catch (e) {}
-
-        const fetchedList = Array.from(set).sort();
-        if (isMounted && fetchedList.length > 0) {
-          setUnitOptions(fetchedList);
-          if (!selectedUnit || !fetchedList.includes(selectedUnit)) {
-            setSelectedUnit(user?.unitName || fetchedList[0]);
-          }
-        }
-      } catch (err) {
-        console.error('Failed to load available units:', err);
+    const fetchedList = Array.from(set).sort();
+    if (fetchedList.length > 0) {
+      setUnitOptions(fetchedList);
+      if (!selectedUnit || !fetchedList.includes(selectedUnit)) {
+        setSelectedUnit(user?.unitName || fetchedList[0]);
       }
     }
+  }, [show, user, units]);
 
-    loadUnits();
-    return () => { isMounted = false; };
-  }, [show, token, user, units]);
+  // Filter saved asset records to strictly match current Tally units
+  const visibleSavedAssets = useMemo(() => {
+    if (!Array.isArray(savedAssets)) return [];
+    if (!Array.isArray(units) || units.length === 0) return savedAssets;
+    return savedAssets.filter((a) => units.includes(a.unitName));
+  }, [savedAssets, units]);
 
   // Sync selectedUnit when props or user state updates
   useEffect(() => {
@@ -1048,20 +1021,20 @@ export default function AssetMasterModal({
           <div style={{ marginTop: '32px', borderTop: '2px solid #e2e8f0', paddingTop: '20px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
               <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: '#1e293b' }}>
-                📋 Saved Asset Master Records ({savedAssets.length})
+                📋 Saved Asset Master Records ({visibleSavedAssets.length})
               </h3>
               <span style={{ fontSize: '12px', color: '#64748b' }}>
                 {isAdmin ? 'Showing all unit records' : `Showing records for ${user?.unitName || 'assigned unit'}`}
               </span>
             </div>
 
-            {savedAssets.length === 0 ? (
+            {visibleSavedAssets.length === 0 ? (
               <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '20px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
                 No master records saved yet. Fill in details above and click "Save Master Details".
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                {savedAssets.map((a) => (
+                {visibleSavedAssets.map((a) => (
                   <div
                     key={a._id}
                     style={{

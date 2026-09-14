@@ -475,15 +475,11 @@ export default function FuelStationsModal({
     notes: ''
   });
 
-  // Extract all available Units directly from Tally rawData or units prop
+  // Extract all available Units directly from user context, units prop, or dbFuelStations
   const availableUnits = useMemo(() => {
     const set = new Set();
-    if (Array.isArray(rawData) && rawData.length > 0) {
-      rawData.forEach(r => {
-        if (r.u && String(r.u).trim() && String(r.u).toUpperCase() !== "CITY POLICE SERVICE STATION") {
-          set.add(String(r.u).trim());
-        }
-      });
+    if (user?.unitName && String(user.unitName).trim() && String(user.unitName).toUpperCase() !== "CITY POLICE SERVICE STATION") {
+      set.add(String(user.unitName).trim());
     }
     if (Array.isArray(units) && units.length > 0) {
       units.forEach(u => {
@@ -500,146 +496,13 @@ export default function FuelStationsModal({
       });
     }
     return Array.from(set).sort();
-  }, [rawData, units, dbFuelStations]);
+  }, [units, dbFuelStations, user?.unitName]);
 
-  // Combine All Fuel Stations (From Tally rawData + Saved DB Records)
+  // Fuel Stations originate strictly from DB records (decoupled from Tally raw data)
   const allStations = useMemo(() => {
-    const list = [];
-    const setKeys = new Set();
-
-    // 1. Extract stations directly from Tally rawData
-    if (Array.isArray(rawData) && rawData.length > 0) {
-      const tallyAssetMap = new Map();
-
-      rawData.forEach(r => {
-        const uName = (r.u || '').trim();
-        if (!uName || uName.toUpperCase() === "CITY POLICE SERVICE STATION") return;
-
-        const assetSub = (r.as || '').trim();
-        const assetLoc = (r.l || '').trim();
-        const assetType = (r.at || '').trim();
-        const ledgerName = (r.lg || '').trim();
-        const subHead = (r.sh || '').trim();
-        const mainHead = (r.mh || '').trim();
-        const narration = (r.di || '').trim();
-        const companyName = (r.c || '').trim();
-
-        // Check across ALL fields for brand detection
-        const matchedBrand = detectBrandFromTexts(assetSub, ledgerName, assetLoc, assetType, subHead, narration, mainHead, companyName);
-        const isFuel = matchedBrand || isFuelRelatedText(assetSub, ledgerName, assetLoc, assetType, subHead, narration, mainHead);
-
-        if (isFuel) {
-          const finalBrand = matchedBrand || 'HPCL';
-          const stationDisplayName = assetSub || ledgerName || `${finalBrand} Station`;
-          const key = `${uName}::${finalBrand}::${stationDisplayName}`;
-
-          const distCoords = getDistrictCoordinates(uName);
-          const districtName = distCoords ? distCoords.name : uName;
-
-          // Check if Tally row has nozzles/capacity in direct fields or text
-          let tallyNozzles = null;
-          let tallyCapacity = null;
-          if (r.nz) tallyNozzles = parseInt(r.nz, 10) || null;
-          if (r.cap) tallyCapacity = parseFloat(r.cap) || null;
-
-          const extracted = extractTallyPumpAndCapacity(narration, assetSub, assetLoc, ledgerName, assetType, subHead);
-          if (!tallyNozzles && extracted.nozzles) tallyNozzles = extracted.nozzles;
-          if (!tallyCapacity && extracted.capacity) tallyCapacity = extracted.capacity;
-
-          // Build clean, non-duplicate address (e.g. "Dargah, Ananthapur District, Andhra Pradesh")
-          const addrParts = [];
-          if (assetLoc && assetLoc.toLowerCase() !== uName.toLowerCase() && assetLoc.toLowerCase() !== districtName.toLowerCase()) {
-            addrParts.push(assetLoc);
-          }
-          if (assetSub && assetSub.toLowerCase() !== uName.toLowerCase() && assetSub.toLowerCase() !== districtName.toLowerCase() && !addrParts.includes(assetSub)) {
-            addrParts.push(assetSub);
-          }
-          addrParts.push(uName);
-          addrParts.push('Andhra Pradesh');
-          const cleanAddress = addrParts.join(', ');
-
-          if (!tallyAssetMap.has(key)) {
-            tallyAssetMap.set(key, {
-              uName,
-              brandName: finalBrand,
-              stationName: stationDisplayName,
-              assetName: stationDisplayName,
-              address: cleanAddress,
-              latitude: distCoords ? String(distCoords.lat) : '',
-              longitude: distCoords ? String(distCoords.lng) : '',
-              nozzlesCount: tallyNozzles || null,
-              capacityLiters: tallyCapacity || null,
-              ledgerName,
-              subHead,
-              txnCount: 1,
-              totalDr: r.dr || 0,
-              totalCr: r.cr || 0,
-              latestDate: r.d || ''
-            });
-          } else {
-            const existing = tallyAssetMap.get(key);
-            existing.txnCount += 1;
-            existing.totalDr += (r.dr || 0);
-            existing.totalCr += (r.cr || 0);
-            if (!existing.nozzlesCount && tallyNozzles) existing.nozzlesCount = tallyNozzles;
-            if (!existing.capacityLiters && tallyCapacity) existing.capacityLiters = tallyCapacity;
-            if (r.d && (!existing.latestDate || r.d > existing.latestDate)) {
-              existing.latestDate = r.d;
-            }
-          }
-        }
-      });
-
-      // Populate Tally assets into stations
-      tallyAssetMap.forEach((item) => {
-        const bName = item.brandName;
-        const idStr = `tally-${bName}-${item.uName}-${item.stationName}`.replace(/\s+/g, '-');
-        if (!setKeys.has(idStr)) {
-          setKeys.add(idStr);
-          list.push({
-            id: idStr,
-            brandName: bName,
-            unitName: item.uName,
-            assetName: item.assetName,
-            stationName: item.stationName.includes(bName) ? item.stationName : `${bName} - ${item.stationName}`,
-            stationCode: `TALLY-${bName.slice(0, 3).toUpperCase()}-${item.uName.slice(0, 3).toUpperCase()}`,
-            stationType: 'Retail Outlet (RO)',
-            fuelTypes: bName.includes('Gas') ? ['CNG'] : bName === 'Jio' ? ['EV Fast Charging (120kW)', 'Petrol (MS)', 'Diesel (HSD)'] : ['Petrol (MS)', 'Diesel (HSD)'],
-            nozzlesCount: item.nozzlesCount || null,
-            capacityLiters: item.capacityLiters || null,
-            dealerName: `Tally Registered Asset`,
-            licenseNumber: `TALLY-${item.uName.slice(0, 3).toUpperCase()}-001`,
-            status: 'Active',
-            latitude: item.latitude || '',
-            longitude: item.longitude || '',
-            address: item.address,
-            notes: `Synced from Tally Prime (${item.txnCount} transactions, Volume ₹${(item.totalDr + item.totalCr).toLocaleString('en-IN')})`,
-            txnCount: item.txnCount,
-            totalTurnover: item.totalDr + item.totalCr,
-            isTallySynced: true
-          });
-        }
-      });
-    }
-
-    // 2. Merge DB Saved Fuel Stations
-    if (Array.isArray(dbFuelStations)) {
-      dbFuelStations.forEach(dbItem => {
-        const matchIdx = list.findIndex(s => 
-          (s._id && dbItem._id && String(s._id) === String(dbItem._id)) ||
-          (s.id && dbItem.id && s.id === dbItem.id) ||
-          (s.brandName === dbItem.brandName && s.unitName === dbItem.unitName && s.stationName === dbItem.stationName)
-        );
-        if (matchIdx >= 0) {
-          list[matchIdx] = { ...list[matchIdx], ...dbItem, isDbSaved: true };
-        } else {
-          list.push({ ...dbItem, isDbSaved: true });
-        }
-      });
-    }
-
-    return list;
-  }, [rawData, dbFuelStations]);
+    if (!Array.isArray(dbFuelStations)) return [];
+    return dbFuelStations.map(dbItem => ({ ...dbItem, isDbSaved: true }));
+  }, [dbFuelStations]);
 
   // Load Saved Fuel Stations from API
   async function fetchDbFuelStations() {
@@ -798,7 +661,8 @@ export default function FuelStationsModal({
   // Open Form Modal for Adding Station
   const handleOpenAddForm = (preBrand = selectedBrand?.name, preUnit = selectedUnit) => {
     const targetBrand = preBrand || 'HPCL';
-    const targetUnit = preUnit || availableUnits[0] || (units.length > 0 ? units[0] : 'NTR Dist');
+    const defaultUserUnit = user?.unitName || availableUnits[0] || (units.length > 0 ? units[0] : 'NTR Dist');
+    const targetUnit = preUnit || defaultUserUnit;
     setEditStationId(null);
     setFormData({
       brandName: targetBrand,

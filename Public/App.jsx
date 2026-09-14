@@ -31,6 +31,7 @@ function TallyDashboard() {
   // Data State
   const [rawData, setRawData] = useState([]);
   const [openingBalances, setOpeningBalances] = useState([]);
+  const [closingStock, setClosingStock] = useState([]);
   const [bankLedgers, setBankLedgers] = useState(["Axis Bank", "Axis Bank(Rental Account)-5460", "SBI A/C 1230"]);
   const [cashSubHeads, setCashSubHeads] = useState(["Cash-in-Hand", "Gnt Cash in Hand"]);
 
@@ -153,6 +154,7 @@ function TallyDashboard() {
           setRawData(liveData.rows);
           setLastModTime(liveData.modTime);
           if (liveData.openingBalances) setOpeningBalances(liveData.openingBalances);
+          if (liveData.closingStock) setClosingStock(liveData.closingStock);
           if (liveData.meta) {
             if (liveData.meta.bankLedgers) setBankLedgers(liveData.meta.bankLedgers);
             if (liveData.meta.cashSubHeads) setCashSubHeads(liveData.meta.cashSubHeads);
@@ -469,6 +471,9 @@ function TallyDashboard() {
           cashSubHeads={cashSubHeads}
           bankLedgers={bankLedgers}
           getBalTypeOB={getBalTypeOB}
+          openingBalances={openingBalances}
+          closingStock={closingStock}
+          filterUnit={filterUnit}
           onOpenBalanceDrilldown={handleOpenBalanceDrilldown}
         />
 

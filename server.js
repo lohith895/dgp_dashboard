@@ -157,6 +157,8 @@ async function fetchFromTally(triggerSource = "periodic") {
         const cashSubHeads = new Set();
         const units = new Set();
         const dates = new Set();
+        const openingBalancesMap = new Map();
+        const closingStockMap = new Map();
 
         for (const entry of entryList) {
             const unitName = str(entry.UNITNAME);
@@ -205,33 +207,112 @@ async function fetchFromTally(triggerSource = "periodic") {
             const nozzlesRaw = str(entry.NOZZLE || entry.NOZZLES || entry.NOZZLECOUNT || entry.DISPENSERS || entry.PUMPS);
             const capacityRaw = str(entry.CAPACITY || entry.TANKCAPACITY || entry.CAPACITYLITERS || entry.VOLUME || entry.QTY);
 
-            rows.push({
-                u: unitName,
-                c: companyName,
-                at: assetType,
-                as: assetSubType,
-                l: assetLocation,
-                d: dateFormatted,
-                mh: mainGroup,
-                sh: ledgerGroup,
-                lg: ledgerName,
-                vt: vchType,
-                vn: vchNo,
-                di: narration,
-                dr: dr,
-                cr: cr,
-                cat: cat,
-                nz: nozzlesRaw || null,
-                cap: capacityRaw || null
-            });
+            // Extract Opening Balance from entry if available
+            const obRaw = entry.OPENINGBALANCE || entry.OPENINGBAL || entry.OPENING_BALANCE || entry.OB;
+            const obDrRaw = entry.OBDR || entry.OPENINGBALANCEDR;
+            const obCrRaw = entry.OBCR || entry.OPENINGBALANCECR;
+            const isOpeningVoucher = (vchType && vchType.toLowerCase().includes("opening")) || (str(entry.ISOPENING) === "Yes");
+
+            if (obRaw !== undefined || obDrRaw !== undefined || obCrRaw !== undefined || isOpeningVoucher) {
+                let obDr = 0;
+                let obCr = 0;
+                if (obDrRaw || obCrRaw) {
+                    obDr = parseFloat(obDrRaw) || 0;
+                    obCr = parseFloat(obCrRaw) || 0;
+                } else if (obRaw !== undefined && obRaw !== null && obRaw !== "") {
+                    const obVal = parseFloat(obRaw) || 0;
+                    const obDeemedPos = str(entry.ISOPENINGDEEMEDPOSITIVE || entry.ISDEEMEDPOSITIVE);
+                    if (obDeemedPos === "Yes" || obVal > 0) {
+                        obDr = Math.abs(obVal);
+                    } else {
+                        obCr = Math.abs(obVal);
+                    }
+                } else if (isOpeningVoucher) {
+                    obDr = dr;
+                    obCr = cr;
+                }
+
+                if (obDr > 0 || obCr > 0) {
+                    const obKey = `${unitName || ""}::${cat || ""}::${ledgerGroup || ""}::${ledgerName || ""}`;
+                    if (!openingBalancesMap.has(obKey)) {
+                        openingBalancesMap.set(obKey, {
+                            u: unitName,
+                            cat: cat,
+                            mh: mainGroup,
+                            sh: ledgerGroup,
+                            lg: ledgerName,
+                            as: assetSubType,
+                            obDr: obDr,
+                            obCr: obCr
+                        });
+                    } else {
+                        const existing = openingBalancesMap.get(obKey);
+                        existing.obDr += obDr;
+                        existing.obCr += obCr;
+                    }
+                }
+            }
+
+            // Extract Closing Stock from entry if available
+            const csRaw = entry.CLOSINGSTOCK || entry.CLOSINGSTOCKVALUE || entry.CLOSINGBALANCE || entry.STOCKVALUE;
+            const csQtyRaw = entry.CLOSINGQTY || entry.STOCKQTY || entry.CLOSINGSTOCKQTY;
+            const csUnitRaw = entry.STOCKUNIT || entry.UOM || entry.BASEUNITS;
+
+            if (csRaw !== undefined && csRaw !== null && csRaw !== "") {
+                const csVal = Math.abs(parseFloat(csRaw) || 0);
+                if (csVal > 0) {
+                    const csKey = `${unitName || ""}::${ledgerGroup || mainGroup || ""}::${ledgerName || ""}`;
+                    if (!closingStockMap.has(csKey)) {
+                        closingStockMap.set(csKey, {
+                            u: unitName,
+                            mh: mainGroup || "Stock-in-Hand",
+                            sh: ledgerGroup || "Stock",
+                            lg: ledgerName || assetSubType || "Stock Item",
+                            as: assetSubType,
+                            value: csVal,
+                            qty: parseFloat(csQtyRaw) || 0,
+                            unit: str(csUnitRaw) || "Ltrs"
+                        });
+                    } else {
+                        const existing = closingStockMap.get(csKey);
+                        existing.value += csVal;
+                        if (csQtyRaw) existing.qty += (parseFloat(csQtyRaw) || 0);
+                    }
+                }
+            }
+
+            if (!isOpeningVoucher) {
+                rows.push({
+                    u: unitName,
+                    c: companyName,
+                    at: assetType,
+                    as: assetSubType,
+                    l: assetLocation,
+                    d: dateFormatted,
+                    mh: mainGroup,
+                    sh: ledgerGroup,
+                    lg: ledgerName,
+                    vt: vchType,
+                    vn: vchNo,
+                    di: narration,
+                    dr: dr,
+                    cr: cr,
+                    cat: cat,
+                    nz: nozzlesRaw || null,
+                    cap: capacityRaw || null
+                });
+            }
         }
 
+        const openingBalancesList = Array.from(openingBalancesMap.values());
+        const closingStockList = Array.from(closingStockMap.values());
         const sortedDates = [...dates].sort();
 
         // Build cached data in the format the dashboard expects
         cachedData = {
             rows: rows,
-            openingBalances: [],
+            openingBalances: openingBalancesList,
+            closingStock: closingStockList,
             meta: {
                 units: [...units].sort(),
                 activities: [],
@@ -241,6 +322,8 @@ async function fetchFromTally(triggerSource = "periodic") {
                     ? [sortedDates[0], sortedDates[sortedDates.length - 1]]
                     : [],
                 totalRows: rows.length,
+                totalOpeningBalances: openingBalancesList.length,
+                totalClosingStock: closingStockList.length,
                 parsedAt: new Date().toISOString(),
                 dataSource: "tally",
                 tallyCompany: tallyCompany
@@ -438,6 +521,18 @@ app.get("/api/data", authenticate, async (req, res) => {
             return allowedTallyUnitNames.has(rowUnit);
         });
 
+        const filteredOB = (cachedData.openingBalances || []).filter(ob => {
+            if (allowedTallyUnitNames.size === 0) return true;
+            const obUnit = String(ob.u || "").trim().toLowerCase();
+            return allowedTallyUnitNames.has(obUnit);
+        });
+
+        const filteredClosingStock = (cachedData.closingStock || []).filter(cs => {
+            if (allowedTallyUnitNames.size === 0) return true;
+            const csUnit = String(cs.u || "").trim().toLowerCase();
+            return allowedTallyUnitNames.has(csUnit);
+        });
+
         // -------------------------------------------------
         // Build metadata for filtered dataset
         // -------------------------------------------------
@@ -462,6 +557,8 @@ app.get("/api/data", authenticate, async (req, res) => {
             ...cachedData,
 
             rows: filteredRows,
+            openingBalances: filteredOB,
+            closingStock: filteredClosingStock,
 
             meta: {
                 ...cachedData.meta,
@@ -476,7 +573,9 @@ app.get("/api/data", authenticate, async (req, res) => {
                         ]
                         : [],
 
-                totalRows: filteredRows.length
+                totalRows: filteredRows.length,
+                totalOpeningBalances: filteredOB.length,
+                totalClosingStock: filteredClosingStock.length
             },
 
             accessScope: {
