@@ -1155,12 +1155,77 @@ export default function DrilldownModal({
         const itemQty = stockItem.qty || 0;
         const itemRate = stockItem.rate || (itemQty > 0 ? ((stockItem.value || stockItem.val || 0) / itemQty) : 0);
         const itemVal = stockItem.value || stockItem.val || (itemQty * itemRate);
-        const itemUom = stockItem.unit || stockItem.uom || 'Ltrs';
-        const itemLocation = stockItem.l || stockItem.location || '-';
-        const itemGroup = stockItem.sh || stockItem.stockGroup || stockItem.group || '-';
-        const itemAssetType = stockItem.at || stockItem.assetType || '-';
-        const itemAssetSubType = stockItem.as || stockItem.assetSubType || '-';
-        let runBal = 0;
+        const itemUom = stockItem.unit || stockItem.uom || 'ltr';
+        const itemLocation = stockItem.l || stockItem.location || unit || '-';
+        const itemGroup = stockItem.sh || stockItem.stockGroup || stockItem.group || 'Stock';
+        const itemAssetType = stockItem.at || stockItem.assetType || asset || 'Fuel Station';
+        const itemAssetSubType = stockItem.as || stockItem.assetSubType || asset || 'Fuel Station';
+
+        const opQty = stockItem.opQty || 0;
+        const opRate = stockItem.opRate || (opQty > 0 ? (stockItem.opVal / opQty) : 0);
+        const opVal = stockItem.opVal || 0;
+
+        // Collect matching transactions for this unit & stock item / asset
+        const unitData = (data || []).filter(
+          (r) => (r.u || r.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase()
+        );
+
+        // 1. Exact ledger match
+        let itemTxns = unitData.filter(
+          (r) => (r.lg || '').trim().toLowerCase() === (ledgerName || '').trim().toLowerCase()
+        );
+
+        // 2. Keyword match if exact ledger match is empty
+        if (itemTxns.length === 0) {
+          const cleanItem = (ledgerName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+          const isPetrol = cleanItem.includes('petrol') || cleanItem.includes('ms');
+          const isDiesel = cleanItem.includes('diesel') || cleanItem.includes('hsd');
+
+          itemTxns = unitData.filter((r) => {
+            const rLg = (r.lg || '').toLowerCase();
+            const rAs = (r.as || '').toLowerCase();
+            const rDi = (r.di || '').toLowerCase();
+            const assetMatch = (asset || '').toLowerCase() === rAs;
+
+            if (isPetrol && (rLg.includes('petrol') || rLg.includes('ms') || rDi.includes('petrol') || rDi.includes('ms'))) return true;
+            if (isDiesel && (rLg.includes('diesel') || rLg.includes('hsd') || rDi.includes('diesel') || rDi.includes('hsd'))) return true;
+            if (assetMatch && (r.sh || '').toLowerCase().includes('stock')) return true;
+            return false;
+          });
+        }
+
+        // 3. Fallback to all unit asset category transactions if still empty
+        if (itemTxns.length === 0 && asset) {
+          itemTxns = unitData.filter(
+            (r) => (r.as || '').trim().toLowerCase() === (asset || '').trim().toLowerCase()
+          );
+        }
+
+        const sortedTxns = applySort(
+          itemTxns.filter((r) => {
+            if (!accountSearch) return true;
+            const searchLower = accountSearch.toLowerCase();
+            return (
+              (r.d && r.d.includes(searchLower)) ||
+              (r.vt && r.vt.toLowerCase().includes(searchLower)) ||
+              (r.vn && String(r.vn).toLowerCase().includes(searchLower)) ||
+              (r.lg && r.lg.toLowerCase().includes(searchLower)) ||
+              (r.di && r.di.toLowerCase().includes(searchLower))
+            );
+          }),
+          'd',
+          true,
+          ['dr', 'cr'],
+          ['d']
+        );
+
+        let totalInflow = 0, totalOutflow = 0;
+        sortedTxns.forEach((r) => {
+          totalInflow += r.dr || 0;
+          totalOutflow += r.cr || 0;
+        });
+
+        let runBal = opVal;
 
         return (
           <div>
@@ -1168,34 +1233,35 @@ export default function DrilldownModal({
               ← Back to Stock Items
             </button>
 
+            {/* Summary Cards */}
             <div className="dd-summary">
               <div className="dd-summary-card">
                 <div className="dd-sum-label">Stock Item</div>
-                <div className="dd-sum-val" style={{ fontSize: '14px', color: '#1e293b' }}>{ledgerName}</div>
+                <div className="dd-sum-val" style={{ fontSize: '15px', color: '#1e293b' }}>{ledgerName}</div>
               </div>
               <div className="dd-summary-card">
                 <div className="dd-sum-label">Closing Stock Quantity</div>
                 <div className="dd-sum-val" style={{ color: '#059669' }}>
-                  {itemQty > 0 ? fmtQty(itemQty, itemUom) : '-'}
+                  {itemQty > 0 ? fmtQty(itemQty, itemUom) : (opQty > 0 ? fmtQty(opQty, itemUom) : '-')}
                 </div>
               </div>
               <div className="dd-summary-card">
                 <div className="dd-sum-label">Closing Stock Rate</div>
                 <div className="dd-sum-val" style={{ color: '#6366f1' }}>
-                  {itemRate > 0 ? fmtINR(itemRate) : '-'}
+                  {itemRate > 0 ? fmtINR(itemRate) : (opRate > 0 ? fmtINR(opRate) : '-')}
                 </div>
               </div>
               <div className="dd-summary-card">
                 <div className="dd-sum-label">Closing Value</div>
-                <div className={`dd-sum-val ${itemVal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>
-                  {fmtINR(itemVal)}
+                <div className={`dd-sum-val ${(itemVal || opVal) >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>
+                  {fmtINR(itemVal || opVal)}
                 </div>
               </div>
             </div>
 
-            {/* Item Specifications Card */}
+            {/* Stock Item Specifications Card */}
             <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '14px 18px', marginBottom: '16px' }}>
-              <div style={{ fontWeight: 600, fontSize: '13px', color: '#334155', marginBottom: '10px' }}>📦 Stock Item Specifications</div>
+              <div style={{ fontWeight: 600, fontSize: '13px', color: '#334155', marginBottom: '10px' }}>📦 Stock Item Specifications &amp; Location</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', fontSize: '12px' }}>
                 <div><span style={{ color: '#64748b' }}>Unit:</span> <strong>{unit}</strong></div>
                 <div><span style={{ color: '#64748b' }}>Asset Group:</span> <strong>{asset || itemAssetSubType}</strong></div>
@@ -1206,45 +1272,105 @@ export default function DrilldownModal({
               </div>
             </div>
 
+            {/* Inventory Balance Summary Card */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', marginBottom: '16px' }}>
+              <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '8px', padding: '12px 16px' }}>
+                <div style={{ fontSize: '11px', fontWeight: 600, color: '#166534', textTransform: 'uppercase' }}>Opening Stock</div>
+                <div style={{ fontSize: '16px', fontWeight: 700, color: '#15803d', marginTop: '4px' }}>
+                  {fmtINR(opVal)}
+                </div>
+                <div style={{ fontSize: '12px', color: '#166534', marginTop: '2px' }}>
+                  Qty: {fmtQty(opQty, itemUom)} {opRate > 0 ? `@ ${fmtINR(opRate)}` : ''}
+                </div>
+              </div>
+
+              <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '8px', padding: '12px 16px' }}>
+                <div style={{ fontSize: '11px', fontWeight: 600, color: '#1e40af', textTransform: 'uppercase' }}>Period Inflow / Debit</div>
+                <div style={{ fontSize: '16px', fontWeight: 700, color: '#2563eb', marginTop: '4px' }}>
+                  {fmtINR(totalInflow)}
+                </div>
+                <div style={{ fontSize: '12px', color: '#1e40af', marginTop: '2px' }}>
+                  {sortedTxns.filter(r => r.dr > 0).length} Inflow transactions
+                </div>
+              </div>
+
+              <div style={{ background: '#fff1f2', border: '1px solid #fecdd3', borderRadius: '8px', padding: '12px 16px' }}>
+                <div style={{ fontSize: '11px', fontWeight: 600, color: '#9f1239', textTransform: 'uppercase' }}>Period Outflow / Credit</div>
+                <div style={{ fontSize: '16px', fontWeight: 700, color: '#e11d48', marginTop: '4px' }}>
+                  {fmtINR(totalOutflow)}
+                </div>
+                <div style={{ fontSize: '12px', color: '#9f1239', marginTop: '2px' }}>
+                  {sortedTxns.filter(r => r.cr > 0).length} Outflow transactions
+                </div>
+              </div>
+
+              <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '12px 16px' }}>
+                <div style={{ fontSize: '11px', fontWeight: 600, color: '#334155', textTransform: 'uppercase' }}>Closing Stock</div>
+                <div style={{ fontSize: '16px', fontWeight: 700, color: '#0f172a', marginTop: '4px' }}>
+                  {fmtINR(itemVal || opVal)}
+                </div>
+                <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
+                  Qty: {fmtQty(itemQty || opQty, itemUom)} {itemRate > 0 ? `@ ${fmtINR(itemRate)}` : ''}
+                </div>
+              </div>
+            </div>
+
             {renderExportToolbar(`${ledgerName} - Stock Transactions / Specifications`, 'ddBalTxnTable')}
 
-            {relevantTxns.length > 0 ? (
-              <table className="dd-txn-table" id="ddBalTxnTable">
-                <thead>
-                  <tr>
-                    <th onClick={() => handleSort('d')} className={getSortClass('d')}>Date</th>
-                    <th onClick={() => handleSort('u')} className={getSortClass('u')}>Unit</th>
-                    <th onClick={() => handleSort('as')} className={getSortClass('as')}>Asset</th>
-                    <th onClick={() => handleSort('vt')} className={getSortClass('vt')}>Voucher Type</th>
-                    <th onClick={() => handleSort('mh')} className={getSortClass('mh')}>Main Head</th>
-                    <th onClick={() => handleSort('dr', false)} className={getSortClass('dr')} style={{ textAlign: 'right' }}>Debit (₹)</th>
-                    <th onClick={() => handleSort('cr', false)} className={getSortClass('cr')} style={{ textAlign: 'right' }}>Credit (₹)</th>
-                    <th style={{ textAlign: 'right' }}>Running Bal (₹)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {relevantTxns.map((r, i) => {
-                    runBal += r.dr - r.cr;
-                    return (
-                      <tr key={i}>
-                        <td>{formatDate(r.d)}</td>
-                        <td>{r.u}</td>
-                        <td>{r.as || '-'}</td>
-                        <td>{r.vt}</td>
-                        <td style={{ fontSize: '11px', color: '#64748b' }}>{r.mh}</td>
-                        <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
-                        <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
-                        <td style={{ textAlign: 'right', fontWeight: 700, color: runBal >= 0 ? '#059669' : '#dc2626' }}>
-                          {fmtINR(runBal)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <input
+              type="text"
+              className="dd-search"
+              placeholder="Search transactions by date, voucher type, particulars..."
+              value={accountSearch}
+              onChange={(e) => setAccountSearch(e.target.value)}
+            />
+
+            <div className="dd-row-count">{sortedTxns.length} transactions recorded</div>
+
+            {sortedTxns.length > 0 ? (
+              <div className="dd-table-container">
+                <table className="dd-txn-table" id="ddBalTxnTable">
+                  <thead>
+                    <tr>
+                      <th onClick={() => handleSort('d')} className={getSortClass('d')}>Date</th>
+                      <th onClick={() => handleSort('vt')} className={getSortClass('vt')}>Voucher Type</th>
+                      <th onClick={() => handleSort('vn')} className={getSortClass('vn')}>Vch No</th>
+                      <th onClick={() => handleSort('lg')} className={getSortClass('lg')}>Particulars / Ledger</th>
+                      <th onClick={() => handleSort('mh')} className={getSortClass('mh')}>Main Head</th>
+                      <th onClick={() => handleSort('dr', false)} className={getSortClass('dr')} style={{ textAlign: 'right' }}>Inward / Debit (₹)</th>
+                      <th onClick={() => handleSort('cr', false)} className={getSortClass('cr')} style={{ textAlign: 'right' }}>Outward / Credit (₹)</th>
+                      <th style={{ textAlign: 'right' }}>Running Bal (₹)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sortedTxns.map((r, i) => {
+                      runBal += (r.dr || 0) - (r.cr || 0);
+                      return (
+                        <tr key={i}>
+                          <td>{formatDate(r.d)}</td>
+                          <td><span className="badge" style={{ background: '#f1f5f9', color: '#475569', fontSize: '11px', padding: '2px 6px', borderRadius: '4px' }}>{r.vt || 'Voucher'}</span></td>
+                          <td>{r.vn || '-'}</td>
+                          <td className="acct-name">
+                            {r.lg || ledgerName}
+                            {r.di ? <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>{r.di}</div> : null}
+                          </td>
+                          <td style={{ fontSize: '11px', color: '#64748b' }}>{r.mh || '-'}</td>
+                          <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
+                          <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
+                          <td style={{ textAlign: 'right', fontWeight: 700 }} className={runBal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                            {fmtINR(runBal)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             ) : (
-              <div style={{ textAlign: 'center', padding: '24px', color: '#64748b', fontSize: '13px', background: '#f8fafc', borderRadius: '6px', border: '1px dashed #cbd5e1' }}>
-                ✓ Closing Stock synchronized from Tally DGP Closing Stock Collection.
+              <div style={{ textAlign: 'center', padding: '32px 20px', color: '#64748b', fontSize: '13px', background: '#f8fafc', borderRadius: '8px', border: '1px dashed #cbd5e1' }}>
+                <div style={{ fontSize: '24px', marginBottom: '8px' }}>📦</div>
+                <div style={{ fontWeight: 600, color: '#334155', marginBottom: '4px' }}>Inventory Position Synchronized from Tally Prime</div>
+                <div>No individual daybook journal vouchers recorded for <strong>{ledgerName}</strong> in the selected period. Closing stock is tracked directly via Tally Prime Stock Collection.</div>
               </div>
             )}
           </div>
@@ -4263,7 +4389,15 @@ export default function DrilldownModal({
     }
     if (type === 'balAccountTxns') {
       const titles = { cash: 'Cash in Hand', bank: 'Bank Balances', stock: 'Stock in Hand' };
-      return <><span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> → <span onClick={() => pushState({ type: 'balance', balType })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>{titles[balType]}</span> → <span onClick={() => pushState({ type: 'balAssetAccounts', balType, unit, asset })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>{asset}</span> → <strong>{ledgerName}</strong></>;
+      return (
+        <>
+          <span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> →{' '}
+          <span onClick={() => pushState({ type: 'balance', balType })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>{titles[balType] || 'Balances'}</span> →{' '}
+          <span onClick={() => pushState({ type: 'balUnitAssets', balType, unit })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>{unit}</span> →{' '}
+          <span onClick={() => pushState({ type: 'balAssetAccounts', balType, unit, asset })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>{asset}</span> →{' '}
+          <strong>{ledgerName}</strong>
+        </>
+      );
     }
 
     if (type === 'unitReport') {
