@@ -286,13 +286,27 @@ function TallyDashboard() {
       let capExpDr = 0, capExpCr = 0, capFundDr = 0, capFundCr = 0;
 
       data.forEach((r) => {
-        if (r.cat === 'Revenue Income') revIncome += (r.cr - r.dr);
-        if (r.cat === 'Revenue Expenditure') revExp += (r.dr - r.cr);
-        if (r.cat === 'District Expenditure') distExp += (r.dr - r.cr);
-        if (r.cat === 'Current Assets') { curAssetDr += r.dr; curAssetCr += r.cr; }
-        if (r.cat === 'Current Liabilities') { curLiabDr += r.dr; curLiabCr += r.cr; }
-        if (r.cat === 'Capital Expenditure') { capExpDr += r.dr; capExpCr += r.cr; }
-        if (r.cat === 'Capital Funds') { capFundDr += r.dr; capFundCr += r.cr; }
+        const cat = r.cat || '';
+        const sh = (r.sh || '').toLowerCase();
+        const mh = (r.mh || '').toLowerCase();
+        const lg = (r.lg || '').toLowerCase();
+        const isDist = cat === 'District Expenditure' || sh.includes('district') || sh.includes('dist exp') || mh.includes('district') || lg.includes('district expenditure');
+
+        if (cat === 'Revenue Income') {
+          revIncome += (r.cr - r.dr);
+        } else if (isDist) {
+          distExp += (r.dr - r.cr);
+        } else if (cat === 'Revenue Expenditure') {
+          revExp += (r.dr - r.cr);
+        } else if (cat === 'Current Assets') {
+          curAssetDr += r.dr; curAssetCr += r.cr;
+        } else if (cat === 'Current Liabilities') {
+          curLiabDr += r.dr; curLiabCr += r.cr;
+        } else if (cat === 'Capital Expenditure') {
+          capExpDr += r.dr; capExpCr += r.cr;
+        } else if (cat === 'Capital Funds') {
+          capFundDr += r.dr; capFundCr += r.cr;
+        }
       });
 
       if (includeOB !== false) {
@@ -339,9 +353,15 @@ function TallyDashboard() {
   const computeUnitKPIs = useCallback((data, unitName) => {
     let revIncome = 0, revExp = 0, distExp = 0;
     data.forEach((r) => {
-      if (r.cat === 'Revenue Income') revIncome += (r.cr - r.dr);
-      if (r.cat === 'Revenue Expenditure') revExp += (r.dr - r.cr);
-      if (r.cat === 'District Expenditure') distExp += (r.dr - r.cr);
+      const cat = r.cat || '';
+      const sh = (r.sh || '').toLowerCase();
+      const mh = (r.mh || '').toLowerCase();
+      const lg = (r.lg || '').toLowerCase();
+      const isDist = cat === 'District Expenditure' || sh.includes('district') || sh.includes('dist exp') || mh.includes('district') || lg.includes('district expenditure');
+
+      if (cat === 'Revenue Income') revIncome += (r.cr - r.dr);
+      else if (isDist) distExp += (r.dr - r.cr);
+      else if (cat === 'Revenue Expenditure') revExp += (r.dr - r.cr);
     });
     const csVal = (closingStock || []).reduce((acc, cs) => {
       const uName = (cs.u || cs.unitName || '').trim().toLowerCase();
