@@ -105,53 +105,133 @@ let lastFetchTime = 0;
 let tallyConnected = false;
 let tallyCompany = "";
 
+// ===================================================
+// COLLECTION EXTRACTION & NORMALIZATION HELPERS
+// ===================================================
+
+/** Find list of items in Tally collection response */
+function findCollectionItems(data, primaryKeys = []) {
+    const coll = data?.ENVELOPE?.BODY?.DATA?.COLLECTION;
+    if (!coll) return [];
+
+    for (const key of primaryKeys) {
+        if (coll[key]) {
+            return Array.isArray(coll[key]) ? coll[key] : [coll[key]];
+        }
+        const matchingKey = Object.keys(coll).find(k => k.toLowerCase() === key.toLowerCase());
+        if (matchingKey && coll[matchingKey]) {
+            return Array.isArray(coll[matchingKey]) ? coll[matchingKey] : [coll[matchingKey]];
+        }
+    }
+
+    for (const [key, val] of Object.entries(coll)) {
+        if (Array.isArray(val) && val.length > 0) return val;
+        if (val && typeof val === "object" && Object.keys(val).length > 0) {
+            return [val];
+        }
+    }
+
+    return [];
+}
+
+/** Parse Opening Balance numeric / Dr / Cr value */
+function parseOpeningBalanceValue(obRaw) {
+    if (obRaw === undefined || obRaw === null || obRaw === "") return { obDr: 0, obCr: 0 };
+    const strVal = String(obRaw).trim();
+    const cleanNum = parseFloat(strVal.replace(/[^0-9.\-]/g, "")) || 0;
+    if (cleanNum === 0) return { obDr: 0, obCr: 0 };
+
+    const lower = strVal.toLowerCase();
+    if (lower.includes("cr") || cleanNum < 0) {
+        return { obDr: 0, obCr: Math.abs(cleanNum) };
+    }
+    if (lower.includes("dr") || cleanNum > 0) {
+        return { obDr: Math.abs(cleanNum), obCr: 0 };
+    }
+    return { obDr: Math.abs(cleanNum), obCr: 0 };
+}
+
+/** Parse Closing Stock Item */
+function parseClosingStockItem(item) {
+    const unitName = str(item.UNITNAME);
+    const companyName = str(item.CMPNAME || item.COMPANYNAME);
+    const assetType = str(item.ASSETTYPE);
+    const assetSubType = str(item.ASSETSUBTYPE);
+    const assetLocation = str(item.ASSETLOCATION);
+    const stockGroup = str(item.STOCKGROUP || item.PARENT || item.SUBGROUP || item.GROUP || "Stock");
+    const mainGroup = str(item.MAINGROUP || item.MAINHEAD || "Stock-in-Hand");
+    const itemName = str(item.NAME || item.STOCKITEMNAME || item.STOCKITEM || item.ITEM);
+
+    const csRaw = item.CLOSINGVALUE || item.AMOUNT || item.VALUE || item.CLOSINGSTOCK || item.BALANCE;
+    const qtyRaw = item.CLOSINGBALANCE || item.CLOSINGQTY || item.STOCKQTY || item.QTY || item.ACTUALQTY;
+    const rateRaw = item.CLOSINGRATE || item.RATE;
+
+    const val = Math.abs(parseFloat(String(csRaw || "").replace(/[^0-9.\-]/g, "")) || 0);
+    const qty = parseFloat(String(qtyRaw || "").replace(/[^0-9.\-]/g, "")) || 0;
+    const rate = parseFloat(String(rateRaw || "").replace(/[^0-9.\-]/g, "")) || 0;
+    const uom = String(qtyRaw || "").replace(/[0-9.\-\s]/g, "") || str(item.BASEUNITS || item.UOM || item.STOCKUNIT) || "Ltrs";
+
+    return {
+        unitName,
+        companyName,
+        assetType,
+        assetSubType,
+        assetLocation,
+        stockGroup,
+        mainGroup,
+        itemName,
+        val,
+        qty,
+        rate,
+        uom
+    };
+}
 
 // ===================================================
-// CORE: FETCH FROM TALLY USING DGPAPICollection
+// CORE: FETCH FROM TALLY (DAYBOOK + OB + CS)
 // ===================================================
 
 async function fetchFromTally(triggerSource = "periodic") {
-    console.log("\n🔄 Fetching data from Tally...");
+    console.log("\n🔄 Fetching live data from Tally (Daybook + Opening Balances + Closing Stock)...");
     auditLog("TALLY_FETCH_START", { triggerSource, tallyUrl: TALLY_URL });
 
     try {
-        // Read the XML request (your working DGPAPICollection)
-        const xmlPath = path.join(__dirname, "xml", "dgpdaybook.xml");
-        const dgpRequest = fs.readFileSync(xmlPath, "utf8");
+        const xmlDaybookPath = path.join(__dirname, "xml", "dgpdaybook.xml");
+        const xmlOBPath = path.join(__dirname, "xml", "dgpopeningbalance.xml");
+        const xmlCSPath = path.join(__dirname, "xml", "dgpclosingstock.xml");
 
-        // Send to Tally
-        const tallyResponse = await fetch(TALLY_URL, {
-            method: "POST",
-            headers: { "Content-Type": "text/xml" },
-            body: dgpRequest
-        });
+        const daybookReq = fs.existsSync(xmlDaybookPath) ? fs.readFileSync(xmlDaybookPath, "utf8") : null;
+        const obReq = fs.existsSync(xmlOBPath) ? fs.readFileSync(xmlOBPath, "utf8") : null;
+        const csReq = fs.existsSync(xmlCSPath) ? fs.readFileSync(xmlCSPath, "utf8") : null;
 
-        const tallyXml = await tallyResponse.text();
-        const data = parser.parse(tallyXml);
+        const sendTallyPost = async (reqBody, label) => {
+            if (!reqBody) return null;
+            try {
+                const res = await fetch(TALLY_URL, {
+                    method: "POST",
+                    headers: { "Content-Type": "text/xml" },
+                    body: reqBody
+                });
+                const text = await res.text();
+                return parser.parse(text);
+            } catch (err) {
+                console.warn(`  ⚠ Warning querying Tally for ${label}:`, err.message);
+                return null;
+            }
+        };
+
+        const [daybookData, obData, csData] = await Promise.all([
+            sendTallyPost(daybookReq, "Daybook"),
+            sendTallyPost(obReq, "Opening Balances"),
+            sendTallyPost(csReq, "Closing Stock")
+        ]);
+
+        if (!daybookData && !obData && !csData) {
+            throw new Error("Could not connect to Tally server at " + TALLY_URL);
+        }
 
         tallyConnected = true;
 
-        // Navigate to the LEDGERENTRY array
-        // Path: ENVELOPE → BODY → DATA → COLLECTION → LEDGERENTRY
-        const entries = data?.ENVELOPE?.BODY?.DATA?.COLLECTION?.LEDGERENTRY;
-
-        if (!entries) {
-            console.log("  ⚠ No LEDGERENTRY found in Tally response");
-            console.log("  Response keys:", JSON.stringify(Object.keys(data?.ENVELOPE?.BODY?.DATA || {})));
-            auditLog("TALLY_FETCH_EMPTY", { message: "No LEDGERENTRY found in response" }, "WARN");
-            return;
-        }
-
-        // Ensure it's an array (single entry comes as object)
-        const entryList = Array.isArray(entries) ? entries : [entries];
-        console.log(`  ✓ Received ${entryList.length} ledger entries from Tally`);
-
-        // Detect company name from first entry
-        if (entryList.length > 0 && entryList[0].CMPNAME) {
-            tallyCompany = String(entryList[0].CMPNAME);
-        }
-
-        // Transform each LEDGERENTRY into dashboard RAW_DATA format
         const rows = [];
         const bankLedgers = new Set();
         const cashSubHeads = new Set();
@@ -160,197 +240,198 @@ async function fetchFromTally(triggerSource = "periodic") {
         const openingBalancesMap = new Map();
         const closingStockMap = new Map();
 
-        for (const entry of entryList) {
-            const unitName = str(entry.UNITNAME);
-            const companyName = str(entry.CMPNAME);
-            const assetType = str(entry.ASSETTYPE);
-            const assetSubType = str(entry.ASSETSUBTYPE);
-            const assetLocation = str(entry.ASSETLOCATION);
-            const dateRaw = str(entry.DATE);
-            const mainGroup = str(entry.MAINGROUP);
-            const ledgerGroup = str(entry.LEDGERGROUP);
-            const ledgerName = str(entry.LEDGERNAME);
-            const vchType = str(entry.VOUCHERTYPENAME);
-            const vchNo = str(entry.VOUCHERNUMBER);
-            const narration = str(entry.NARRATION);
-            const amount = parseFloat(entry.AMOUNT) || 0;
-            const isDeemedPositive = str(entry.ISDEEMEDPOSITIVE);
+        // ----------------------------------------------------
+        // 1. PROCESS DEDICATED OPENING BALANCES COLLECTION
+        // ----------------------------------------------------
+        if (obData) {
+            const obItems = findCollectionItems(obData, [
+                "DGPOPENINGBALANCEAPICOLLECTION",
+                "DGPOPENINGBALANCEAPICOLLECTION.LIST",
+                "DGPALLOPENINGLEDGERS.LIST",
+                "DGPALLOPENINGLEDGERS",
+                "LEDGER",
+                "LEDGER.LIST"
+            ]);
+            for (const item of obItems) {
+                const uName = str(item.UNITNAME);
+                const cName = str(item.CMPNAME || item.COMPANYNAME);
+                const aType = str(item.ASSETTYPE);
+                const aSubType = str(item.ASSETSUBTYPE);
+                const aLoc = str(item.ASSETLOCATION);
+                const mGroup = str(item.MAINGROUP || item.MAINHEAD || "Current Assets");
+                const lGroup = str(item.LEDGERGROUP || item.PARENT || item.SUBGROUP || item.GROUP || "General");
+                const lName = str(item.NAME || item.LEDGERNAME || item.LEDGER);
+                const obRaw = item.OPENINGBALANCE !== undefined ? item.OPENINGBALANCE : item.AMOUNT;
 
-            // Convert date: YYYYMMDD → YYYY-MM-DD
-            const dateFormatted = parseTallyDate(dateRaw);
-
-            // Debit / Credit (same logic as your dgp.js)
-            let dr = 0, cr = 0;
-            if (isDeemedPositive === "Yes") {
-                dr = Math.abs(amount);
-            } else {
-                cr = Math.abs(amount);
-            }
-
-            // Classify into dashboard category
-            const cat = classifyMainHead(mainGroup, ledgerGroup, ledgerName);
-
-            // Track bank/cash
-            const lgLower = ledgerName.toLowerCase();
-            if (["bank", "sbi", "icici", "hdfc", "axis", "pnb", "canara", "bob"].some(b => lgLower.includes(b))) {
-                bankLedgers.add(ledgerName);
-            }
-            if (["cash", "petty cash", "cash in hand", "cash-in-hand"].some(c => lgLower.includes(c))) {
-                cashSubHeads.add("Cash-in-Hand");
-            }
-
-            if (unitName && String(unitName).trim().toUpperCase() !== "CITY POLICE SERVICE STATION") {
-                units.add(unitName);
-            }
-            if (dateFormatted) dates.add(dateFormatted);
-
-            const nozzlesRaw = str(entry.NOZZLE || entry.NOZZLES || entry.NOZZLECOUNT || entry.DISPENSERS || entry.PUMPS);
-            const capacityRaw = str(entry.CAPACITY || entry.TANKCAPACITY || entry.CAPACITYLITERS || entry.VOLUME || entry.QTY);
-
-            // Extract Opening Balance from entry if available (handles all Tally TDL variations)
-            const obRaw = entry.OPENINGBALANCE || entry.OPENINGBAL || entry.OPENING_BALANCE || entry.OPENING || entry.OPENINGVALUE || entry.OB;
-            const obDrRaw = entry.OBDR || entry.OPENINGBALANCEDR;
-            const obCrRaw = entry.OBCR || entry.OPENINGBALANCECR;
-            const isOpeningVoucher = (vchType && vchType.toLowerCase().includes("opening")) || (str(entry.ISOPENING) === "Yes");
-
-            if (obRaw !== undefined || obDrRaw !== undefined || obCrRaw !== undefined || isOpeningVoucher) {
-                let obDr = 0;
-                let obCr = 0;
-                if (obDrRaw || obCrRaw) {
-                    obDr = parseFloat(obDrRaw) || 0;
-                    obCr = parseFloat(obCrRaw) || 0;
-                } else if (obRaw !== undefined && obRaw !== null && obRaw !== "") {
-                    const obVal = parseFloat(obRaw) || 0;
-                    const obDeemedPos = str(entry.ISOPENINGDEEMEDPOSITIVE || entry.ISDEEMEDPOSITIVE);
-                    if (obDeemedPos === "Yes" || obVal > 0) {
-                        obDr = Math.abs(obVal);
-                    } else {
-                        obCr = Math.abs(obVal);
-                    }
-                } else if (isOpeningVoucher) {
-                    obDr = dr;
-                    obCr = cr;
-                }
-
+                const { obDr, obCr } = parseOpeningBalanceValue(obRaw);
                 if (obDr > 0 || obCr > 0) {
-                    const obKey = `${unitName || ""}::${cat || ""}::${ledgerGroup || ""}::${ledgerName || ""}`;
-                    if (!openingBalancesMap.has(obKey)) {
-                        openingBalancesMap.set(obKey, {
-                            u: unitName,
-                            cat: cat,
-                            mh: mainGroup,
-                            sh: ledgerGroup,
-                            lg: ledgerName,
-                            as: assetSubType,
-                            obDr: obDr,
-                            obCr: obCr
-                        });
-                    } else {
-                        const existing = openingBalancesMap.get(obKey);
-                        existing.obDr += obDr;
-                        existing.obCr += obCr;
+                    const cat = classifyMainHead(mGroup, lGroup, lName);
+                    const obKey = `${uName}::${cat}::${lGroup}::${lName}`;
+                    openingBalancesMap.set(obKey, {
+                        u: uName,
+                        c: cName,
+                        cat: cat,
+                        mh: mGroup,
+                        sh: lGroup,
+                        lg: lName,
+                        at: aType,
+                        as: aSubType,
+                        l: aLoc,
+                        obDr: obDr,
+                        obCr: obCr
+                    });
+                    if (uName && uName.toUpperCase() !== "CITY POLICE SERVICE STATION") {
+                        units.add(uName);
                     }
                 }
             }
-
-            // Extract Closing Stock from entry if available (handles all Tally TDL variations)
-            const csRaw = entry.CLOSINGSTOCK || entry.CLOSINGSTOCKVALUE || entry.CLOSINGBALANCE || entry.CLOSINGBAL || entry.CLOSING_BALANCE || entry.STOCKVALUE || entry.STOCKVAL || entry.INVENTORYVALUE || entry.CLOSINGVALUE;
-            const csQtyRaw = entry.CLOSINGQTY || entry.STOCKQTY || entry.CLOSINGSTOCKQTY || entry.QTY || entry.ACTUALQTY;
-            const csUnitRaw = entry.STOCKUNIT || entry.UOM || entry.BASEUNITS;
-
-            const isStockLedger = (mainGroup && (mainGroup.toLowerCase().includes("stock") || mainGroup.toLowerCase().includes("inventory"))) ||
-                                  (ledgerGroup && (ledgerGroup.toLowerCase().includes("stock") || ledgerGroup.toLowerCase().includes("inventory"))) ||
-                                  (assetType && (assetType.toLowerCase().includes("stock") || assetType.toLowerCase().includes("inventory")));
-
-            if ((csRaw !== undefined && csRaw !== null && csRaw !== "") || isStockLedger) {
-                const csVal = csRaw !== undefined ? Math.abs(parseFloat(csRaw) || 0) : Math.abs(amount || 0);
-                if (csVal > 0) {
-                    const csKey = `${unitName || ""}::${ledgerGroup || mainGroup || "Stock"}::${ledgerName || assetSubType || "Stock Item"}`;
-                    if (!closingStockMap.has(csKey)) {
-                        closingStockMap.set(csKey, {
-                            u: unitName,
-                            mh: mainGroup || "Stock-in-Hand",
-                            sh: ledgerGroup || "Stock",
-                            lg: ledgerName || assetSubType || "Stock Item",
-                            as: assetSubType,
-                            value: csVal,
-                            qty: parseFloat(csQtyRaw) || 0,
-                            unit: str(csUnitRaw) || "Ltrs"
-                        });
-                    } else {
-                        const existing = closingStockMap.get(csKey);
-                        existing.value += csVal;
-                        if (csQtyRaw) existing.qty += (parseFloat(csQtyRaw) || 0);
-                    }
-                }
-            }
-
-            if (!isOpeningVoucher) {
-                rows.push({
-                    u: unitName,
-                    c: companyName,
-                    at: assetType,
-                    as: assetSubType,
-                    l: assetLocation,
-                    d: dateFormatted,
-                    mh: mainGroup,
-                    sh: ledgerGroup,
-                    lg: ledgerName,
-                    vt: vchType,
-                    vn: vchNo,
-                    di: narration,
-                    dr: dr,
-                    cr: cr,
-                    cat: cat,
-                    nz: nozzlesRaw || null,
-                    cap: capacityRaw || null
-                });
+            if (obItems.length > 0) {
+                console.log(`  ✓ Received ${obItems.length} ledger opening balances from Tally`);
             }
         }
 
-        // Also check if COLLECTION has dedicated STOCKITEM or INVENTORY entries
-        const collection = data?.ENVELOPE?.BODY?.DATA?.COLLECTION;
-        const extraStockItems = collection?.STOCKITEM || collection?.INVENTORYENTRY || collection?.STOCKENTRY || [];
-        const extraStockList = Array.isArray(extraStockItems) ? extraStockItems : (extraStockItems ? [extraStockItems] : []);
-
-        for (const item of extraStockList) {
-            const uName = str(item.UNITNAME || item.UNIT);
-            const itemName = str(item.NAME || item.STOCKITEMNAME || item.STOCKITEM || item.ITEM);
-            const grp = str(item.PARENT || item.STOCKGROUP || "Stock-in-Hand");
-            const csVal = Math.abs(parseFloat(item.CLOSINGBALANCE || item.CLOSINGVALUE || item.CLOSINGSTOCK || item.BALANCE || item.AMOUNT) || 0);
-            const obVal = Math.abs(parseFloat(item.OPENINGBALANCE || item.OPENINGVALUE || item.OPENINGBAL || item.OB) || 0);
-            const qty = parseFloat(item.CLOSINGQTY || item.OPENINGQTY || item.QTY || item.ACTUALQTY) || 0;
-            const uom = str(item.BASEUNITS || item.UOM || item.STOCKUNIT || "Ltrs");
-
-            if (csVal > 0 && itemName) {
-                const csKey = `${uName}::${grp}::${itemName}`;
-                if (!closingStockMap.has(csKey)) {
+        // ----------------------------------------------------
+        // 2. PROCESS DEDICATED CLOSING STOCK COLLECTION
+        // ----------------------------------------------------
+        if (csData) {
+            const csItems = findCollectionItems(csData, [
+                "DGPCLOSINGSTOCKAPICOLLECTION",
+                "DGPCLOSINGSTOCKAPICOLLECTION.LIST",
+                "DGPALLCLOSINGSTOCK.LIST",
+                "DGPALLCLOSINGSTOCK",
+                "STOCKITEM",
+                "STOCKITEM.LIST"
+            ]);
+            for (const item of csItems) {
+                const parsed = parseClosingStockItem(item);
+                if (parsed.itemName && (parsed.val > 0 || parsed.qty > 0)) {
+                    const csKey = `${parsed.unitName}::${parsed.stockGroup || parsed.mainGroup}::${parsed.itemName}`;
                     closingStockMap.set(csKey, {
-                        u: uName,
-                        mh: "Stock-in-Hand",
-                        sh: grp,
-                        lg: itemName,
-                        as: itemName,
-                        value: csVal,
-                        qty: qty,
-                        unit: uom
+                        u: parsed.unitName,
+                        c: parsed.companyName,
+                        mh: parsed.mainGroup,
+                        sh: parsed.stockGroup,
+                        lg: parsed.itemName,
+                        at: parsed.assetType,
+                        as: parsed.assetSubType || parsed.itemName,
+                        l: parsed.assetLocation,
+                        value: parsed.val,
+                        qty: parsed.qty,
+                        rate: parsed.rate,
+                        unit: parsed.uom
                     });
+                    if (parsed.unitName && parsed.unitName.toUpperCase() !== "CITY POLICE SERVICE STATION") {
+                        units.add(parsed.unitName);
+                    }
                 }
             }
+            if (csItems.length > 0) {
+                console.log(`  ✓ Received ${csItems.length} closing stock items from Tally`);
+            }
+        }
 
-            if (obVal > 0 && itemName) {
-                const obKey = `${uName}::Current Assets::Stock::${itemName}`;
-                if (!openingBalancesMap.has(obKey)) {
-                    openingBalancesMap.set(obKey, {
-                        u: uName,
-                        cat: "Current Assets",
-                        mh: "Stock-in-Hand",
-                        sh: grp,
-                        lg: itemName,
-                        as: itemName,
-                        obDr: obVal,
-                        obCr: 0
-                    });
+        // ----------------------------------------------------
+        // 3. PROCESS DAYBOOK ENTRIES COLLECTION
+        // ----------------------------------------------------
+        if (daybookData) {
+            const entries = findCollectionItems(daybookData, [
+                "LEDGERENTRY",
+                "ALLWALKEDENTRIES.LIST",
+                "DGPAPICOLLECTION",
+                "DGPAPICOLLECTION.LIST",
+                "VOUCHER"
+            ]);
+
+            if (entries.length > 0) {
+                if (entries[0].CMPNAME) {
+                    tallyCompany = String(entries[0].CMPNAME);
+                }
+                console.log(`  ✓ Received ${entries.length} daybook ledger entries from Tally`);
+
+                for (const entry of entries) {
+                    const unitName = str(entry.UNITNAME);
+                    const companyName = str(entry.CMPNAME);
+                    const assetType = str(entry.ASSETTYPE);
+                    const assetSubType = str(entry.ASSETSUBTYPE);
+                    const assetLocation = str(entry.ASSETLOCATION);
+                    const dateRaw = str(entry.DATE);
+                    const mainGroup = str(entry.MAINGROUP);
+                    const ledgerGroup = str(entry.LEDGERGROUP);
+                    const ledgerName = str(entry.LEDGERNAME);
+                    const vchType = str(entry.VOUCHERTYPENAME);
+                    const vchNo = str(entry.VOUCHERNUMBER);
+                    const narration = str(entry.NARRATION);
+                    const amount = parseFloat(entry.AMOUNT) || 0;
+                    const isDeemedPositive = str(entry.ISDEEMEDPOSITIVE);
+
+                    const dateFormatted = parseTallyDate(dateRaw);
+                    let dr = 0, cr = 0;
+                    if (isDeemedPositive === "Yes") {
+                        dr = Math.abs(amount);
+                    } else {
+                        cr = Math.abs(amount);
+                    }
+
+                    const cat = classifyMainHead(mainGroup, ledgerGroup, ledgerName);
+
+                    const lgLower = ledgerName.toLowerCase();
+                    if (["bank", "sbi", "icici", "hdfc", "axis", "pnb", "canara", "bob"].some(b => lgLower.includes(b))) {
+                        bankLedgers.add(ledgerName);
+                    }
+                    if (["cash", "petty cash", "cash in hand", "cash-in-hand"].some(c => lgLower.includes(c))) {
+                        cashSubHeads.add("Cash-in-Hand");
+                    }
+
+                    if (unitName && String(unitName).trim().toUpperCase() !== "CITY POLICE SERVICE STATION") {
+                        units.add(unitName);
+                    }
+                    if (dateFormatted) dates.add(dateFormatted);
+
+                    const nozzlesRaw = str(entry.NOZZLE || entry.NOZZLES || entry.NOZZLECOUNT || entry.DISPENSERS || entry.PUMPS);
+                    const capacityRaw = str(entry.CAPACITY || entry.TANKCAPACITY || entry.CAPACITYLITERS || entry.VOLUME || entry.QTY);
+
+                    const isOpeningVoucher = (vchType && vchType.toLowerCase().includes("opening")) || (str(entry.ISOPENING) === "Yes");
+
+                    // Fallback OB extraction from daybook if dedicated OB collection was empty
+                    if (openingBalancesMap.size === 0 && (isOpeningVoucher || entry.OPENINGBALANCE !== undefined)) {
+                        const { obDr: parsedObDr, obCr: parsedObCr } = parseOpeningBalanceValue(entry.OPENINGBALANCE || (isOpeningVoucher ? (dr > 0 ? dr : -cr) : 0));
+                        if (parsedObDr > 0 || parsedObCr > 0) {
+                            const obKey = `${unitName}::${cat}::${ledgerGroup}::${ledgerName}`;
+                            openingBalancesMap.set(obKey, {
+                                u: unitName,
+                                c: companyName,
+                                cat: cat,
+                                mh: mainGroup,
+                                sh: ledgerGroup,
+                                lg: ledgerName,
+                                as: assetSubType,
+                                obDr: parsedObDr,
+                                obCr: parsedObCr
+                            });
+                        }
+                    }
+
+                    if (!isOpeningVoucher) {
+                        rows.push({
+                            u: unitName,
+                            c: companyName,
+                            at: assetType,
+                            as: assetSubType,
+                            l: assetLocation,
+                            d: dateFormatted,
+                            mh: mainGroup,
+                            sh: ledgerGroup,
+                            lg: ledgerName,
+                            vt: vchType,
+                            vn: vchNo,
+                            di: narration,
+                            dr: dr,
+                            cr: cr,
+                            cat: cat,
+                            nz: nozzlesRaw || null,
+                            cap: capacityRaw || null
+                        });
+                    }
                 }
             }
         }
@@ -386,10 +467,11 @@ async function fetchFromTally(triggerSource = "periodic") {
 
         app.locals.cachedData = cachedData;
         lastFetchTime = Date.now();
-        console.log(`  ✅ Ready: ${rows.length} rows, ${units.size} units, dates ${sortedDates[0] || '?'} → ${sortedDates[sortedDates.length-1] || '?'}`);
+        console.log(`  ✅ Ready: ${rows.length} rows, ${openingBalancesList.length} OBs, ${closingStockList.length} Stock items, ${units.size} units, dates ${sortedDates[0] || '?'} → ${sortedDates[sortedDates.length-1] || '?'}`);
         auditLog("TALLY_FETCH_SUCCESS", {
-            entryCount: entryList.length,
-            rowsTransformed: rows.length,
+            daybookRows: rows.length,
+            openingBalancesCount: openingBalancesList.length,
+            closingStockCount: closingStockList.length,
             company: tallyCompany,
             unitsCount: units.size,
             dateMin: sortedDates[0] || null,
@@ -666,7 +748,7 @@ app.get("/api/data", authenticate, async (req, res) => {
     }
 });
 
-// Raw Tally data — same as your working /api/dgp endpoint
+// Raw Tally data — daybook endpoint
 app.get("/api/dgp", async (req, res) => {
     try {
         const xmlPath = path.join(__dirname, "xml", "dgpdaybook.xml");
@@ -686,6 +768,76 @@ app.get("/api/dgp", async (req, res) => {
         console.error(err);
         res.status(500).json({ success: false, message: err.message });
     }
+});
+
+// Raw Tally data — opening balances endpoint
+app.get("/api/dgp/opening-balances", async (req, res) => {
+    try {
+        const xmlPath = path.join(__dirname, "xml", "dgpopeningbalance.xml");
+        const dgpRequest = fs.readFileSync(xmlPath, "utf8");
+
+        const tallyResponse = await fetch(TALLY_URL, {
+            method: "POST",
+            headers: { "Content-Type": "text/xml" },
+            body: dgpRequest
+        });
+
+        const tallyXml = await tallyResponse.text();
+        const data = parser.parse(tallyXml);
+
+        res.json({ success: true, parsedData: data });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ success: false, message: err.message });
+    }
+});
+
+// Raw Tally data — closing stock endpoint
+app.get("/api/dgp/closing-stock", async (req, res) => {
+    try {
+        const xmlPath = path.join(__dirname, "xml", "dgpclosingstock.xml");
+        const dgpRequest = fs.readFileSync(xmlPath, "utf8");
+
+        const tallyResponse = await fetch(TALLY_URL, {
+            method: "POST",
+            headers: { "Content-Type": "text/xml" },
+            body: dgpRequest
+        });
+
+        const tallyXml = await tallyResponse.text();
+        const data = parser.parse(tallyXml);
+
+        res.json({ success: true, parsedData: data });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ success: false, message: err.message });
+    }
+});
+
+// Cached Opening Balances list
+app.get("/api/opening-balances", authenticate, (req, res) => {
+    if (!cachedData) {
+        return res.status(503).json({ success: false, error: "Data not yet available" });
+    }
+    const userUnitName = req.user.unitName ? String(req.user.unitName).trim().toLowerCase() : null;
+    let list = cachedData.openingBalances || [];
+    if (userUnitName) {
+        list = list.filter(ob => String(ob.u || "").trim().toLowerCase() === userUnitName);
+    }
+    res.json({ success: true, total: list.length, openingBalances: list });
+});
+
+// Cached Closing Stock list
+app.get("/api/closing-stock", authenticate, (req, res) => {
+    if (!cachedData) {
+        return res.status(503).json({ success: false, error: "Data not yet available" });
+    }
+    const userUnitName = req.user.unitName ? String(req.user.unitName).trim().toLowerCase() : null;
+    let list = cachedData.closingStock || [];
+    if (userUnitName) {
+        list = list.filter(cs => String(cs.u || "").trim().toLowerCase() === userUnitName);
+    }
+    res.json({ success: true, total: list.length, closingStock: list });
 });
 
 // Force refresh
