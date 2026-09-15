@@ -405,7 +405,10 @@ function parseSignedAmount(val, isDeemedPos = null) {
 }
 
 /** Parse Stock Quantity or Value strictly based on availability / sign, without Cr/Dr accounting bias */
-/** Parse Stock Quantity or Value strictly based on availability / sign, accounting for Tally XML conventions */
+/** Parse Stock Quantity or Value strictly based on availability / sign:
+ *  Positive in Tally → POSITIVE (+) in Dashboard
+ *  Negative in Tally → NEGATIVE (-) in Dashboard
+ */
 function parseStockSignedNumber(val, isDeemedPos = null) {
     if (val === undefined || val === null) return 0;
     if (typeof val === "object") {
@@ -422,41 +425,15 @@ function parseStockSignedNumber(val, isDeemedPos = null) {
     const num = Math.abs(parseFloat(strVal.replace(/[^0-9.]/g, "")) || 0);
     if (num === 0) return 0;
 
-    const deemedStr = isDeemedPos !== null && isDeemedPos !== undefined ? String(isDeemedPos).toLowerCase().trim() : "";
-
-    // 1. Explicit Credit / Deficit indicators:
-    if (
+    // Check if explicitly negative in Tally:
+    // Starts with "-", enclosed in "(...)", contains "cr", or has deficit/shortage keywords
+    const isNegative = strVal.startsWith("-") ||
+        (strVal.includes("(") && strVal.includes(")")) ||
         (lower.includes("cr") && !lower.includes("dr")) ||
-        (strVal.startsWith("(") && strVal.endsWith(")")) ||
         lower.includes("deficit") ||
-        lower.includes("shortage")
-    ) {
-        return -num; // Deficit Stock = NEGATIVE (-)
-    }
+        lower.includes("shortage");
 
-    // 2. Explicit Debit / Available stock indicators:
-    if (lower.includes("dr") && !lower.includes("cr")) {
-        return num; // Available Stock = POSITIVE (+)
-    }
-
-    // 3. ISDEEMEDPOSITIVE flag check from Tally:
-    // "Yes" → Available Stock = POSITIVE (+)
-    // "No"  → Deficit Stock   = NEGATIVE (-)
-    if (deemedStr === "yes" || deemedStr === "true" || deemedStr === "1") {
-        return num;
-    }
-    if (deemedStr === "no" || deemedStr === "false" || deemedStr === "0") {
-        return -num;
-    }
-
-    // 4. Raw numeric Tally XML convention:
-    // In Tally's native XML export, Debit balances (assets/stock) are returned as negative numbers (e.g. "-14470477.52").
-    // Therefore, if raw string starts with a minus sign ("-"), it represents a Debit / Available Stock asset (+)!
-    if (strVal.startsWith("-")) {
-        return num; // POSITIVE (+)
-    }
-
-    return num; // Default POSITIVE (+)
+    return isNegative ? -num : num;
 }
 
 /** Parse Closing Stock Item
