@@ -40,10 +40,10 @@ body{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"S
 .balance-card:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,0,0,0.08);border-color:#3b82f6}
 .balance-card::after{content:'Click to view accounts →';position:absolute;bottom:0;left:0;right:0;background:linear-gradient(transparent,rgba(59,130,246,0.08));padding:5px;text-align:center;font-size:11px;color:#3b82f6;font-weight:600;opacity:0;transition:opacity 0.2s}
 .balance-card:hover::after{opacity:1}
-.bal-header{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.bal-header{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:4px}
 .bal-header .bal-icon{font-size:24px}
 .bal-header .bal-title{font-size:15px;font-weight:700;color:#1e293b}
-.bal-ob-top{font-size:11px;color:#64748b;margin-bottom:12px;padding-bottom:8px;border-bottom:1px dashed #e2e8f0}
+.bal-ob-top{font-size:11px;color:#64748b;margin-bottom:12px;padding-bottom:8px;border-bottom:1px dashed #e2e8f0;text-align:center}
 .bal-ob-top .bal-ob-label{color:#64748b;font-weight:500}
 .bal-ob-top .bal-ob-val{font-weight:700;margin-left:3px}
 .bal-closing-section{text-align:center;padding:8px 0 10px 0}
@@ -141,6 +141,15 @@ td.amt-cr{color:#059669;font-weight:600;text-align:right}
 .stmt-card .stmt-comp:hover{background:#f1f5f9}
 .stmt-card .stmt-comp .comp-label{font-size:10px;font-weight:600;color:#64748b;text-transform:uppercase;margin-bottom:4px}
 .stmt-card .stmt-comp .comp-val{font-size:15px;font-weight:700;color:#2563eb;text-decoration:underline;text-decoration-color:rgba(37,99,235,0.3)}
+.stmt-card .stmt-comp .comp-val.pos{color:#059669!important;text-decoration-color:rgba(5,150,105,0.3)}
+.stmt-card .stmt-comp .comp-val.neg{color:#dc2626!important;text-decoration-color:rgba(220,38,38,0.3)}
+.stmt-comp-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;flex:1}
+.stmt-col-stack{display:flex;flex-direction:column;gap:8px}
+.stmt-result-split{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding-top:12px;border-top:1px dashed #cbd5e1;margin-top:auto}
+.stmt-result-item{text-align:center}
+.stmt-result-item .res-label{font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;margin-bottom:4px;line-height:1.2}
+.stmt-result-item .res-val{font-size:20px;font-weight:800}
+.stmt-result-item .res-pct{font-size:12px;font-weight:700;margin-top:2px}
 .stmt-card .stmt-result{text-align:center;padding-top:12px;border-top:1px dashed #e2e8f0;margin-top:auto}
 .stmt-card .stmt-result .res-label{font-size:11px;font-weight:600;color:#64748b;text-transform:uppercase}
 .stmt-card .stmt-result .res-val{font-size:24px;font-weight:800}

@@ -2,8 +2,12 @@ import React from 'react';
 import { fmtINR, fmtINRShort } from '../utils/formatters';
 
 export default function FinancialCards({ kpis, onOpenDrilldown }) {
-  const profitPct = kpis.revIncome ? ((kpis.netProfit / kpis.revIncome) * 100).toFixed(1) + '%' : '—';
-  const nwPctBase = kpis.capExp + Math.abs(kpis.curAssets) + kpis.capFunds;
+  const netProfitBefore = kpis.netProfitBeforeDist !== undefined ? kpis.netProfitBeforeDist : (kpis.revIncome + (kpis.closingStockVal || 0) - kpis.revExp);
+  const netProfitWith = kpis.netProfitWithDist !== undefined ? kpis.netProfitWithDist : (kpis.revIncome + (kpis.closingStockVal || 0) - kpis.revExp - kpis.distExp);
+  
+  const profitBeforePct = kpis.revIncome ? ((netProfitBefore / kpis.revIncome) * 100).toFixed(1) + '%' : '—';
+  const profitWithPct = kpis.revIncome ? ((netProfitWith / kpis.revIncome) * 100).toFixed(1) + '%' : '—';
+  const nwPctBase = kpis.capExp + Math.abs(kpis.curAssets) + (kpis.closingStockVal || 0) + kpis.capFunds;
   const nwPct = nwPctBase ? ((kpis.netWorth / nwPctBase) * 100).toFixed(1) + '%' : '—';
   const wcPctBase = kpis.curAssets + kpis.curLiab;
   const wcPct = Math.abs(wcPctBase)
@@ -37,35 +41,53 @@ export default function FinancialCards({ kpis, onOpenDrilldown }) {
         title="Click for Net Profit Breakdown"
       >
         <div className="stmt-title">Income &amp; Expenditure</div>
-        <div className="stmt-components">
-          <div className="stmt-comp">
-            <div className="comp-label">Revenue Income</div>
-            <div className={getValueClass(kpis.revIncome)} title={fmtINR(kpis.revIncome)}>
-              {fmtINRShort(kpis.revIncome)}
+        <div className="stmt-comp-grid">
+          <div className="stmt-col-stack">
+            <div className="stmt-comp">
+              <div className="comp-label">Revenue Income</div>
+              <div className="comp-val pos" title={fmtINR(kpis.revIncome)}>
+                {fmtINRShort(kpis.revIncome)}
+              </div>
+            </div>
+            <div className="stmt-comp">
+              <div className="comp-label">Closing Stock</div>
+              <div className="comp-val pos" title={fmtINR(kpis.closingStockVal || 0)}>
+                {fmtINRShort(kpis.closingStockVal || 0)}
+              </div>
             </div>
           </div>
 
-          <div className="stmt-comp">
-            <div className="comp-label">Revenue Expenditure</div>
-            <div className={getValueClass(kpis.revExp)} title={fmtINR(kpis.revExp)}>
-              {fmtINRShort(kpis.revExp)}
+          <div className="stmt-col-stack">
+            <div className="stmt-comp">
+              <div className="comp-label">Revenue Expenditure</div>
+              <div className="comp-val neg" title={fmtINR(kpis.revExp)}>
+                {fmtINRShort(kpis.revExp)}
+              </div>
             </div>
-          </div>
-
-          <div className="stmt-comp">
-            <div className="comp-label">Dist Expenditure</div>
-            <div className={getValueClass(kpis.distExp)} title={fmtINR(kpis.distExp)}>
-              {fmtINRShort(kpis.distExp)}
+            <div className="stmt-comp">
+              <div className="comp-label">Dist. Expenditure</div>
+              <div className="comp-val neg" title={fmtINR(kpis.distExp)}>
+                {fmtINRShort(kpis.distExp)}
+              </div>
             </div>
           </div>
         </div>
 
-        <div className="stmt-result">
-          <div className="res-label">Net Profit</div>
-          <div className={getResultClass(kpis.netProfit)} title={fmtINR(kpis.netProfit)}>
-            {fmtINRShort(kpis.netProfit)}
+        <div className="stmt-result-split">
+          <div className="stmt-result-item">
+            <div className="res-label">Net Profit before dist expenditure</div>
+            <div className={getResultClass(netProfitBefore)} title={fmtINR(netProfitBefore)}>
+              {fmtINRShort(netProfitBefore)}
+            </div>
+            <div className={getPctClass(netProfitBefore)}>{profitBeforePct}</div>
           </div>
-          <div className={getPctClass(kpis.netProfit)}>{profitPct}</div>
+          <div className="stmt-result-item">
+            <div className="res-label">Net profit with dist expenditure</div>
+            <div className={getResultClass(netProfitWith)} title={fmtINR(netProfitWith)}>
+              {fmtINRShort(netProfitWith)}
+            </div>
+            <div className={getPctClass(netProfitWith)}>{profitWithPct}</div>
+          </div>
         </div>
       </div>
 
@@ -88,6 +110,13 @@ export default function FinancialCards({ kpis, onOpenDrilldown }) {
             <div className="comp-label">Current Assets</div>
             <div className={getValueClass(kpis.curAssets)} title={fmtINR(kpis.curAssets)}>
               {fmtINRShort(kpis.curAssets)}
+            </div>
+          </div>
+
+          <div className="stmt-comp">
+            <div className="comp-label">Closing Stock</div>
+            <div className="comp-val pos" title={fmtINR(kpis.closingStockVal || 0)}>
+              {fmtINRShort(kpis.closingStockVal || 0)}
             </div>
           </div>
 

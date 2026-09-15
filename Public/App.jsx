@@ -306,17 +306,29 @@ function TallyDashboard() {
         });
       }
 
-      const netProfit = revIncome - revExp - distExp;
+      const closingStockVal = (closingStock || []).reduce((acc, cs) => {
+        if (filterUnit && filterUnit !== 'All' && cs.u && cs.u.trim().toLowerCase() !== filterUnit.trim().toLowerCase()) return acc;
+        if (filterActivity && filterActivity !== 'All') {
+          const act = (cs.as || cs.at || '').trim().toLowerCase();
+          if (act && act !== filterActivity.trim().toLowerCase()) return acc;
+        }
+        return acc + (cs.value || 0);
+      }, 0);
+
+      const netProfitBeforeDist = revIncome + closingStockVal - revExp;
+      const netProfitWithDist = revIncome + closingStockVal - revExp - distExp;
+      const netProfit = netProfitWithDist;
+
       const curAssets = curAssetDr - curAssetCr;
       const curLiab = curLiabCr - curLiabDr;
       const capExp = capExpDr - capExpCr;
       const capFunds = capFundCr - capFundDr;
-      const netWorth = capExp + curAssets - capFunds;
+      const netWorth = capExp + curAssets + closingStockVal - capFunds;
       const workingCapital = curAssets - curLiab;
 
-      return { revIncome, revExp, distExp, netProfit, curAssets, curLiab, capExp, capFunds, netWorth, workingCapital };
+      return { revIncome, closingStockVal, revExp, distExp, netProfitBeforeDist, netProfitWithDist, netProfit, curAssets, curLiab, capExp, capFunds, netWorth, workingCapital };
     },
-    [getEffectiveOB]
+    [getEffectiveOB, closingStock, filterUnit, filterActivity]
   );
 
   const kpis = useMemo(() => computeKPIs(filteredData), [computeKPIs, filteredData]);
@@ -329,9 +341,15 @@ function TallyDashboard() {
       if (r.cat === 'Revenue Expenditure') revExp += r.dr;
       if (r.cat === 'District Expenditure') distExp += r.dr;
     });
-    const netProfit = revIncome - revExp - distExp;
-    return { revIncome, revExp, distExp, netProfit };
-  }, []);
+    const csVal = (closingStock || []).reduce((acc, cs) => {
+      if (unitName && cs.u && cs.u.trim().toLowerCase() !== unitName.trim().toLowerCase()) return acc;
+      return acc + (cs.value || 0);
+    }, 0);
+    const netProfitBeforeDist = revIncome + csVal - revExp;
+    const netProfitWithDist = revIncome + csVal - revExp - distExp;
+    const netProfit = netProfitWithDist;
+    return { revIncome, closingStockVal: csVal, revExp, distExp, netProfitBeforeDist, netProfitWithDist, netProfit };
+  }, [closingStock]);
 
   // Filter actions
   const handleResetFilters = () => {
