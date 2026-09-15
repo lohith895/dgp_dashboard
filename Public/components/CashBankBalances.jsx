@@ -98,8 +98,17 @@ export default function CashBankBalances({
   const stockNames = Object.keys(stockAccounts).sort();
 
   return (
-    <>
-      <div className="section-title">Cash &amp; Bank Balances</div>
+    <div className="cash-bank-highlight-container">
+      <div className="cash-bank-section-header">
+        <div className="cash-bank-header-left">
+          <span className="cash-bank-header-icon">💼</span>
+          <span className="cash-bank-header-title">Cash &amp; Bank Balances</span>
+          <span className="cash-bank-header-badge">Live Tally Records</span>
+        </div>
+        <div className="cash-bank-header-hint">
+          Click any card to drill down into Unit &amp; Asset accounts →
+        </div>
+      </div>
       <div className="balance-row" id="balanceRow">
         {/* Cash in Hand */}
         <div
@@ -176,6 +185,6 @@ export default function CashBankBalances({
           </div>
         </div>
       </div>
-    </>
+    </div>
   );
 }
