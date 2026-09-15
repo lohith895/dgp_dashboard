@@ -118,9 +118,11 @@ export default function CashBankBalances({
               {fmtINR(totalCash)}
             </div>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px', paddingTop: '8px', borderTop: '1px solid #f1f5f9' }}>
-            <span style={{ fontSize: '11px', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Opening Balance</span>
-            <span style={{ fontSize: '13px', fontWeight: 700, color: totalCashOB >= 0 ? '#10b981' : '#ef4444' }}>{fmtINR(totalCashOB)}</span>
+          <div className="bal-total bal-total-ob">
+            <div className="bal-total-label">Opening Balance</div>
+            <div className={`bal-total-value ${totalCashOB >= 0 ? 'pos' : 'neg'}`}>
+              {fmtINR(totalCashOB)}
+            </div>
           </div>
         </div>
 
@@ -141,9 +143,11 @@ export default function CashBankBalances({
               {fmtINR(totalBank)}
             </div>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px', paddingTop: '8px', borderTop: '1px solid #f1f5f9' }}>
-            <span style={{ fontSize: '11px', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Opening Balance</span>
-            <span style={{ fontSize: '13px', fontWeight: 700, color: totalBankOB >= 0 ? '#10b981' : '#ef4444' }}>{fmtINR(totalBankOB)}</span>
+          <div className="bal-total bal-total-ob">
+            <div className="bal-total-label">Opening Balance</div>
+            <div className={`bal-total-value ${totalBankOB >= 0 ? 'pos' : 'neg'}`}>
+              {fmtINR(totalBankOB)}
+            </div>
           </div>
         </div>
 
@@ -164,9 +168,11 @@ export default function CashBankBalances({
               {fmtINR(effectiveStockValue)}
             </div>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px', paddingTop: '8px', borderTop: '1px solid #f1f5f9' }}>
-            <span style={{ fontSize: '11px', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Opening Balance</span>
-            <span style={{ fontSize: '13px', fontWeight: 700, color: effectiveStockOB >= 0 ? '#10b981' : '#ef4444' }}>{fmtINR(effectiveStockOB)}</span>
+          <div className="bal-total bal-total-ob">
+            <div className="bal-total-label">Opening Balance</div>
+            <div className={`bal-total-value ${effectiveStockOB >= 0 ? 'pos' : 'neg'}`}>
+              {fmtINR(effectiveStockOB)}
+            </div>
           </div>
         </div>
       </div>
