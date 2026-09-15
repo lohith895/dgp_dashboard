@@ -22,14 +22,15 @@ export default function CashBankBalances({
   const totalStockOB = stockOBs.reduce((acc, ob) => acc + ((ob.obDr || 0) - (ob.obCr || 0)), 0);
 
   const relevantClosingStock = (closingStock || []).filter(cs => {
-    if (filterUnit && filterUnit !== 'All' && cs.u && cs.u.trim().toLowerCase() !== filterUnit.trim().toLowerCase()) return false;
+    const uName = (cs.u || cs.unitName || '').trim().toLowerCase();
+    if (filterUnit && filterUnit !== 'All' && uName && uName !== filterUnit.trim().toLowerCase()) return false;
     if (filterActivity && filterActivity !== 'All') {
-      const act = (cs.as || cs.at || '').trim().toLowerCase();
+      const act = (cs.as || cs.at || cs.assetType || '').trim().toLowerCase();
       if (act && act !== filterActivity.trim().toLowerCase()) return false;
     }
     return true;
   });
-  const totalClosingStockValue = relevantClosingStock.reduce((acc, cs) => acc + (cs.value || 0), 0);
+  const totalClosingStockValue = relevantClosingStock.reduce((acc, cs) => acc + (cs.val !== undefined ? cs.val : (cs.value || 0)), 0);
   const totalClosingStockOB = relevantClosingStock.reduce((acc, cs) => acc + (cs.opVal || 0), 0);
   const effectiveStockOB = relevantClosingStock.length > 0 && totalClosingStockOB !== 0 ? totalClosingStockOB : (totalStockOB !== 0 ? totalStockOB : totalClosingStockOB);
 
