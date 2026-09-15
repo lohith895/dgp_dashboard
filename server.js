@@ -405,9 +405,9 @@ function parseSignedAmount(val, isDeemedPos = null) {
 }
 
 /** Parse Stock Quantity or Value strictly based on availability / sign, without Cr/Dr accounting bias */
-/** Parse Stock Quantity or Value strictly based on availability / sign:
- *  Positive in Tally → POSITIVE (+) in Dashboard
- *  Negative in Tally → NEGATIVE (-) in Dashboard
+/** Parse Stock Quantity or Value preserving exact Tally entry signs:
+ *  - Positive entry in Tally → POSITIVE (+) in Dashboard
+ *  - Negative entry in Tally (starts with "-", "(...)", "Cr") → NEGATIVE (-) in Dashboard
  */
 function parseStockSignedNumber(val, isDeemedPos = null) {
     if (val === undefined || val === null) return 0;
@@ -441,22 +441,22 @@ function parseStockSignedNumber(val, isDeemedPos = null) {
  */
 function parseClosingStockItem(item) {
     const fallbackUnit = tallyCompany && tallyCompany.toUpperCase() !== "CITY POLICE SERVICE STATION" ? tallyCompany : "";
-    const unitName     = extractUnitName(item, fallbackUnit);
-    const companyName  = extractCompanyName(item) || fallbackUnit;
-    const assetType    = str(item.ASSETTYPE || item["@_ASSETTYPE"] || item.DGPASSETTYPE || "Inventory");
+    const unitName = extractUnitName(item, fallbackUnit);
+    const companyName = extractCompanyName(item) || fallbackUnit;
+    const assetType = str(item.ASSETTYPE || item["@_ASSETTYPE"] || item.DGPASSETTYPE || "Inventory");
     const assetSubType = str(item.ASSETSUBTYPE || item["@_ASSETSUBTYPE"] || item.DGPASSETSUBTYPE || item.STOCKGROUP || item.SUBGROUP || "Stock & Inventory");
-    const assetLocation= str(item.ASSETLOCATION || item["@_ASSETLOCATION"] || item.DGPASSETLOCATION || "Main Location");
-    const stockGroup   = extractLedgerGroup(item, "Stock");
-    const mainGroup    = extractMainGroup(item, "Stock-in-Hand");
-    const itemName     = extractLedgerName(item) || str(item.STOCKITEMNAME || item.STOCKITEM || item.ITEM || item.NAME) || "Stock Item";
+    const assetLocation = str(item.ASSETLOCATION || item["@_ASSETLOCATION"] || item.DGPASSETLOCATION || "Main Location");
+    const stockGroup = extractLedgerGroup(item, "Stock");
+    const mainGroup = extractMainGroup(item, "Stock-in-Hand");
+    const itemName = extractLedgerName(item) || str(item.STOCKITEMNAME || item.STOCKITEM || item.ITEM || item.NAME) || "Stock Item";
 
     // --- Raw field values from Tally XML ---
-    const csRaw    = item.CLOSINGVALUE    ?? item.AMOUNT      ?? item.VALUE       ?? item.CLOSINGSTOCK ?? item.BALANCE;
-    const qtyRaw   = item.CLOSINGBALANCE  ?? item.CLOSINGQTY  ?? item.STOCKQTY    ?? item.QTY          ?? item.ACTUALQTY;
-    const rateRaw  = item.CLOSINGRATE     ?? item.RATE;
-    const opValRaw = item.OPENINGVALUE    ?? item.OPVALUE;
-    const opQtyRaw = item.OPENINGBALANCE  ?? item.OPQTY       ?? item.OPENINGQTY;
-    const opRateRaw= item.OPENINGRATE     ?? item.OPRATE;
+    const csRaw = item.CLOSINGVALUE ?? item.AMOUNT ?? item.VALUE ?? item.CLOSINGSTOCK ?? item.BALANCE;
+    const qtyRaw = item.CLOSINGBALANCE ?? item.CLOSINGQTY ?? item.STOCKQTY ?? item.QTY ?? item.ACTUALQTY;
+    const rateRaw = item.CLOSINGRATE ?? item.RATE;
+    const opValRaw = item.OPENINGVALUE ?? item.OPVALUE;
+    const opQtyRaw = item.OPENINGBALANCE ?? item.OPQTY ?? item.OPENINGQTY;
+    const opRateRaw = item.OPENINGRATE ?? item.OPRATE;
 
     const deemedPos = item.ISDEEMEDPOSITIVE ?? item["@_ISDEEMEDPOSITIVE"];
 
@@ -466,7 +466,7 @@ function parseClosingStockItem(item) {
     // Debit / Available stock in Tally → POSITIVE (+)
     // Credit / Deficit stock in Tally  → NEGATIVE (-)
     // -----------------------------------------------------------
-    let val  = parseStockSignedNumber(csRaw, deemedPos);
+    let val = parseStockSignedNumber(csRaw, deemedPos);
     let rate = Math.abs(parseStockSignedNumber(rateRaw) || 0);
 
     let rawQty = parseStockSignedNumber(qtyRaw, deemedPos);
@@ -484,9 +484,9 @@ function parseClosingStockItem(item) {
     // -----------------------------------------------------------
     // OPENING STOCK
     // -----------------------------------------------------------
-    let opVal  = parseStockSignedNumber(opValRaw, deemedPos);
+    let opVal = parseStockSignedNumber(opValRaw, deemedPos);
     let opRate = Math.abs(parseStockSignedNumber(opRateRaw) || 0);
-    let opQty  = parseStockSignedNumber(opQtyRaw, deemedPos);
+    let opQty = parseStockSignedNumber(opQtyRaw, deemedPos);
 
     if (opVal === 0 && opRate > 0 && opQty !== 0) {
         opVal = Math.round(opQty * opRate * 100) / 100;
@@ -497,16 +497,16 @@ function parseClosingStockItem(item) {
 
     // If closing is all zero but opening exists, carry forward opening as closing
     if (val === 0 && qty === 0 && (opVal !== 0 || opQty !== 0)) {
-        val  = opVal;
-        qty  = opQty;
+        val = opVal;
+        qty = opQty;
         rate = opRate;
     }
 
     // Extract unit of measure (strip digits, signs, spaces, parentheses)
     let uom = String(str(qtyRaw) || str(opQtyRaw) || "").replace(/[\d.\-\s,()]/g, "")
-              || str(item.BASEUNITS || item.UOM || item.STOCKUNIT) || "";
+        || str(item.BASEUNITS || item.UOM || item.STOCKUNIT) || "";
     uom = uom.replace(/\bquantity\b/gi, "").replace(/\bqty\b/gi, "")
-             .replace(/^[,\s•\-]+|[,\s•\-]+$/g, "").trim();
+        .replace(/^[,\s•\-]+|[,\s•\-]+$/g, "").trim();
 
     return { unitName, companyName, assetType, assetSubType, assetLocation, stockGroup, mainGroup, itemName, val, qty, rate, opVal, opQty, opRate, uom };
 }
