@@ -147,18 +147,23 @@ function TallyDashboard() {
         return;
       }
 
-      if (status.modTime !== lastModTime) {
+      if (status.modTime !== lastModTime || rawData.length === 0) {
         setTallyStatusText('Updating data...');
         const liveData = await fetchLiveData();
-        if (liveData && liveData.rows && liveData.rows.length > 0) {
+        if (liveData && Array.isArray(liveData.rows) && liveData.rows.length > 0) {
           setRawData(liveData.rows);
-          setLastModTime(liveData.modTime);
+          setLastModTime(liveData.modTime || status.modTime);
           if (liveData.openingBalances) setOpeningBalances(liveData.openingBalances);
           if (liveData.closingStock) setClosingStock(liveData.closingStock);
           if (liveData.meta) {
             if (liveData.meta.bankLedgers) setBankLedgers(liveData.meta.bankLedgers);
             if (liveData.meta.cashSubHeads) setCashSubHeads(liveData.meta.cashSubHeads);
-            if (liveData.meta.dateRange && liveData.meta.dateRange.length === 2) {
+            if (
+              Array.isArray(liveData.meta.dateRange) &&
+              liveData.meta.dateRange.length === 2 &&
+              liveData.meta.dateRange[0] &&
+              liveData.meta.dateRange[1]
+            ) {
               setFilterFrom(liveData.meta.dateRange[0]);
               setFilterTo(liveData.meta.dateRange[1]);
             }
@@ -166,12 +171,15 @@ function TallyDashboard() {
           setLastUpdated(new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }));
           setLiveConnected(true);
           setTallyStatusText(`${liveData.rows.length} transactions loaded`);
-        } else if (liveData === null) {
-          setLastModTime(status.modTime);
+        } else if (liveData && Array.isArray(liveData.rows) && liveData.rows.length === 0) {
+          setRawData([]);
+          setLastModTime(liveData.modTime || status.modTime);
+          setLiveConnected(true);
+          setTallyStatusText(`0 transactions • Live`);
         }
       } else {
         setLiveConnected(true);
-        setTallyStatusText(`${status.totalRows} transactions • Live`);
+        setTallyStatusText(`${rawData.length > 0 ? rawData.length : status.totalRows} transactions • Live`);
       }
     };
 
@@ -181,7 +189,7 @@ function TallyDashboard() {
     return () => {
       if (pollTimer) clearInterval(pollTimer);
     };
-  }, [lastModTime, token, logout]);
+  }, [lastModTime, token, logout, rawData.length]);
 
   const forceRefresh = async () => {
     const LIVE_API = window.location.origin + '/api';
@@ -205,8 +213,8 @@ function TallyDashboard() {
     return rawData.filter((r) => {
       if (filterUnit !== 'All' && r.u !== filterUnit) return false;
       if (filterActivity !== 'All' && r.as !== filterActivity) return false;
-      if (filterFrom && r.d < filterFrom) return false;
-      if (filterTo && r.d > filterTo) return false;
+      if (filterFrom && r.d && r.d < filterFrom) return false;
+      if (filterTo && r.d && r.d > filterTo) return false;
       return true;
     });
   }, [rawData, filterUnit, filterActivity, filterFrom, filterTo]);
@@ -232,7 +240,7 @@ function TallyDashboard() {
     const preDateTxns = rawData.filter((r) => {
       if (filterUnit !== 'All' && r.u !== filterUnit) return false;
       if (filterActivity !== 'All' && r.as !== filterActivity) return false;
-      return r.d < filterFrom;
+      return r.d && r.d < filterFrom;
     });
 
     const preMap = {};
@@ -324,8 +332,14 @@ function TallyDashboard() {
   const handleResetFilters = () => {
     setFilterUnit(isIndividualUnitUser ? user.unitName : 'All');
     setFilterActivity('All');
-    setFilterFrom('2025-04-01');
-    setFilterTo('2025-04-10');
+    const validDates = rawData.map(r => r.d).filter(d => d && /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+    if (validDates.length > 0) {
+      setFilterFrom(validDates[0]);
+      setFilterTo(validDates[validDates.length - 1]);
+    } else {
+      setFilterFrom('2025-04-01');
+      setFilterTo('2026-03-31');
+    }
     setActiveMonth(null);
   };
 

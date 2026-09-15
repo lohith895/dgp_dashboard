@@ -505,38 +505,78 @@ async function fetchFromTally(triggerSource = "periodic") {
                 }
                 console.log(`  ✓ Received ${entries.length} daybook ledger entries from Tally`);
 
-                for (const entry of entries) {
+                // Flatten daybook entries in case Tally returns vouchers with nested ALLLEDGERENTRIES.LIST
+                const flatEntries = [];
+                for (const item of entries) {
+                    const subEntries = item["ALLLEDGERENTRIES.LIST"] || item["LEDGERENTRIES.LIST"] || item["ALLLEDGERENTRIES"] || item["LEDGERENTRIES"];
+                    if (subEntries) {
+                        const subList = Array.isArray(subEntries) ? subEntries : [subEntries];
+                        for (const le of subList) {
+                            flatEntries.push({
+                                ...item,
+                                ...le,
+                                DATE: le.DATE || item.DATE || item.VOUCHERDATE || item.DGPREALENTRYDATE,
+                                VOUCHERTYPENAME: le.VOUCHERTYPENAME || item.VOUCHERTYPENAME || item.VCHTYPE,
+                                VOUCHERNUMBER: le.VOUCHERNUMBER || item.VOUCHERNUMBER || item.VCHNO,
+                                NARRATION: le.NARRATION || item.NARRATION,
+                                CMPNAME: le.CMPNAME || item.CMPNAME,
+                                UNITNAME: le.UNITNAME || item.UNITNAME || le.DGPUNITNAME || item.DGPUNITNAME
+                            });
+                        }
+                    } else {
+                        flatEntries.push(item);
+                    }
+                }
+
+                for (const entry of flatEntries) {
                     const unitName = extractUnitName(entry);
                     const companyName = extractCompanyName(entry);
                     const assetType = str(entry.ASSETTYPE || entry["@_ASSETTYPE"] || entry.DGPASSETTYPE);
                     const assetSubType = str(entry.ASSETSUBTYPE || entry["@_ASSETSUBTYPE"] || entry.DGPASSETSUBTYPE);
                     const assetLocation = str(entry.ASSETLOCATION || entry["@_ASSETLOCATION"] || entry.DGPASSETLOCATION);
-                    const dateRaw = str(entry.DATE || entry["@_DATE"]);
+                    const dateFormatted = extractDate(entry);
                     const mainGroup = extractMainGroup(entry, "Current Assets");
                     const ledgerGroup = extractLedgerGroup(entry, "General");
                     const ledgerName = extractLedgerName(entry) || ledgerGroup || "General Ledger";
                     const vchType = str(entry.VOUCHERTYPENAME || entry["@_VOUCHERTYPENAME"] || entry.VCHTYPE);
                     const vchNo = str(entry.VOUCHERNUMBER || entry["@_VOUCHERNUMBER"] || entry.VCHNO);
                     const narration = str(entry.NARRATION || entry.NARRATIONS);
-                    const amount = parseFloat(entry.AMOUNT || entry["@_AMOUNT"]) || 0;
-                    const isDeemedPositive = str(entry.ISDEEMEDPOSITIVE || entry["@_ISDEEMEDPOSITIVE"]);
+                    
+                    const rawAmtVal = entry.AMOUNT ?? entry["@_AMOUNT"] ?? entry.DGPAMOUNT ?? entry["@_DGPAMOUNT"] ?? entry.BILLEDQTY ?? entry.VOUCHERAMOUNT ?? entry.LEDGERAMOUNT ?? entry.TOTALAMOUNT ?? entry.NETAMOUNT ?? entry.VALUE ?? entry.BALANCE ?? "";
+                    const cleanAmtNum = Math.abs(parseAmount(rawAmtVal));
+                    const isDeemedPosRaw = entry.ISDEEMEDPOSITIVE ?? entry["@_ISDEEMEDPOSITIVE"] ?? entry.ISDEEMEDPOS ?? entry["@_ISDEEMEDPOS"];
+                    const isDeemedPositive = str(isDeemedPosRaw);
+                    const rawAmtStr = str(rawAmtVal);
 
-                    const dateFormatted = parseTallyDate(dateRaw);
                     let dr = 0, cr = 0;
-                    if (isDeemedPositive === "Yes") {
-                        dr = Math.abs(amount);
+                    if (isDeemedPositive === "Yes" || isDeemedPositive === "1" || isDeemedPositive.toLowerCase() === "true") {
+                        dr = cleanAmtNum;
+                    } else if (isDeemedPositive === "No" || isDeemedPositive === "0" || isDeemedPositive.toLowerCase() === "false") {
+                        cr = cleanAmtNum;
+                    } else if (entry.DEBIT !== undefined || entry.DR !== undefined || entry.DGPDEBIT !== undefined) {
+                        const debitVal = parseAmount(entry.DEBIT ?? entry.DR ?? entry.DGPDEBIT);
+                        if (debitVal > 0) dr = debitVal;
+                        else cr = cleanAmtNum;
+                    } else if (entry.CREDIT !== undefined || entry.CR !== undefined || entry.DGPCREDIT !== undefined) {
+                        const creditVal = parseAmount(entry.CREDIT ?? entry.CR ?? entry.DGPCREDIT);
+                        if (creditVal > 0) cr = creditVal;
+                        else dr = cleanAmtNum;
                     } else {
-                        cr = Math.abs(amount);
+                        if (rawAmtStr.includes("-") || rawAmtStr.toLowerCase().includes("cr")) {
+                            cr = cleanAmtNum;
+                        } else {
+                            dr = cleanAmtNum;
+                        }
                     }
 
                     const cat = classifyMainHead(mainGroup, ledgerGroup, ledgerName);
 
                     const lgLower = ledgerName.toLowerCase();
-                    if (["bank", "sbi", "icici", "hdfc", "axis", "pnb", "canara", "bob"].some(b => lgLower.includes(b))) {
+                    if (["bank", "sbi", "icici", "hdfc", "axis", "pnb", "canara", "bob"].some(b => lgLower.includes(b)) || ledgerGroup.toLowerCase().includes("bank")) {
                         bankLedgers.add(ledgerName);
                     }
-                    if (["cash", "petty cash", "cash in hand", "cash-in-hand"].some(c => lgLower.includes(c))) {
-                        cashSubHeads.add("Cash-in-Hand");
+                    if (["cash", "petty cash", "cash in hand", "cash-in-hand"].some(c => lgLower.includes(c)) || ledgerGroup.toLowerCase().includes("cash")) {
+                        cashSubHeads.add(ledgerGroup || "Cash-in-Hand");
                     }
 
                     if (unitName && String(unitName).trim().toUpperCase() !== "CITY POLICE SERVICE STATION") {
@@ -601,7 +641,7 @@ async function fetchFromTally(triggerSource = "periodic") {
 
         const openingBalancesList = Array.from(openingBalancesMap.values());
         const closingStockList = Array.from(closingStockMap.values());
-        const sortedDates = [...dates].sort();
+        const sortedDates = [...dates].filter(d => d && /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
 
         // Build cached data in the format the dashboard expects
         cachedData = {
@@ -653,47 +693,112 @@ async function fetchFromTally(triggerSource = "periodic") {
 // HELPER FUNCTIONS
 // ===================================================
 
-/** Safe string conversion (handles undefined, numbers, etc.) */
+/** Safe string conversion (handles undefined, numbers, objects with #text, etc.) */
 function str(val) {
     if (val === undefined || val === null) return "";
+    if (typeof val === "object") {
+        if (val["#text"] !== undefined) return String(val["#text"]).trim();
+        const first = Object.values(val).find(v => typeof v === "string" || typeof v === "number");
+        if (first !== undefined) return String(first).trim();
+        return "";
+    }
     return String(val).trim();
+}
+
+/** Safe amount extraction (handles numbers, comma strings, objects with #text) */
+function parseAmount(val) {
+    if (val === undefined || val === null) return 0;
+    if (typeof val === "object") {
+        if (val["#text"] !== undefined) val = val["#text"];
+        else {
+            const first = Object.values(val).find(v => typeof v === "string" || typeof v === "number");
+            val = first !== undefined ? first : 0;
+        }
+    }
+    const s = String(val).replace(/[^0-9.\-]/g, "");
+    return parseFloat(s) || 0;
 }
 
 /** Convert Tally date (YYYYMMDD or various formats) to YYYY-MM-DD */
 function parseTallyDate(dateStr) {
     if (!dateStr) return "";
-    const s = dateStr.toString().trim();
+    const s = str(dateStr);
+    if (!s) return "";
 
-    // YYYYMMDD (most common from Tally)
+    // 1. YYYYMMDD (most common from Tally)
     if (/^\d{8}$/.test(s)) {
         return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
     }
-    // Already YYYY-MM-DD
-    if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
+    // 2. Already YYYY-MM-DD
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
         return s.slice(0, 10);
     }
-    // DD-MM-YYYY or DD/MM/YYYY
+    // 3. DD-MM-YYYY or DD/MM/YYYY
     const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
     if (dmy) {
         return `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}`;
     }
+    // 4. DD-Mon-YYYY or DD-Mon-YY (e.g. 1-Apr-2025, 01-Apr-25, 1-Apr-25)
+    const months = {
+        jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06",
+        jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12"
+    };
+    const monMatch = s.match(/^(\d{1,2})[\/\-\s]+([a-zA-Z]{3,})[\/\-\s]+(\d{2,4})$/);
+    if (monMatch) {
+        const day = monMatch[1].padStart(2, "0");
+        const monKey = monMatch[2].slice(0, 3).toLowerCase();
+        const month = months[monKey] || "01";
+        let year = monMatch[3];
+        if (year.length === 2) year = (parseInt(year) > 50 ? "19" : "20") + year;
+        return `${year}-${month}-${day}`;
+    }
+    // 5. JavaScript Date fallback
+    try {
+        const parsed = new Date(s);
+        if (!isNaN(parsed.getTime())) {
+            return parsed.toISOString().slice(0, 10);
+        }
+    } catch (e) {}
+
     return s;
+}
+
+/** Extract formatted YYYY-MM-DD date from entry */
+function extractDate(entry) {
+    if (!entry) return "";
+    const raw = entry.DATE ?? entry["@_DATE"] ?? entry.DGPREALENTRYDATE ?? entry["@_DGPREALENTRYDATE"] ?? entry.VOUCHERDATE ?? entry["@_VOUCHERDATE"] ?? entry.ENTRYDATE ?? entry.REALDATE ?? entry.EFFECTIVEDATE ?? entry.VCHDATE ?? entry.DATE_FORMATTED;
+    const s = str(raw);
+    if (s) {
+        const parsed = parseTallyDate(s);
+        if (parsed) return parsed;
+    }
+    for (const [k, v] of Object.entries(entry)) {
+        const lowerK = k.toLowerCase().replace(/[^a-z]/g, "");
+        if (["date", "voucherdate", "entrydate", "dgprealentrydate", "realdate", "vchdate"].includes(lowerK)) {
+            const valStr = str(v);
+            if (valStr) {
+                const parsed = parseTallyDate(valStr);
+                if (parsed) return parsed;
+            }
+        }
+    }
+    return "";
 }
 
 /** Classify Main Group / Main Head / Ledger Name into the 7 dashboard categories */
 function classifyMainHead(mh, sh, lg) {
-    const m = (mh || "").toLowerCase().replace(/\r\n/g, "").replace(/\n/g, "").trim();
-    const s = (sh || "").toLowerCase().replace(/\r\n/g, "").replace(/\n/g, "").trim();
-    const l = (lg || "").toLowerCase().replace(/\r\n/g, "").replace(/\n/g, "").trim();
+    const m = (mh || "").toLowerCase().replace(/[\r\n]/g, "").trim();
+    const s = (sh || "").toLowerCase().replace(/[\r\n]/g, "").trim();
+    const l = (lg || "").toLowerCase().replace(/[\r\n]/g, "").trim();
     const comb = `${m} ${s} ${l}`;
 
-    if (comb.includes("district expenditure") || comb.includes("dist expenditure") || comb.includes("district exp") || comb.includes("dist exp") || comb.includes("district expense")) return "District Expenditure";
-    if (comb.includes("capital fund") || comb.includes("capital receipt") || comb.includes("capital account") || comb.includes("capital reserve") || comb.includes("reserves & surplus") || comb.includes("reserves and surplus") || comb.includes("reserve & surplus") || comb.includes("reserve and surplus") || comb.includes("corpus fund") || comb.includes("capital liab") || comb.includes("retained earnings") || comb.includes("share capital") || comb.includes("equity capital")) return "Capital Funds";
-    if (comb.includes("revenue income") || comb.includes("revenue receipts") || comb.includes("revenue receipt") || m === "revenue incomes" || s.includes("sales income") || comb.includes("direct incomes") || comb.includes("direct income") || comb.includes("indirect incomes") || comb.includes("indirect income") || comb.includes("sales accounts") || comb.includes("sales account")) return "Revenue Income";
-    if (comb.includes("revenue expenditure") || comb.includes("revenue exp") || comb.includes("indirect expenses") || comb.includes("indirect expense") || comb.includes("direct expenses") || comb.includes("direct expense") || comb.includes("operating expenses") || comb.includes("purchase accounts")) return "Revenue Expenditure";
+    if (comb.includes("district expenditure") || comb.includes("dist expenditure") || comb.includes("district exp") || comb.includes("dist exp") || comb.includes("district expense") || comb.includes("district")) return "District Expenditure";
+    if (comb.includes("capital fund") || comb.includes("capital receipt") || comb.includes("capital account") || comb.includes("capital reserve") || comb.includes("reserves & surplus") || comb.includes("reserves and surplus") || comb.includes("reserve & surplus") || comb.includes("reserve and surplus") || comb.includes("corpus fund") || comb.includes("capital liab") || comb.includes("retained earnings") || comb.includes("share capital") || comb.includes("equity capital") || comb.includes("loans (liability)") || comb.includes("borrowings")) return "Capital Funds";
+    if (comb.includes("revenue income") || comb.includes("revenue receipts") || comb.includes("revenue receipt") || comb.includes("revenue incomes") || comb.includes("sales income") || comb.includes("direct incomes") || comb.includes("direct income") || comb.includes("indirect incomes") || comb.includes("indirect income") || comb.includes("sales accounts") || comb.includes("sales account") || comb.includes("sales")) return "Revenue Income";
+    if (comb.includes("revenue expenditure") || comb.includes("revenue exp") || comb.includes("indirect expenses") || comb.includes("indirect expense") || comb.includes("direct expenses") || comb.includes("direct expense") || comb.includes("operating expenses") || comb.includes("purchase accounts") || comb.includes("purchase account") || comb.includes("purchases") || comb.includes("expense")) return "Revenue Expenditure";
     if (comb.includes("capital expenditure") || comb.includes("capital exp") || comb.includes("fixed asset") || comb.includes("fixed assets") || comb.includes("investments") || comb.includes("investment")) return "Capital Expenditure";
-    if (comb.includes("current liabilities") || comb.includes("current liability") || comb.includes("sundry creditors") || comb.includes("duties & taxes") || comb.includes("duties and taxes") || comb.includes("provisions") || comb.includes("unsecured loans") || comb.includes("secured loans")) return "Current Liabilities";
-    if (comb.includes("current assets") || comb.includes("current asset") || comb.includes("cash-in-hand") || comb.includes("bank accounts") || comb.includes("bank account") || comb.includes("sundry debtors") || comb.includes("loans & advances") || comb.includes("loans and advances") || comb.includes("deposits (asset)")) return "Current Assets";
+    if (comb.includes("current liabilities") || comb.includes("current liability") || comb.includes("sundry creditors") || comb.includes("sundry creditor") || comb.includes("duties & taxes") || comb.includes("duties and taxes") || comb.includes("provisions") || comb.includes("provision") || comb.includes("unsecured loans") || comb.includes("secured loans") || comb.includes("creditor")) return "Current Liabilities";
+    if (comb.includes("current assets") || comb.includes("current asset") || comb.includes("cash-in-hand") || comb.includes("cash in hand") || comb.includes("cash") || comb.includes("bank accounts") || comb.includes("bank account") || comb.includes("bank") || comb.includes("sundry debtors") || comb.includes("sundry debtor") || comb.includes("debtor") || comb.includes("loans & advances") || comb.includes("loans and advances") || comb.includes("deposits (asset)") || comb.includes("stock-in-hand") || comb.includes("stock in hand") || comb.includes("stock") || comb.includes("inventory")) return "Current Assets";
 
     return "Current Assets";
 }
@@ -845,7 +950,7 @@ app.get("/api/data", authenticate, async (req, res) => {
             ...new Set(
                 filteredRows
                     .map(row => row.d)
-                    .filter(Boolean)
+                    .filter(d => d && /^\d{4}-\d{2}-\d{2}$/.test(d))
             )
         ].sort();
 
