@@ -222,24 +222,81 @@ function extractMainGroup(item, fallback = "Current Assets") {
     return fallback;
 }
 
-/** Extract unit name */
-function extractUnitName(item) {
-    if (!item) return "";
-    if (typeof item.UNITNAME === "string" && item.UNITNAME.trim()) return item.UNITNAME.trim();
-    if (typeof item["@_UNITNAME"] === "string" && item["@_UNITNAME"].trim()) return item["@_UNITNAME"].trim();
-    if (typeof item.DGPUNITNAME === "string" && item.DGPUNITNAME.trim()) return item.DGPUNITNAME.trim();
-    if (typeof item.UNIT === "string" && item.UNIT.trim()) return item.UNIT.trim();
-    return "";
+/** Extract unit name from any Tally XML representation */
+function extractUnitName(item, defaultFallback = "") {
+    if (!item) return defaultFallback;
+    if (typeof item === "string") {
+        const s = item.trim();
+        return s.toUpperCase() !== "CITY POLICE SERVICE STATION" ? s : defaultFallback;
+    }
+
+    // 1. Direct unit fields with str() support for #text / objects
+    const directFields = [
+        item.UNITNAME, item["@_UNITNAME"],
+        item.DGPUNITNAME, item["@_DGPUNITNAME"],
+        item.UNIT, item["@_UNIT"],
+        item.TALLYUNITNAME, item["@_TALLYUNITNAME"],
+        item.COSTCENTRENAME, item["@_COSTCENTRENAME"],
+        item.COSTCENTRE, item["@_COSTCENTRE"],
+        item.COSTCENTER, item["@_COSTCENTER"],
+        item.COSTCENTERNAME, item["@_COSTCENTERNAME"],
+        item.DEPARTMENT, item["@_DEPARTMENT"],
+        item.BRANCH, item["@_BRANCH"],
+        item.DIVISION, item["@_DIVISION"],
+        item.LOCATION, item["@_LOCATION"],
+        item.DISTRICT, item["@_DISTRICT"],
+        item.SITE, item["@_SITE"]
+    ];
+
+    for (const f of directFields) {
+        const val = str(f);
+        if (val && val.toUpperCase() !== "CITY POLICE SERVICE STATION") return val;
+    }
+
+    // 2. Nested Cost Centre Lists (Tally native XML structure)
+    const costCentres = item["COSTCENTRE.LIST"] || item["ALLCOSTCENTRES.LIST"] || item["COSTCENTRES.LIST"] || item["CATEGORY.LIST"] || item.COSTCENTRE;
+    if (costCentres) {
+        const ccList = Array.isArray(costCentres) ? costCentres : [costCentres];
+        for (const cc of ccList) {
+            const ccName = str(cc.NAME || cc["@_NAME"] || cc.COSTCENTRENAME || cc["#text"]);
+            if (ccName && ccName.toUpperCase() !== "CITY POLICE SERVICE STATION") return ccName;
+            if (cc["COSTCENTRE.LIST"]) {
+                const subList = Array.isArray(cc["COSTCENTRE.LIST"]) ? cc["COSTCENTRE.LIST"] : [cc["COSTCENTRE.LIST"]];
+                for (const sub of subList) {
+                    const subName = str(sub.NAME || sub["@_NAME"] || sub["#text"]);
+                    if (subName && subName.toUpperCase() !== "CITY POLICE SERVICE STATION") return subName;
+                }
+            }
+        }
+    }
+
+    // 3. Case-insensitive key scan
+    for (const [k, v] of Object.entries(item)) {
+        const lowerK = k.toLowerCase().replace(/[^a-z]/g, "");
+        if (["unitname", "dgpunitname", "unit", "costcentrename", "costcentre", "costcenter", "costcentername", "department", "branch", "tallyunitname"].includes(lowerK)) {
+            const val = str(v);
+            if (val && val.toUpperCase() !== "CITY POLICE SERVICE STATION") return val;
+        }
+    }
+
+    // 4. Company Name fallback (if company name represents the unit)
+    const cmp = extractCompanyName(item);
+    if (cmp && cmp.toUpperCase() !== "CITY POLICE SERVICE STATION") {
+        return cmp;
+    }
+
+    return defaultFallback;
 }
 
 /** Extract company name */
 function extractCompanyName(item) {
     if (!item) return "";
-    if (typeof item.CMPNAME === "string" && item.CMPNAME.trim()) return item.CMPNAME.trim();
-    if (typeof item.COMPANYNAME === "string" && item.COMPANYNAME.trim()) return item.COMPANYNAME.trim();
-    if (typeof item["@_CMPNAME"] === "string" && item["@_CMPNAME"].trim()) return item["@_CMPNAME"].trim();
-    if (typeof item["@_COMPANYNAME"] === "string" && item["@_COMPANYNAME"].trim()) return item["@_COMPANYNAME"].trim();
-    if (typeof item.COMPANY === "string" && item.COMPANY.trim()) return item.COMPANY.trim();
+    if (typeof item === "string") return item.trim();
+    if (item.CMPNAME !== undefined) return str(item.CMPNAME);
+    if (item.COMPANYNAME !== undefined) return str(item.COMPANYNAME);
+    if (item["@_CMPNAME"] !== undefined) return str(item["@_CMPNAME"]);
+    if (item["@_COMPANYNAME"] !== undefined) return str(item["@_COMPANYNAME"]);
+    if (item.COMPANY !== undefined) return str(item.COMPANY);
     return "";
 }
 

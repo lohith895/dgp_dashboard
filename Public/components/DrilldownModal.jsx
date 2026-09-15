@@ -398,7 +398,7 @@ export default function DrilldownModal({
       }
 
       relevantData.forEach((r) => {
-        const uKey = r.u || 'Unassigned Unit';
+        const uKey = (r.u || r.c || 'General').trim();
         if (!unitsMap[uKey]) unitsMap[uKey] = { dr: 0, cr: 0, obDr: 0, obCr: 0, accts: new Set() };
         unitsMap[uKey].dr += r.dr;
         unitsMap[uKey].cr += r.cr;
@@ -406,7 +406,7 @@ export default function DrilldownModal({
       });
 
       typeOBs.forEach((ob) => {
-        const uKey = ob.u || 'Unassigned Unit';
+        const uKey = (ob.u || ob.c || 'General').trim();
         if (!unitsMap[uKey]) unitsMap[uKey] = { dr: 0, cr: 0, obDr: 0, obCr: 0, accts: new Set() };
         unitsMap[uKey].obDr += ob.obDr || 0;
         unitsMap[uKey].obCr += ob.obCr || 0;
@@ -415,7 +415,7 @@ export default function DrilldownModal({
 
       if (balType === 'stock' && Array.isArray(closingStock)) {
         closingStock.forEach((cs) => {
-          const uKey = cs.u || 'Unassigned Unit';
+          const uKey = (cs.u || cs.c || 'General').trim();
           if (!unitsMap[uKey]) unitsMap[uKey] = { dr: 0, cr: 0, obDr: 0, obCr: 0, accts: new Set() };
           unitsMap[uKey].dr += (cs.value || 0);
           unitsMap[uKey].accts.add(cs.lg || 'Closing Stock');
@@ -514,8 +514,8 @@ export default function DrilldownModal({
     // Level 2: Asset Breakdown within a Unit
     if (type === 'balUnitAssets') {
       const titles = { cash: 'Cash in Hand', bank: 'Bank Balance', stock: 'Stock in Hand' };
-      const relevantData = getBalTypeData(balType).filter((r) => (r.u || 'Unassigned Unit') === unit);
-      const typeOBs = getBalTypeOB(balType).filter((ob) => (ob.u || 'Unassigned Unit') === unit);
+      const relevantData = getBalTypeData(balType).filter((r) => (r.u || r.c || 'General') === unit);
+      const typeOBs = getBalTypeOB(balType).filter((ob) => (ob.u || ob.c || 'General') === unit);
 
       const assetsMap = {};
       relevantData.forEach((r) => {
@@ -535,7 +535,7 @@ export default function DrilldownModal({
       });
 
       if (balType === 'stock' && Array.isArray(closingStock)) {
-        const unitCS = closingStock.filter((cs) => (cs.u || 'Unassigned Unit') === unit);
+        const unitCS = closingStock.filter((cs) => (cs.u || cs.c || 'General') === unit);
         unitCS.forEach((cs) => {
           const aKey = cs.as || 'Stock & Inventory';
           if (!assetsMap[aKey]) assetsMap[aKey] = { dr: 0, cr: 0, obDr: 0, obCr: 0, accts: new Set() };
@@ -639,7 +639,7 @@ export default function DrilldownModal({
     // Level 3: Accounts List for a Unit + Asset
     if (type === 'balAssetAccounts') {
       const titles = { cash: 'Cash in Hand', bank: 'Bank Balance', stock: 'Stock in Hand' };
-      const relevantData = getBalTypeData(balType).filter((r) => (r.u || 'Unassigned Unit') === unit && (r.as || r.at || 'General') === asset);
+      const relevantData = getBalTypeData(balType).filter((r) => (r.u || r.c || 'General') === unit && (r.as || r.at || 'General') === asset);
 
       const acctMap = {};
       relevantData.forEach((r) => {
@@ -650,7 +650,7 @@ export default function DrilldownModal({
         acctMap[lgKey].count++;
       });
 
-      const typeOBs = getBalTypeOB(balType).filter((ob) => (ob.u || 'Unassigned Unit') === unit && ((ob.as || ob.at || 'General') === asset || !ob.as || asset === 'General'));
+      const typeOBs = getBalTypeOB(balType).filter((ob) => (ob.u || ob.c || 'General') === unit && ((ob.as || ob.at || 'General') === asset || !ob.as || asset === 'General'));
       typeOBs.forEach((ob) => {
         const lgKey = ob.lg || ob.sh || 'General Ledger';
         if (!acctMap[lgKey]) acctMap[lgKey] = { dr: 0, cr: 0, obDr: 0, obCr: 0, count: 0 };
@@ -660,7 +660,7 @@ export default function DrilldownModal({
       });
 
       if (balType === 'stock' && Array.isArray(closingStock)) {
-        const unitCS = closingStock.filter((cs) => (cs.u || 'Unassigned Unit') === unit);
+        const unitCS = closingStock.filter((cs) => (cs.u || cs.c || 'General') === unit);
         unitCS.forEach((cs) => {
           const lgKey = cs.lg || 'Closing Stock';
           if (!acctMap[lgKey]) acctMap[lgKey] = { dr: 0, cr: 0, obDr: 0, obCr: 0, count: 0 };
@@ -765,7 +765,7 @@ export default function DrilldownModal({
     if (type === 'balAccountTxns') {
       const relevantTxns = applySort(
         getBalTypeData(balType).filter(
-          (r) => (r.u || 'Unassigned Unit') === unit && (r.as || r.at || 'General') === asset && r.lg === ledgerName
+          (r) => (r.u || r.c || 'General') === unit && (r.as || r.at || 'General') === asset && r.lg === ledgerName
         ),
         'd',
         true,
@@ -776,7 +776,7 @@ export default function DrilldownModal({
       let obAmount = 0;
       const typeOBs = getBalTypeOB(balType);
       typeOBs.forEach((ob) => {
-        if ((ob.u || 'Unassigned Unit') === unit && ob.lg === ledgerName) {
+        if ((ob.u || ob.c || 'General') === unit && ob.lg === ledgerName) {
           obAmount += (ob.obDr || 0) - (ob.obCr || 0);
         }
       });
@@ -876,7 +876,7 @@ export default function DrilldownModal({
     if (type === 'unitReport') {
       const unitMap = {};
       data.forEach((r) => {
-        const u = r.u || 'Unassigned Unit';
+        const u = (r.u || r.c || 'General').trim();
         if (!unitMap[u]) {
           unitMap[u] = {
             revIncome: 0, revExp: 0, distExp: 0, capExp: 0, curAssets: 0, capFunds: 0, curLiab: 0, totalDr: 0, totalCr: 0, count: 0
@@ -901,7 +901,7 @@ export default function DrilldownModal({
       const unitKPIs = [];
 
       unitList.forEach((u) => {
-        const ud = data.filter((r) => r.u === u);
+        const ud = data.filter((r) => (r.u || r.c || 'General').trim() === u);
         const k = computeUnitKPIs(ud, u);
         Object.keys(totals).forEach((key) => { totals[key] += k[key] || 0; });
         unitKPIs.push({ unit: u, kpi: k, count: unitMap[u].count });
@@ -1229,7 +1229,7 @@ export default function DrilldownModal({
 
     // Level 3: Accounts List under Unit + Asset
     if (type === 'unitAccounts') {
-      const uData = data.filter((r) => (r.u || 'Unassigned Unit') === unit && (r.as || r.at || 'General') === asset);
+      const uData = data.filter((r) => (r.u || r.c || 'General').trim() === unit && (r.as || r.at || 'General') === asset);
       const rType = reportType || 'profit';
 
       let cats = [];
@@ -1247,7 +1247,7 @@ export default function DrilldownModal({
       });
 
       const effOB = getEffectiveOB ? getEffectiveOB() : [];
-      const unitAssetOB = effOB.filter((ob) => (ob.u || 'Unassigned Unit') === unit && cats.includes(ob.cat) && (!ob.as || (ob.as || 'General') === asset || asset === 'General'));
+      const unitAssetOB = effOB.filter((ob) => (ob.u || ob.c || 'General').trim() === unit && cats.includes(ob.cat) && (!ob.as || (ob.as || 'General') === asset || asset === 'General'));
       unitAssetOB.forEach((ob) => {
         const key = ob.lg || ob.sh || 'General Ledger';
         if (!groups[key]) groups[key] = { dr: 0, cr: 0, obDr: 0, obCr: 0, sh: ob.sh || 'General', cat: ob.cat };
@@ -1622,7 +1622,7 @@ export default function DrilldownModal({
 
     if (type === 'incExpUnitAssets') {
       const selectedUnit = currentView.unit;
-      const unitData = data.filter((r) => (r.u || 'Unassigned Unit') === selectedUnit);
+      const unitData = data.filter((r) => (r.u || r.c || 'General').trim() === selectedUnit);
 
       let unitRevInc = 0, unitRevExp = 0, unitDistExp = 0;
       const assetMap = {};
@@ -1751,7 +1751,7 @@ export default function DrilldownModal({
       const selectedUnit = currentView.unit;
       const rawAssetTxns = data.filter(
         (r) =>
-          (!selectedUnit || (r.u || 'Unassigned Unit') === selectedUnit) &&
+          (!selectedUnit || (r.u || r.c || 'General').trim() === selectedUnit) &&
           (r.as || r.at || 'General Asset') === selectedAsset
       );
 
