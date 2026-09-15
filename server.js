@@ -23,9 +23,9 @@ const fs = require("fs");
 const path = require("path");
 
 // ===== DB & AUTH =====
-const connectDB    = require("./server/db/database");
-const authRoutes   = require("./server/routes/auth");
-const adminRoutes  = require("./server/routes/admin");
+const connectDB = require("./server/db/database");
+const authRoutes = require("./server/routes/auth");
+const adminRoutes = require("./server/routes/admin");
 const assetsRoutes = require("./server/routes/assets");
 const fuelStationsRoutes = require("./server/routes/fuelStations");
 
@@ -36,10 +36,10 @@ const app = express();
 app.use(express.json()); // Parse JSON request bodies (needed for auth & admin routes)
 
 // ===== CONFIGURATION =====
-const PORT         = process.env.PORT         || 3000;
-const TALLY_HOST   = process.env.TALLY_HOST   || "localhost";   // Change to Tally PC's IP for remote
-const TALLY_PORT   = parseInt(process.env.TALLY_PORT) || 9000;
-const TALLY_URL    = `http://${TALLY_HOST}:${TALLY_PORT}`;
+const PORT = process.env.PORT || 3000;
+const TALLY_HOST = process.env.TALLY_HOST || "localhost";   // Change to Tally PC's IP for remote
+const TALLY_PORT = parseInt(process.env.TALLY_PORT) || 9000;
+const TALLY_URL = `http://${TALLY_HOST}:${TALLY_PORT}`;
 const POLL_INTERVAL = 10000;      // Refresh from Tally every 10 seconds for real-time status
 
 // ===== AUDIT LOGGER =====
@@ -48,10 +48,10 @@ const AUDIT_LOG_FILE = path.join(__dirname, "audit.log");
 function auditLog(event, details = {}, level = "INFO") {
     const timestamp = new Date().toISOString();
     const logEntryStr = `[AUDIT] [${timestamp}] [${level}] ${event} ${Object.keys(details).length ? JSON.stringify(details) : ""}\n`;
-    
+
     // Console log
     console.log(`📌 [AUDIT] [${level}] ${event}`, Object.keys(details).length ? details : "");
-    
+
     // Asynchronously append to audit.log
     fs.appendFile(AUDIT_LOG_FILE, logEntryStr, (err) => {
         if (err) console.error("  ⚠ Failed to write to audit.log:", err.message);
@@ -62,7 +62,7 @@ function auditLog(event, details = {}, level = "INFO") {
 app.use((req, res, next) => {
     const start = Date.now();
     const clientIp = req.ip || req.socket.remoteAddress;
-    
+
     res.on("finish", () => {
         // Skip spammy polling if desired or log all endpoints
         auditLog("HTTP_REQUEST", {
@@ -73,7 +73,7 @@ app.use((req, res, next) => {
             durationMs: Date.now() - start
         });
     });
-    
+
     next();
 });
 
@@ -85,15 +85,15 @@ app.use("/api/fuel-stations", fuelStationsRoutes);
 
 // ===== SERVE STATIC FILES (from Public folder with UTF-8 charset) =====
 app.use(express.static(path.join(__dirname, "Public"), {
-  setHeaders: (res, filePath) => {
-    if (filePath.endsWith('.js')) {
-      res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
-    } else if (filePath.endsWith('.html')) {
-      res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    } else if (filePath.endsWith('.css')) {
-      res.setHeader('Content-Type', 'text/css; charset=utf-8');
+    setHeaders: (res, filePath) => {
+        if (filePath.endsWith('.js')) {
+            res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+        } else if (filePath.endsWith('.html')) {
+            res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        } else if (filePath.endsWith('.css')) {
+            res.setHeader('Content-Type', 'text/css; charset=utf-8');
+        }
     }
-  }
 }));
 
 // ===== XML PARSER (same simple config as your working version) =====
@@ -192,13 +192,13 @@ function parseClosingStockItem(item) {
 // ===================================================
 
 async function fetchFromTally(triggerSource = "periodic") {
-    console.log("\n🔄 Fetching live data from Tally (Daybook + Opening Balances + Closing Stock)...");
+    console.log("\n🔄 Fetching data from Tally...");
     auditLog("TALLY_FETCH_START", { triggerSource, tallyUrl: TALLY_URL });
 
     try {
         const xmlDaybookPath = path.join(__dirname, "xml", "dgpdaybook.xml");
-        const xmlOBPath = path.join(__dirname, "xml", "dgpopeningbalance.xml");
-        const xmlCSPath = path.join(__dirname, "xml", "dgpclosingstock.xml");
+        const xmlOBPath = path.join(__dirname, "xml", "dgpopb.xml");
+        const xmlCSPath = path.join(__dirname, "xml", "dgpstock.xml");
 
         const daybookReq = fs.existsSync(xmlDaybookPath) ? fs.readFileSync(xmlDaybookPath, "utf8") : null;
         const obReq = fs.existsSync(xmlOBPath) ? fs.readFileSync(xmlOBPath, "utf8") : null;
@@ -221,9 +221,9 @@ async function fetchFromTally(triggerSource = "periodic") {
         };
 
         const [daybookData, obData, csData] = await Promise.all([
-            sendTallyPost(daybookReq, "Daybook"),
-            sendTallyPost(obReq, "Opening Balances"),
-            sendTallyPost(csReq, "Closing Stock")
+            sendTallyPost(daybookReq, "Daybook (DGPAPICollection)"),
+            sendTallyPost(obReq, "Opening Balances (DGPOPBAPICollection)"),
+            sendTallyPost(csReq, "Stock (DGPSTOCKAPICollection)")
         ]);
 
         if (!daybookData && !obData && !csData) {
@@ -241,10 +241,12 @@ async function fetchFromTally(triggerSource = "periodic") {
         const closingStockMap = new Map();
 
         // ----------------------------------------------------
-        // 1. PROCESS DEDICATED OPENING BALANCES COLLECTION
+        // 1. PROCESS DEDICATED OPENING BALANCES COLLECTION (DGPOPBAPICollection)
         // ----------------------------------------------------
         if (obData) {
             const obItems = findCollectionItems(obData, [
+                "DGPOPBAPICOLLECTION",
+                "DGPOPBAPICOLLECTION.LIST",
                 "DGPOPENINGBALANCEAPICOLLECTION",
                 "DGPOPENINGBALANCEAPICOLLECTION.LIST",
                 "DGPALLOPENINGLEDGERS.LIST",
@@ -291,10 +293,12 @@ async function fetchFromTally(triggerSource = "periodic") {
         }
 
         // ----------------------------------------------------
-        // 2. PROCESS DEDICATED CLOSING STOCK COLLECTION
+        // 2. PROCESS DEDICATED STOCK COLLECTION (DGPSTOCKAPICollection)
         // ----------------------------------------------------
         if (csData) {
             const csItems = findCollectionItems(csData, [
+                "DGPSTOCKAPICOLLECTION",
+                "DGPSTOCKAPICOLLECTION.LIST",
                 "DGPCLOSINGSTOCKAPICOLLECTION",
                 "DGPCLOSINGSTOCKAPICOLLECTION.LIST",
                 "DGPALLCLOSINGSTOCK.LIST",
@@ -467,7 +471,7 @@ async function fetchFromTally(triggerSource = "periodic") {
 
         app.locals.cachedData = cachedData;
         lastFetchTime = Date.now();
-        console.log(`  ✅ Ready: ${rows.length} rows, ${openingBalancesList.length} OBs, ${closingStockList.length} Stock items, ${units.size} units, dates ${sortedDates[0] || '?'} → ${sortedDates[sortedDates.length-1] || '?'}`);
+        console.log(`  ✅ Ready: ${rows.length} rows, ${openingBalancesList.length} OBs, ${closingStockList.length} Stock items, ${units.size} units, dates ${sortedDates[0] || '?'} → ${sortedDates[sortedDates.length - 1] || '?'}`);
         auditLog("TALLY_FETCH_SUCCESS", {
             daybookRows: rows.length,
             openingBalancesCount: openingBalancesList.length,
@@ -503,7 +507,7 @@ function parseTallyDate(dateStr) {
 
     // YYYYMMDD (most common from Tally)
     if (/^\d{8}$/.test(s)) {
-        return `${s.slice(0,4)}-${s.slice(4,6)}-${s.slice(6,8)}`;
+        return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
     }
     // Already YYYY-MM-DD
     if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
@@ -512,7 +516,7 @@ function parseTallyDate(dateStr) {
     // DD-MM-YYYY or DD/MM/YYYY
     const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
     if (dmy) {
-        return `${dmy[3]}-${dmy[2].padStart(2,"0")}-${dmy[1].padStart(2,"0")}`;
+        return `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}`;
     }
     return s;
 }
@@ -748,8 +752,12 @@ app.get("/api/data", authenticate, async (req, res) => {
     }
 });
 
-// Raw Tally data — daybook endpoint
-app.get("/api/dgp", async (req, res) => {
+// ===================================================
+// SEPARATE RAW TALLY COLLECTION ENDPOINTS
+// ===================================================
+
+// 1. Raw Daybook API (DGPAPICollection)
+app.get(["/api/dgp", "/api/dgp/daybook"], async (req, res) => {
     try {
         const xmlPath = path.join(__dirname, "xml", "dgpdaybook.xml");
         const dgpRequest = fs.readFileSync(xmlPath, "utf8");
@@ -763,17 +771,17 @@ app.get("/api/dgp", async (req, res) => {
         const tallyXml = await tallyResponse.text();
         const data = parser.parse(tallyXml);
 
-        res.json({ success: true, parsedData: data });
+        res.json({ success: true, collection: "DGPAPICollection", parsedData: data });
     } catch (err) {
-        console.error(err);
-        res.status(500).json({ success: false, message: err.message });
+        console.error("Error fetching Daybook from Tally:", err);
+        res.status(500).json({ success: false, error: err.message });
     }
 });
 
-// Raw Tally data — opening balances endpoint
-app.get("/api/dgp/opening-balances", async (req, res) => {
+// 2. Raw Opening Ledger API (DGPOPBAPICollection)
+app.get(["/api/dgp/opb", "/api/dgp/opening-balances", "/api/dgp/opening-ledger"], async (req, res) => {
     try {
-        const xmlPath = path.join(__dirname, "xml", "dgpopeningbalance.xml");
+        const xmlPath = path.join(__dirname, "xml", "dgpopb.xml");
         const dgpRequest = fs.readFileSync(xmlPath, "utf8");
 
         const tallyResponse = await fetch(TALLY_URL, {
@@ -785,17 +793,17 @@ app.get("/api/dgp/opening-balances", async (req, res) => {
         const tallyXml = await tallyResponse.text();
         const data = parser.parse(tallyXml);
 
-        res.json({ success: true, parsedData: data });
+        res.json({ success: true, collection: "DGPOPBAPICollection", parsedData: data });
     } catch (err) {
-        console.error(err);
-        res.status(500).json({ success: false, message: err.message });
+        console.error("Error fetching Opening Balances from Tally:", err);
+        res.status(500).json({ success: false, error: err.message });
     }
 });
 
-// Raw Tally data — closing stock endpoint
-app.get("/api/dgp/closing-stock", async (req, res) => {
+// 3. Raw Stock API (DGPSTOCKAPICollection)
+app.get(["/api/dgp/stock", "/api/dgp/closing-stock"], async (req, res) => {
     try {
-        const xmlPath = path.join(__dirname, "xml", "dgpclosingstock.xml");
+        const xmlPath = path.join(__dirname, "xml", "dgpstock.xml");
         const dgpRequest = fs.readFileSync(xmlPath, "utf8");
 
         const tallyResponse = await fetch(TALLY_URL, {
@@ -807,15 +815,19 @@ app.get("/api/dgp/closing-stock", async (req, res) => {
         const tallyXml = await tallyResponse.text();
         const data = parser.parse(tallyXml);
 
-        res.json({ success: true, parsedData: data });
+        res.json({ success: true, collection: "DGPSTOCKAPICollection", parsedData: data });
     } catch (err) {
-        console.error(err);
-        res.status(500).json({ success: false, message: err.message });
+        console.error("Error fetching Stock from Tally:", err);
+        res.status(500).json({ success: false, error: err.message });
     }
 });
 
-// Cached Opening Balances list
-app.get("/api/opening-balances", authenticate, (req, res) => {
+// ===================================================
+// SEPARATE PARSED & AUTHENTICATED JSON API ENDPOINTS
+// ===================================================
+
+// Opening Balances API (Authenticated & Unit Filtered)
+app.get(["/api/opb", "/api/opening-balances"], authenticate, (req, res) => {
     if (!cachedData) {
         return res.status(503).json({ success: false, error: "Data not yet available" });
     }
@@ -824,11 +836,16 @@ app.get("/api/opening-balances", authenticate, (req, res) => {
     if (userUnitName) {
         list = list.filter(ob => String(ob.u || "").trim().toLowerCase() === userUnitName);
     }
-    res.json({ success: true, total: list.length, openingBalances: list });
+    res.json({
+        success: true,
+        collection: "DGPOPBAPICollection",
+        total: list.length,
+        openingBalances: list
+    });
 });
 
-// Cached Closing Stock list
-app.get("/api/closing-stock", authenticate, (req, res) => {
+// Stock API (Authenticated & Unit Filtered)
+app.get(["/api/stock", "/api/closing-stock"], authenticate, (req, res) => {
     if (!cachedData) {
         return res.status(503).json({ success: false, error: "Data not yet available" });
     }
@@ -837,7 +854,12 @@ app.get("/api/closing-stock", authenticate, (req, res) => {
     if (userUnitName) {
         list = list.filter(cs => String(cs.u || "").trim().toLowerCase() === userUnitName);
     }
-    res.json({ success: true, total: list.length, closingStock: list });
+    res.json({
+        success: true,
+        collection: "DGPSTOCKAPICollection",
+        total: list.length,
+        stock: list
+    });
 });
 
 // Force refresh
