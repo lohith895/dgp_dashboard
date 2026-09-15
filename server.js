@@ -405,7 +405,8 @@ function parseSignedAmount(val, isDeemedPos = null) {
 }
 
 /** Parse Stock Quantity or Value strictly based on availability / sign, without Cr/Dr accounting bias */
-function parseStockSignedNumber(val) {
+/** Parse Stock Quantity or Value strictly based on availability / sign, accounting for Tally XML conventions */
+function parseStockSignedNumber(val, isDeemedPos = null) {
     if (val === undefined || val === null) return 0;
     if (typeof val === "object") {
         if (val["#text"] !== undefined) val = val["#text"];
@@ -418,32 +419,48 @@ function parseStockSignedNumber(val) {
     if (!strVal) return 0;
 
     const lower = strVal.toLowerCase();
-
-    // Check if explicitly negative via minus sign, parentheses (1000), "cr", or negative keywords
-    const isNegative = strVal.startsWith("-") ||
-        (strVal.includes("(") && strVal.includes(")")) ||
-        (lower.includes("cr") && !lower.includes("dr")) ||
-        lower.includes("deficit") ||
-        lower.includes("shortage") ||
-        lower.includes("negative");
-
-    // Extract numerical value (stripping units, commas, letters)
     const num = Math.abs(parseFloat(strVal.replace(/[^0-9.]/g, "")) || 0);
+    if (num === 0) return 0;
 
-    return isNegative ? -num : num;
+    const deemedStr = isDeemedPos !== null && isDeemedPos !== undefined ? String(isDeemedPos).toLowerCase().trim() : "";
+
+    // 1. Explicit Credit / Deficit indicators:
+    if (
+        (lower.includes("cr") && !lower.includes("dr")) ||
+        (strVal.startsWith("(") && strVal.endsWith(")")) ||
+        lower.includes("deficit") ||
+        lower.includes("shortage")
+    ) {
+        return -num; // Deficit Stock = NEGATIVE (-)
+    }
+
+    // 2. Explicit Debit / Available stock indicators:
+    if (lower.includes("dr") && !lower.includes("cr")) {
+        return num; // Available Stock = POSITIVE (+)
+    }
+
+    // 3. ISDEEMEDPOSITIVE flag check from Tally:
+    // "Yes" → Available Stock = POSITIVE (+)
+    // "No"  → Deficit Stock   = NEGATIVE (-)
+    if (deemedStr === "yes" || deemedStr === "true" || deemedStr === "1") {
+        return num;
+    }
+    if (deemedStr === "no" || deemedStr === "false" || deemedStr === "0") {
+        return -num;
+    }
+
+    // 4. Raw numeric Tally XML convention:
+    // In Tally's native XML export, Debit balances (assets/stock) are returned as negative numbers (e.g. "-14470477.52").
+    // Therefore, if raw string starts with a minus sign ("-"), it represents a Debit / Available Stock asset (+)!
+    if (strVal.startsWith("-")) {
+        return num; // POSITIVE (+)
+    }
+
+    return num; // Default POSITIVE (+)
 }
 
 /** Parse Closing Stock Item
- *  Uses ISDEEMEDPOSITIVE (from Tally XML) as the authoritative sign source:
- *    "Yes" → Available stock  → POSITIVE (+)
- *    "No"  → Deficit/over-issued → NEGATIVE (−)  [Tally shows as `(-)`]
- *  Falls back to raw sign detection if ISDEEMEDPOSITIVE is absent.
- *
- *  NOTE: Tally's XML convention for ClosingValue:
- *    Positive raw number = Credit balance = Deficit stock
- *    Negative raw number = Debit  balance = Available stock (asset)
- *  parseSignedAmount() with ISDEEMEDPOSITIVE correctly inverts this so
- *  "Yes" → positive display, "No" → negative display.
+ *  Uses ISDEEMEDPOSITIVE and Tally XML conventions to extract exact Stock in Hand values & quantities.
  */
 function parseClosingStockItem(item) {
     const fallbackUnit = tallyCompany && tallyCompany.toUpperCase() !== "CITY POLICE SERVICE STATION" ? tallyCompany : "";
@@ -464,21 +481,18 @@ function parseClosingStockItem(item) {
     const opQtyRaw = item.OPENINGBALANCE  ?? item.OPQTY       ?? item.OPENINGQTY;
     const opRateRaw= item.OPENINGRATE     ?? item.OPRATE;
 
-    // ISDEEMEDPOSITIVE: now fetched from Tally (added to TDL Fetch)
-    //   "Yes" → available stock (POSITIVE)
-    //   "No"  → deficit/over-issued (NEGATIVE)
     const deemedPos = item.ISDEEMEDPOSITIVE ?? item["@_ISDEEMEDPOSITIVE"];
 
     // -----------------------------------------------------------
     // CLOSING STOCK & OPENING STOCK
-    // Uses parseStockSignedNumber to preserve exact Tally entry signs:
-    // Positive in Tally → POSITIVE (+) in Dashboard
-    // Negative/Deficit in Tally → NEGATIVE (-) in Dashboard
+    // Uses parseStockSignedNumber to extract exact Tally Stock values:
+    // Debit / Available stock in Tally → POSITIVE (+)
+    // Credit / Deficit stock in Tally  → NEGATIVE (-)
     // -----------------------------------------------------------
-    let val  = parseStockSignedNumber(csRaw);
+    let val  = parseStockSignedNumber(csRaw, deemedPos);
     let rate = Math.abs(parseStockSignedNumber(rateRaw) || 0);
 
-    let rawQty = parseStockSignedNumber(qtyRaw);
+    let rawQty = parseStockSignedNumber(qtyRaw, deemedPos);
     let qty = rawQty;
 
     // Fallback: if val is 0 but qty + rate exist, compute value
@@ -493,9 +507,9 @@ function parseClosingStockItem(item) {
     // -----------------------------------------------------------
     // OPENING STOCK
     // -----------------------------------------------------------
-    let opVal  = parseStockSignedNumber(opValRaw);
+    let opVal  = parseStockSignedNumber(opValRaw, deemedPos);
     let opRate = Math.abs(parseStockSignedNumber(opRateRaw) || 0);
-    let opQty  = parseStockSignedNumber(opQtyRaw);
+    let opQty  = parseStockSignedNumber(opQtyRaw, deemedPos);
 
     if (opVal === 0 && opRate > 0 && opQty !== 0) {
         opVal = Math.round(opQty * opRate * 100) / 100;
