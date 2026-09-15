@@ -417,12 +417,15 @@ function parseStockSignedNumber(val) {
     const strVal = String(val).trim();
     if (!strVal) return 0;
 
-    // Check if explicitly negative via minus sign, parentheses (1000), or negative keywords
+    const lower = strVal.toLowerCase();
+
+    // Check if explicitly negative via minus sign, parentheses (1000), "cr", or negative keywords
     const isNegative = strVal.startsWith("-") ||
         (strVal.includes("(") && strVal.includes(")")) ||
-        strVal.toLowerCase().includes("deficit") ||
-        strVal.toLowerCase().includes("shortage") ||
-        strVal.toLowerCase().includes("negative");
+        (lower.includes("cr") && !lower.includes("dr")) ||
+        lower.includes("deficit") ||
+        lower.includes("shortage") ||
+        lower.includes("negative");
 
     // Extract numerical value (stripping units, commas, letters)
     const num = Math.abs(parseFloat(strVal.replace(/[^0-9.]/g, "")) || 0);
@@ -467,17 +470,15 @@ function parseClosingStockItem(item) {
     const deemedPos = item.ISDEEMEDPOSITIVE ?? item["@_ISDEEMEDPOSITIVE"];
 
     // -----------------------------------------------------------
-    // CLOSING STOCK
-    // parseSignedAmount(raw, deemedPos):
-    //   When deemedPos = "Yes" → Math.abs(num)   → POSITIVE
-    //   When deemedPos = "No"  → -Math.abs(num)  → NEGATIVE
-    //   When deemedPos absent  → uses raw sign from Tally XML
+    // CLOSING STOCK & OPENING STOCK
+    // Uses parseStockSignedNumber to preserve exact Tally entry signs:
+    // Positive in Tally → POSITIVE (+) in Dashboard
+    // Negative/Deficit in Tally → NEGATIVE (-) in Dashboard
     // -----------------------------------------------------------
-    let val  = parseSignedAmount(csRaw, deemedPos);
-    let rate = Math.abs(parseSignedAmount(rateRaw) || 0);
+    let val  = parseStockSignedNumber(csRaw);
+    let rate = Math.abs(parseStockSignedNumber(rateRaw) || 0);
 
-    // Quantity: use same sign as value (ISDEEMEDPOSITIVE determines direction)
-    let rawQty = parseSignedAmount(qtyRaw, deemedPos);
+    let rawQty = parseStockSignedNumber(qtyRaw);
     let qty = rawQty;
 
     // Fallback: if val is 0 but qty + rate exist, compute value
@@ -490,11 +491,11 @@ function parseClosingStockItem(item) {
     }
 
     // -----------------------------------------------------------
-    // OPENING STOCK (same sign logic)
+    // OPENING STOCK
     // -----------------------------------------------------------
-    let opVal  = parseSignedAmount(opValRaw, deemedPos);
-    let opRate = Math.abs(parseSignedAmount(opRateRaw) || 0);
-    let opQty  = parseSignedAmount(opQtyRaw, deemedPos);
+    let opVal  = parseStockSignedNumber(opValRaw);
+    let opRate = Math.abs(parseStockSignedNumber(opRateRaw) || 0);
+    let opQty  = parseStockSignedNumber(opQtyRaw);
 
     if (opVal === 0 && opRate > 0 && opQty !== 0) {
         opVal = Math.round(opQty * opRate * 100) / 100;
