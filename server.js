@@ -368,6 +368,42 @@ function parseOpeningBalanceValue(obRaw, isDeemedPos = null) {
     };
 }
 
+/** Safe signed amount extraction (handles numbers, Cr/Dr, negative signs, deemed positive, parentheses) */
+function parseSignedAmount(val, isDeemedPos = null) {
+    if (val === undefined || val === null) return 0;
+    if (typeof val === "object") {
+        if (val["#text"] !== undefined) val = val["#text"];
+        else {
+            const first = Object.values(val).find(v => typeof v === "string" || typeof v === "number");
+            val = first !== undefined ? first : 0;
+        }
+    }
+    const strVal = String(val).trim();
+    if (!strVal) return 0;
+    const lower = strVal.toLowerCase();
+    
+    let num = parseFloat(strVal.replace(/[^0-9.\-]/g, "")) || 0;
+    
+    if (strVal.startsWith("(") && strVal.endsWith(")")) {
+        num = -Math.abs(num);
+    }
+    if (lower.includes("cr") && !lower.includes("dr")) {
+        num = -Math.abs(num);
+    }
+    if (lower.includes("dr") && !lower.includes("cr")) {
+        num = Math.abs(num);
+    }
+    if (isDeemedPos !== null && isDeemedPos !== undefined) {
+        const d = String(isDeemedPos).toLowerCase().trim();
+        if (d === "no" || d === "false" || d === "0") {
+            num = -Math.abs(num);
+        } else if (d === "yes" || d === "true" || d === "1") {
+            num = Math.abs(num);
+        }
+    }
+    return num;
+}
+
 /** Parse Closing Stock Item */
 function parseClosingStockItem(item) {
     const fallbackUnit = tallyCompany && tallyCompany.toUpperCase() !== "CITY POLICE SERVICE STATION" ? tallyCompany : "";
@@ -388,27 +424,28 @@ function parseClosingStockItem(item) {
     const opQtyRaw = item.OPENINGBALANCE ?? item.OPQTY ?? item.OPENINGQTY;
     const opRateRaw = item.OPENINGRATE ?? item.OPRATE;
 
-    let val = Math.abs(parseAmount(csRaw));
-    let qty = Math.abs(parseAmount(qtyRaw));
-    let rate = Math.abs(parseAmount(rateRaw));
+    let val = parseSignedAmount(csRaw, item.ISDEEMEDPOSITIVE);
+    let qty = parseSignedAmount(qtyRaw);
+    let rate = Math.abs(parseSignedAmount(rateRaw));
 
-    let opVal = Math.abs(parseAmount(opValRaw));
-    let opQty = Math.abs(parseAmount(opQtyRaw));
-    let opRate = Math.abs(parseAmount(opRateRaw));
+    let opVal = parseSignedAmount(opValRaw, item.ISDEEMEDPOSITIVE);
+    let opQty = parseSignedAmount(opQtyRaw);
+    let opRate = Math.abs(parseSignedAmount(opRateRaw));
 
-    if (val === 0 && qty > 0 && rate > 0) val = Math.round(qty * rate * 100) / 100;
-    if (rate === 0 && qty > 0 && val > 0) rate = Math.round((val / qty) * 100) / 100;
+    if (val === 0 && qty !== 0 && rate > 0) val = Math.round(qty * rate * 100) / 100;
+    if (rate === 0 && qty !== 0 && val !== 0) rate = Math.round(Math.abs(val / qty) * 100) / 100;
 
-    if (opVal === 0 && opQty > 0 && opRate > 0) opVal = Math.round(opQty * opRate * 100) / 100;
-    if (opRate === 0 && opQty > 0 && opVal > 0) opRate = Math.round((opVal / opQty) * 100) / 100;
+    if (opVal === 0 && opQty !== 0 && opRate > 0) opVal = Math.round(opQty * opRate * 100) / 100;
+    if (opRate === 0 && opQty !== 0 && opVal !== 0) opRate = Math.round(Math.abs(opVal / opQty) * 100) / 100;
 
-    if (val === 0 && qty === 0 && (opVal > 0 || opQty > 0)) {
+    if (val === 0 && qty === 0 && (opVal !== 0 || opQty !== 0)) {
         val = opVal;
         qty = opQty;
         rate = opRate;
     }
 
-    const uom = String(str(qtyRaw) || str(opQtyRaw) || "").replace(/[0-9.\-\s,]/g, "") || str(item.BASEUNITS || item.UOM || item.STOCKUNIT) || "Ltrs";
+    let uom = String(str(qtyRaw) || str(opQtyRaw) || "").replace(/[0-9.\-\s,]/g, "") || str(item.BASEUNITS || item.UOM || item.STOCKUNIT) || "";
+    uom = uom.replace(/\bquantity\b/gi, "").replace(/\bqty\b/gi, "").replace(/^[,\s•-]+|[,\s•-]+$/g, "").trim();
 
     return {
         unitName,

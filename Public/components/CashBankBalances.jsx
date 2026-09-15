@@ -108,20 +108,18 @@ export default function CashBankBalances({
         >
           <div className="bal-header">
             <div className="bal-icon">💵</div>
-            <div>
-              <div className="bal-title">Cash in Hand</div>
-            </div>
+            <div className="bal-title">Cash in Hand</div>
           </div>
-          <div className="bal-total">
-            <div className="bal-total-label">Closing Balance</div>
-            <div className={`bal-total-value ${totalCash >= 0 ? 'pos' : 'neg'}`}>
-              {fmtINR(totalCash)}
-            </div>
-          </div>
-          <div className="bal-total bal-total-ob">
-            <div className="bal-total-label">Opening Balance</div>
-            <div className={`bal-total-value ${totalCashOB >= 0 ? 'pos' : 'neg'}`}>
+          <div className="bal-ob-top">
+            <span className="bal-ob-label">Opening Balance:</span>{' '}
+            <span className={`bal-ob-val ${totalCashOB >= 0 ? 'pos' : 'neg'}`}>
               {fmtINR(totalCashOB)}
+            </span>
+          </div>
+          <div className="bal-closing-section">
+            <div className="bal-closing-heading">Closing Balance</div>
+            <div className={`bal-closing-val ${totalCash >= 0 ? 'pos' : 'neg'}`}>
+              {fmtINR(totalCash)}
             </div>
           </div>
         </div>
@@ -133,20 +131,18 @@ export default function CashBankBalances({
         >
           <div className="bal-header">
             <div className="bal-icon">🏦</div>
-            <div>
-              <div className="bal-title">Bank Balance</div>
-            </div>
+            <div className="bal-title">Bank Balance</div>
           </div>
-          <div className="bal-total">
-            <div className="bal-total-label">Closing Balance</div>
-            <div className={`bal-total-value ${totalBank >= 0 ? 'pos' : 'neg'}`}>
-              {fmtINR(totalBank)}
-            </div>
-          </div>
-          <div className="bal-total bal-total-ob">
-            <div className="bal-total-label">Opening Balance</div>
-            <div className={`bal-total-value ${totalBankOB >= 0 ? 'pos' : 'neg'}`}>
+          <div className="bal-ob-top">
+            <span className="bal-ob-label">Opening Balance:</span>{' '}
+            <span className={`bal-ob-val ${totalBankOB >= 0 ? 'pos' : 'neg'}`}>
               {fmtINR(totalBankOB)}
+            </span>
+          </div>
+          <div className="bal-closing-section">
+            <div className="bal-closing-heading">Closing Balance</div>
+            <div className={`bal-closing-val ${totalBank >= 0 ? 'pos' : 'neg'}`}>
+              {fmtINR(totalBank)}
             </div>
           </div>
         </div>
@@ -158,20 +154,18 @@ export default function CashBankBalances({
         >
           <div className="bal-header">
             <div className="bal-icon">📦</div>
-            <div>
-              <div className="bal-title">Stock in Hand</div>
-            </div>
+            <div className="bal-title">Stock in Hand</div>
           </div>
-          <div className="bal-total">
-            <div className="bal-total-label">Closing Balance</div>
-            <div className={`bal-total-value ${effectiveStockValue >= 0 ? 'pos' : 'neg'}`}>
-              {fmtINR(effectiveStockValue)}
-            </div>
-          </div>
-          <div className="bal-total bal-total-ob">
-            <div className="bal-total-label">Opening Balance</div>
-            <div className={`bal-total-value ${effectiveStockOB >= 0 ? 'pos' : 'neg'}`}>
+          <div className="bal-ob-top">
+            <span className="bal-ob-label">Opening Balance:</span>{' '}
+            <span className={`bal-ob-val ${effectiveStockOB >= 0 ? 'pos' : 'neg'}`}>
               {fmtINR(effectiveStockOB)}
+            </span>
+          </div>
+          <div className="bal-closing-section">
+            <div className="bal-closing-heading">Closing Balance</div>
+            <div className={`bal-closing-val ${effectiveStockValue >= 0 ? 'pos' : 'neg'}`}>
+              {fmtINR(effectiveStockValue)}
             </div>
           </div>
         </div>

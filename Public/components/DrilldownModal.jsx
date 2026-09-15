@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import * as XLSX from 'xlsx';
-import { fmtINR, formatDate, fmtQty, fmtRate } from '../utils/formatters';
+import { fmtINR, formatDate, fmtQty, fmtRate, cleanUom } from '../utils/formatters';
 import { compareValues, safeSort } from '../utils/sortUtils';
 import { filterBalanceData, filterBalanceOB } from '../utils/balanceUtils';
 
@@ -358,7 +358,10 @@ export default function DrilldownModal({
           unitsStockMap[uKey].qty += (cs.qty || 0);
           unitsStockMap[uKey].val += (cs.value || 0);
           if (cs.lg) unitsStockMap[uKey].items.add(cs.lg);
-          if (cs.unit) unitsStockMap[uKey].uoms.add(cs.unit);
+          if (cs.unit) {
+            const cu = cleanUom(cs.unit);
+            if (cu) unitsStockMap[uKey].uoms.add(cu);
+          }
         });
 
         const relevantData = getBalTypeData('stock');
@@ -389,7 +392,7 @@ export default function DrilldownModal({
 
         const unitRows = Object.entries(unitsStockMap).map(([uName, u]) => {
           const avgRate = u.qty > 0 ? (u.val / u.qty) : 0;
-          const uomStr = Array.from(u.uoms).filter(Boolean).join(', ');
+          const uomStr = Array.from(u.uoms).map(cleanUom).filter(Boolean).join(', ');
           return {
             name: uName,
             qty: u.qty,
@@ -609,7 +612,10 @@ export default function DrilldownModal({
           assetsMap[aKey].qty += (cs.qty || 0);
           assetsMap[aKey].val += (cs.value || 0);
           if (cs.lg) assetsMap[aKey].items.add(cs.lg);
-          if (cs.unit) assetsMap[aKey].uoms.add(cs.unit);
+          if (cs.unit) {
+            const cu = cleanUom(cs.unit);
+            if (cu) assetsMap[aKey].uoms.add(cu);
+          }
         });
 
         const relevantData = getBalTypeData('stock').filter((r) => (r.u || r.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase());
@@ -646,7 +652,7 @@ export default function DrilldownModal({
 
         const assetRows = Object.entries(assetsMap).map(([aName, a]) => {
           const avgRate = a.qty > 0 ? (a.val / a.qty) : 0;
-          const uomStr = Array.from(a.uoms).filter(Boolean).join(', ');
+          const uomStr = Array.from(a.uoms).map(cleanUom).filter(Boolean).join(', ');
           return {
             name: aName,
             qty: a.qty,
@@ -1005,7 +1011,12 @@ export default function DrilldownModal({
                         {fmtINR(r.val)}
                       </td>
                       <td style={{ textAlign: 'center', fontSize: '12px', color: '#64748b' }}>
-                        {r.uom ? `${r.uom}${r.group ? ` • ${r.group}` : ''}` : (r.group || '-')}
+                        {(() => {
+                          const cu = cleanUom(r.uom);
+                          const cg = (r.group || '').trim();
+                          if (cu && cg && cu.toLowerCase() !== cg.toLowerCase()) return `${cu} • ${cg}`;
+                          return cu || cg || '-';
+                        })()}
                       </td>
                     </tr>
                   ))}
@@ -1155,7 +1166,7 @@ export default function DrilldownModal({
         const itemQty = stockItem.qty || 0;
         const itemRate = stockItem.rate || (itemQty > 0 ? ((stockItem.value || stockItem.val || 0) / itemQty) : 0);
         const itemVal = stockItem.value || stockItem.val || (itemQty * itemRate);
-        const itemUom = stockItem.unit || stockItem.uom || 'ltr';
+        const itemUom = cleanUom(stockItem.unit || stockItem.uom) || 'ltr';
         const itemLocation = stockItem.l || stockItem.location || unit || '-';
         const itemGroup = stockItem.sh || stockItem.stockGroup || stockItem.group || 'Stock';
         const itemAssetType = stockItem.at || stockItem.assetType || asset || 'Fuel Station';
