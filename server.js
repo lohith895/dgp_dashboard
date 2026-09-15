@@ -372,9 +372,9 @@ function parseOpeningBalanceValue(obRaw, isDeemedPos = null) {
 function parseClosingStockItem(item) {
     const unitName = extractUnitName(item);
     const companyName = extractCompanyName(item);
-    const assetType = str(item.ASSETTYPE || item["@_ASSETTYPE"] || item.DGPASSETTYPE);
-    const assetSubType = str(item.ASSETSUBTYPE || item["@_ASSETSUBTYPE"] || item.DGPASSETSUBTYPE);
-    const assetLocation = str(item.ASSETLOCATION || item["@_ASSETLOCATION"] || item.DGPASSETLOCATION);
+    const assetType = str(item.ASSETTYPE || item["@_ASSETTYPE"] || item.DGPASSETTYPE || "Inventory");
+    const assetSubType = str(item.ASSETSUBTYPE || item["@_ASSETSUBTYPE"] || item.DGPASSETSUBTYPE || item.STOCKGROUP || item.SUBGROUP || "Stock & Inventory");
+    const assetLocation = str(item.ASSETLOCATION || item["@_ASSETLOCATION"] || item.DGPASSETLOCATION || "Main Location");
     const stockGroup = extractLedgerGroup(item, "Stock");
     const mainGroup = extractMainGroup(item, "Stock-in-Hand");
     const itemName = extractLedgerName(item) || "Stock Item";
@@ -383,10 +383,31 @@ function parseClosingStockItem(item) {
     const qtyRaw = item.CLOSINGBALANCE || item.CLOSINGQTY || item.STOCKQTY || item.QTY || item.ACTUALQTY;
     const rateRaw = item.CLOSINGRATE || item.RATE;
 
-    const val = Math.abs(parseFloat(String(csRaw || "").replace(/[^0-9.\-]/g, "")) || 0);
-    const qty = parseFloat(String(qtyRaw || "").replace(/[^0-9.\-]/g, "")) || 0;
-    const rate = parseFloat(String(rateRaw || "").replace(/[^0-9.\-]/g, "")) || 0;
-    const uom = String(qtyRaw || "").replace(/[0-9.\-\s]/g, "") || str(item.BASEUNITS || item.UOM || item.STOCKUNIT) || "Ltrs";
+    const opValRaw = item.OPENINGVALUE || item.OPVALUE;
+    const opQtyRaw = item.OPENINGBALANCE || item.OPQTY || item.OPENINGQTY;
+    const opRateRaw = item.OPENINGRATE || item.OPRATE;
+
+    let val = Math.abs(parseFloat(String(csRaw || "").replace(/[^0-9.\-]/g, "")) || 0);
+    let qty = parseFloat(String(qtyRaw || "").replace(/[^0-9.\-]/g, "")) || 0;
+    let rate = parseFloat(String(rateRaw || "").replace(/[^0-9.\-]/g, "")) || 0;
+
+    let opVal = Math.abs(parseFloat(String(opValRaw || "").replace(/[^0-9.\-]/g, "")) || 0);
+    let opQty = parseFloat(String(opQtyRaw || "").replace(/[^0-9.\-]/g, "")) || 0;
+    let opRate = parseFloat(String(opRateRaw || "").replace(/[^0-9.\-]/g, "")) || 0;
+
+    if (val === 0 && qty > 0 && rate > 0) val = qty * rate;
+    if (rate === 0 && qty > 0 && val > 0) rate = val / qty;
+
+    if (opVal === 0 && opQty > 0 && opRate > 0) opVal = opQty * opRate;
+    if (opRate === 0 && opQty > 0 && opVal > 0) opRate = opVal / opQty;
+
+    if (val === 0 && qty === 0 && (opVal > 0 || opQty > 0)) {
+        val = opVal;
+        qty = opQty;
+        rate = opRate;
+    }
+
+    const uom = String(qtyRaw || opQtyRaw || "").replace(/[0-9.\-\s,]/g, "") || str(item.BASEUNITS || item.UOM || item.STOCKUNIT) || "Ltrs";
 
     return {
         unitName,
@@ -400,6 +421,9 @@ function parseClosingStockItem(item) {
         val,
         qty,
         rate,
+        opVal,
+        opQty,
+        opRate,
         uom
     };
 }
@@ -506,11 +530,12 @@ async function fetchFromTally(triggerSource = "periodic") {
                         units.add(uName);
                     }
                     const lgLower = lName.toLowerCase();
-                    if (["bank", "sbi", "icici", "hdfc", "axis", "pnb", "canara", "bob"].some(b => lgLower.includes(b)) || lGroup.toLowerCase().includes("bank")) {
+                    const isExpenseOrLiab = cat === "Revenue Expenditure" || cat === "District Expenditure" || cat === "Current Liabilities" || cat === "Capital Funds" || lgLower.includes("charge") || lgLower.includes("fee") || lgLower.includes("expense") || lgLower.includes("interest") || lgLower.includes("bill") || lgLower.includes("fund");
+                    if (!isExpenseOrLiab && (["bank", "sbi", "icici", "hdfc", "axis", "pnb", "canara", "bob", "kotak", "union bank", "indian bank", "bank of baroda", "state bank"].some(b => lgLower.includes(b)) || lGroup.toLowerCase().includes("bank"))) {
                         bankLedgers.add(lName);
                     }
-                    if (["cash", "petty cash", "cash in hand", "cash-in-hand"].some(c => lgLower.includes(c)) || lGroup.toLowerCase().includes("cash")) {
-                        cashSubHeads.add(lGroup || "Cash-in-Hand");
+                    if (!isExpenseOrLiab && lGroup.toLowerCase().includes("cash")) {
+                        cashSubHeads.add(lGroup);
                     }
                 }
             }
@@ -549,7 +574,10 @@ async function fetchFromTally(triggerSource = "periodic") {
                         value: parsed.val,
                         qty: parsed.qty,
                         rate: parsed.rate,
-                        unit: parsed.uom
+                        unit: parsed.uom,
+                        opVal: parsed.opVal,
+                        opQty: parsed.opQty,
+                        opRate: parsed.opRate
                     });
                     if (parsed.unitName && parsed.unitName.toUpperCase() !== "CITY POLICE SERVICE STATION") {
                         units.add(parsed.unitName);
@@ -646,11 +674,12 @@ async function fetchFromTally(triggerSource = "periodic") {
                     const cat = classifyMainHead(mainGroup, ledgerGroup, ledgerName);
 
                     const lgLower = ledgerName.toLowerCase();
-                    if (["bank", "sbi", "icici", "hdfc", "axis", "pnb", "canara", "bob"].some(b => lgLower.includes(b)) || ledgerGroup.toLowerCase().includes("bank")) {
+                    const isExpenseOrLiab = cat === "Revenue Expenditure" || cat === "District Expenditure" || cat === "Current Liabilities" || cat === "Capital Funds" || lgLower.includes("charge") || lgLower.includes("fee") || lgLower.includes("expense") || lgLower.includes("interest") || lgLower.includes("bill") || lgLower.includes("fund");
+                    if (!isExpenseOrLiab && (["bank", "sbi", "icici", "hdfc", "axis", "pnb", "canara", "bob", "kotak", "union bank", "indian bank", "bank of baroda", "state bank"].some(b => lgLower.includes(b)) || ledgerGroup.toLowerCase().includes("bank"))) {
                         bankLedgers.add(ledgerName);
                     }
-                    if (["cash", "petty cash", "cash in hand", "cash-in-hand"].some(c => lgLower.includes(c)) || ledgerGroup.toLowerCase().includes("cash")) {
-                        cashSubHeads.add(ledgerGroup || "Cash-in-Hand");
+                    if (!isExpenseOrLiab && ledgerGroup.toLowerCase().includes("cash")) {
+                        cashSubHeads.add(ledgerGroup);
                     }
 
                     if (unitName && String(unitName).trim().toUpperCase() !== "CITY POLICE SERVICE STATION") {
@@ -866,10 +895,24 @@ function classifyMainHead(mh, sh, lg) {
     const l = (lg || "").toLowerCase().replace(/[\r\n]/g, "").trim();
     const comb = `${m} ${s} ${l}`;
 
+    // 1. Bank charges / fees / expense rules MUST be prioritized over generic "bank" or "cash" matching
+    if (
+        comb.includes("bank charge") || comb.includes("bank charges") ||
+        comb.includes("bank account charge") || comb.includes("bank account charges") ||
+        comb.includes("bank fee") || comb.includes("bank fees") ||
+        comb.includes("bank commission") || comb.includes("bank interest paid") ||
+        comb.includes("finance charge") || comb.includes("finance charges") ||
+        comb.includes("service charge") || comb.includes("service charges") ||
+        comb.includes("processing fee") || comb.includes("annual fee") ||
+        comb.includes("sms charge") || comb.includes("sms charges")
+    ) {
+        return "Revenue Expenditure";
+    }
+
     if (comb.includes("district expenditure") || comb.includes("dist expenditure") || comb.includes("district exp") || comb.includes("dist exp") || comb.includes("district expense") || comb.includes("district")) return "District Expenditure";
     if (comb.includes("capital fund") || comb.includes("capital receipt") || comb.includes("capital account") || comb.includes("capital reserve") || comb.includes("reserves & surplus") || comb.includes("reserves and surplus") || comb.includes("reserve & surplus") || comb.includes("reserve and surplus") || comb.includes("corpus fund") || comb.includes("capital liab") || comb.includes("retained earnings") || comb.includes("share capital") || comb.includes("equity capital") || comb.includes("loans (liability)") || comb.includes("borrowings")) return "Capital Funds";
     if (comb.includes("revenue income") || comb.includes("revenue receipts") || comb.includes("revenue receipt") || comb.includes("revenue incomes") || comb.includes("sales income") || comb.includes("direct incomes") || comb.includes("direct income") || comb.includes("indirect incomes") || comb.includes("indirect income") || comb.includes("sales accounts") || comb.includes("sales account") || comb.includes("sales")) return "Revenue Income";
-    if (comb.includes("revenue expenditure") || comb.includes("revenue exp") || comb.includes("indirect expenses") || comb.includes("indirect expense") || comb.includes("direct expenses") || comb.includes("direct expense") || comb.includes("operating expenses") || comb.includes("purchase accounts") || comb.includes("purchase account") || comb.includes("purchases") || comb.includes("expense")) return "Revenue Expenditure";
+    if (comb.includes("revenue expenditure") || comb.includes("revenue exp") || comb.includes("indirect expenses") || comb.includes("indirect expense") || comb.includes("direct expenses") || comb.includes("direct expense") || comb.includes("operating expenses") || comb.includes("purchase accounts") || comb.includes("purchase account") || comb.includes("purchases") || comb.includes("expense") || comb.includes("charges") || comb.includes("charge") || comb.includes("fee") || comb.includes("fees")) return "Revenue Expenditure";
     if (comb.includes("capital expenditure") || comb.includes("capital exp") || comb.includes("fixed asset") || comb.includes("fixed assets") || comb.includes("investments") || comb.includes("investment")) return "Capital Expenditure";
     if (comb.includes("current liabilities") || comb.includes("current liability") || comb.includes("sundry creditors") || comb.includes("sundry creditor") || comb.includes("duties & taxes") || comb.includes("duties and taxes") || comb.includes("provisions") || comb.includes("provision") || comb.includes("unsecured loans") || comb.includes("secured loans") || comb.includes("creditor")) return "Current Liabilities";
     if (comb.includes("current assets") || comb.includes("current asset") || comb.includes("cash-in-hand") || comb.includes("cash in hand") || comb.includes("cash") || comb.includes("bank accounts") || comb.includes("bank account") || comb.includes("bank") || comb.includes("sundry debtors") || comb.includes("sundry debtor") || comb.includes("debtor") || comb.includes("loans & advances") || comb.includes("loans and advances") || comb.includes("deposits (asset)") || comb.includes("stock-in-hand") || comb.includes("stock in hand") || comb.includes("stock") || comb.includes("inventory")) return "Current Assets";

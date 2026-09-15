@@ -18,6 +18,7 @@ import DrilldownModal from './components/DrilldownModal';
 import AssetMasterModal from './components/AssetMasterModal';
 import UnitUserModal from './components/UnitUserModal';
 import FuelStationsModal from './components/FuelStationsModal';
+import { filterBalanceOB } from './utils/balanceUtils';
 
 function TallyDashboard() {
   const { user, token, logout } = useAuth();
@@ -386,53 +387,9 @@ function TallyDashboard() {
   const getBalTypeOB = useCallback(
     (balType) => {
       const effOB = getEffectiveOB();
-      if (balType === 'cash') {
-        return effOB.filter((ob) => {
-          const sh = (ob.sh || '').toLowerCase();
-          const mh = (ob.mh || '').toLowerCase();
-          const lg = (ob.lg || '').toLowerCase();
-          return (
-            cashSubHeads.includes(ob.sh) ||
-            sh.includes('cash') ||
-            mh.includes('cash') ||
-            lg.includes('cash') ||
-            (ob.cat === 'Current Assets' && sh.includes('cash'))
-          );
-        });
-      }
-      if (balType === 'bank') {
-        return effOB.filter((ob) => {
-          const sh = (ob.sh || '').toLowerCase();
-          const mh = (ob.mh || '').toLowerCase();
-          const lg = (ob.lg || '').toLowerCase();
-          return (
-            bankLedgers.includes(ob.lg) ||
-            sh.includes('bank') ||
-            mh.includes('bank') ||
-            lg.includes('bank') ||
-            ['sbi', 'icici', 'hdfc', 'axis', 'pnb', 'canara', 'bob'].some(b => lg.includes(b))
-          );
-        });
-      }
-      if (balType === 'stock') {
-        return effOB.filter((ob) => {
-          const sh = (ob.sh || '').toLowerCase();
-          const mh = (ob.mh || '').toLowerCase();
-          const lg = (ob.lg || '').toLowerCase();
-          return (
-            mh.includes('stock') ||
-            sh.includes('stock') ||
-            lg.includes('stock') ||
-            mh.includes('inventory') ||
-            sh.includes('inventory') ||
-            lg.includes('inventory') ||
-            ['diesel', 'petrol', 'hsd', 'ms', 'speed'].some(s => lg.includes(s))
-          );
-        });
-      }
-      return [];
+      return filterBalanceOB(effOB, balType, bankLedgers);
     },
-    [getEffectiveOB, cashSubHeads, bankLedgers]
+    [getEffectiveOB, bankLedgers]
   );
 
   const handleOpenDrilldown = (category) => {
@@ -511,6 +468,7 @@ function TallyDashboard() {
           chartPeriod={chartPeriod}
           setChartPeriod={setChartPeriod}
           cashSubHeads={cashSubHeads}
+          bankLedgers={bankLedgers}
         />
 
         <CashBankBalances

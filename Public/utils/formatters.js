@@ -42,3 +42,15 @@ export function escapeHtml(str) {
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#039;');
 }
+
+export function fmtQty(q, uom) {
+  if (q == null || isNaN(q) || Number(q) === 0) return '-';
+  const numStr = Number(q).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return uom ? `${numStr} ${uom}`.trim() : numStr;
+}
+
+export function fmtRate(r, uom) {
+  if (r == null || isNaN(r) || Number(r) === 0) return '-';
+  const formatted = fmtINR(r);
+  return uom ? `${formatted} / ${uom}` : formatted;
+}

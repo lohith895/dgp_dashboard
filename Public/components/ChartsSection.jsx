@@ -1,14 +1,14 @@
 import React, { useEffect, useRef } from 'react';
 import Chart from 'chart.js/auto';
 import { fmtINR, fmtINRShort } from '../utils/formatters';
-
-const bankSubHeads = ["Bank Accounts", "Gnt Sbi Bank Account"];
+import { isCashRecord, isBankRecord } from '../utils/balanceUtils';
 
 export default function ChartsSection({
   filteredData,
   chartPeriod,
   setChartPeriod,
-  cashSubHeads
+  cashSubHeads,
+  bankLedgers
 }) {
   const revExpRef = useRef(null);
   const cashFlowRef = useRef(null);
@@ -103,9 +103,8 @@ export default function ChartsSection({
     }
 
     // 2. Cash Flow
-    const cashBankSH = [...(cashSubHeads || []), ...bankSubHeads];
-    const cfIn = sumByPeriod(filteredData, agg, (r) => cashBankSH.includes(r.sh), 'dr');
-    const cfOut = sumByPeriod(filteredData, agg, (r) => cashBankSH.includes(r.sh), 'cr');
+    const cfIn = sumByPeriod(filteredData, agg, (r) => isCashRecord(r) || isBankRecord(r, bankLedgers), 'dr');
+    const cfOut = sumByPeriod(filteredData, agg, (r) => isCashRecord(r) || isBankRecord(r, bankLedgers), 'cr');
 
     if (chartsRef.current.cashFlow) chartsRef.current.cashFlow.destroy();
     if (cashFlowRef.current) {

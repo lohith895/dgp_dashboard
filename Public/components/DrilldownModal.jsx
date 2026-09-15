@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import * as XLSX from 'xlsx';
-import { fmtINR, formatDate } from '../utils/formatters';
+import { fmtINR, formatDate, fmtQty, fmtRate } from '../utils/formatters';
 import { compareValues, safeSort } from '../utils/sortUtils';
+import { filterBalanceData, filterBalanceOB } from '../utils/balanceUtils';
 
 export default function DrilldownModal({
   show,
@@ -309,52 +310,9 @@ export default function DrilldownModal({
   );
 
   // Helper for cash, bank & stock detection directly from Tally record properties
-  const getBalTypeData = (type) => {
-    if (type === 'cash') {
-      return data.filter((r) => {
-        const mh = (r.mh || '').toLowerCase();
-        const sh = (r.sh || '').toLowerCase();
-        const lg = (r.lg || '').toLowerCase();
-        return mh.includes('cash') || sh.includes('cash') || lg.includes('cash');
-      });
-    }
-    if (type === 'bank') {
-      return data.filter((r) => {
-        const mh = (r.mh || '').toLowerCase();
-        const sh = (r.sh || '').toLowerCase();
-        const lg = (r.lg || '').toLowerCase();
-        return mh.includes('bank') || sh.includes('bank') || lg.includes('bank') || ["sbi", "hdfc", "icici", "axis", "pnb", "canara", "bob"].some(b => lg.includes(b));
-      });
-    }
-    if (type === 'stock') {
-      return data.filter((r) => {
-        const mh = (r.mh || '').toLowerCase();
-        const sh = (r.sh || '').toLowerCase();
-        const lg = (r.lg || '').toLowerCase();
-        const as = (r.as || '').toLowerCase();
-        const at = (r.at || '').toLowerCase();
-        const cat = (r.cat || '').toLowerCase();
-        return mh.includes('stock') || sh.includes('stock') || sh.includes('inventory') || mh.includes('inventory') || lg.includes('stock') || lg.includes('inventory') || as.includes('stock') || as.includes('inventory') || at.includes('stock') || at.includes('inventory') || cat.includes('stock');
-      });
-    }
-    return [];
-  };
+  const getBalTypeData = (type) => filterBalanceData(data, type);
+  const getBalTypeOB = (type) => filterBalanceOB(getEffectiveOB ? getEffectiveOB() : [], type);
 
-  const getBalTypeOB = (type) => {
-    const effOB = getEffectiveOB ? getEffectiveOB() : [];
-
-    return effOB.filter((ob) => {
-      const mh = (ob.mh || '').toLowerCase();
-      const sh = (ob.sh || '').toLowerCase();
-      const lg = (ob.lg || '').toLowerCase();
-      const as = (ob.as || '').toLowerCase();
-      const cat = (ob.cat || '').toLowerCase();
-      if (type === 'cash') return mh.includes('cash') || sh.includes('cash') || lg.includes('cash');
-      if (type === 'bank') return mh.includes('bank') || sh.includes('bank') || lg.includes('bank') || ["sbi", "hdfc", "icici", "axis", "pnb", "canara", "bob"].some(b => lg.includes(b));
-      if (type === 'stock') return mh.includes('stock') || sh.includes('stock') || sh.includes('inventory') || mh.includes('inventory') || lg.includes('stock') || lg.includes('inventory') || as.includes('stock') || as.includes('inventory') || cat.includes('stock');
-      return false;
-    });
-  };
 
   // Helper: compute Unit KPIs
   const computeUnitKPIs = (unitData, unitName, assetName) => {
@@ -379,13 +337,11 @@ export default function DrilldownModal({
       const titles = { cash: 'Cash in Hand', bank: 'Bank Balance', stock: 'Stock in Hand' };
       const icons = { cash: '💵', bank: '🏦', stock: '📦' };
 
-      const relevantData = getBalTypeData(balType);
-      const typeOBs = getBalTypeOB(balType);
-
-      const unitsMap = {};
-
-      // If balType === 'stock', ensure all active units in data/rawData/closingStock are included
+      // ==========================================
+      // SPECIALIZED STOCK DRILLDOWN (LEVEL 1)
+      // ==========================================
       if (balType === 'stock') {
+        const unitsStockMap = {};
         const allKnownUnits = new Set();
         (rawData || []).forEach((r) => { if (r.u && String(r.u).trim().toUpperCase() !== "CITY POLICE SERVICE STATION") allKnownUnits.add(String(r.u).trim()); });
         (data || []).forEach((r) => { if (r.u && String(r.u).trim().toUpperCase() !== "CITY POLICE SERVICE STATION") allKnownUnits.add(String(r.u).trim()); });
@@ -393,9 +349,143 @@ export default function DrilldownModal({
         (openingBalances || []).forEach((ob) => { if (ob.u && String(ob.u).trim().toUpperCase() !== "CITY POLICE SERVICE STATION") allKnownUnits.add(String(ob.u).trim()); });
 
         allKnownUnits.forEach((uName) => {
-          unitsMap[uName] = { dr: 0, cr: 0, obDr: 0, obCr: 0, accts: new Set() };
+          unitsStockMap[uName] = { qty: 0, val: 0, items: new Set(), uoms: new Set() };
         });
+
+        (closingStock || []).forEach((cs) => {
+          const uKey = (cs.u || cs.c || 'General').trim();
+          if (!unitsStockMap[uKey]) unitsStockMap[uKey] = { qty: 0, val: 0, items: new Set(), uoms: new Set() };
+          unitsStockMap[uKey].qty += (cs.qty || 0);
+          unitsStockMap[uKey].val += (cs.value || 0);
+          if (cs.lg) unitsStockMap[uKey].items.add(cs.lg);
+          if (cs.unit) unitsStockMap[uKey].uoms.add(cs.unit);
+        });
+
+        const relevantData = getBalTypeData('stock');
+        const typeOBs = getBalTypeOB('stock');
+        relevantData.forEach((r) => {
+          const uKey = (r.u || r.c || 'General').trim();
+          if (!unitsStockMap[uKey]) unitsStockMap[uKey] = { qty: 0, val: 0, items: new Set(), uoms: new Set() };
+          if (unitsStockMap[uKey].val === 0 && (r.dr || r.cr)) {
+            unitsStockMap[uKey].val += (r.dr - r.cr);
+          }
+          if (r.lg) unitsStockMap[uKey].items.add(r.lg);
+        });
+        typeOBs.forEach((ob) => {
+          const uKey = (ob.u || ob.c || 'General').trim();
+          if (!unitsStockMap[uKey]) unitsStockMap[uKey] = { qty: 0, val: 0, items: new Set(), uoms: new Set() };
+          if (unitsStockMap[uKey].val === 0 && (ob.obDr || ob.obCr)) {
+            unitsStockMap[uKey].val += ((ob.obDr || 0) - (ob.obCr || 0));
+          }
+          if (ob.lg) unitsStockMap[uKey].items.add(ob.lg);
+        });
+
+        let totalVal = 0, totalQty = 0;
+        Object.values(unitsStockMap).forEach((u) => {
+          totalVal += u.val;
+          totalQty += u.qty;
+        });
+        const totalAvgRate = totalQty > 0 ? (totalVal / totalQty) : 0;
+
+        const unitRows = Object.entries(unitsStockMap).map(([uName, u]) => {
+          const avgRate = u.qty > 0 ? (u.val / u.qty) : 0;
+          const uomStr = Array.from(u.uoms).filter(Boolean).join(', ');
+          return {
+            name: uName,
+            qty: u.qty,
+            rate: avgRate,
+            val: u.val,
+            uom: uomStr,
+            itemCount: u.items.size
+          };
+        });
+
+        const filteredRows = applySort(
+          unitRows.filter((r) => r.name.toLowerCase().includes(accountSearch.toLowerCase())),
+          'val',
+          false,
+          ['qty', 'rate', 'val', 'itemCount']
+        );
+
+        return (
+          <div>
+            <div className="dd-summary">
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">📦 Stock in Hand</div>
+                <div className={`dd-sum-val ${totalVal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '24px' }}>
+                  {fmtINR(totalVal)}
+                </div>
+              </div>
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">Closing Stock Quantity</div>
+                <div className="dd-sum-val" style={{ color: '#059669' }}>
+                  {totalQty > 0 ? fmtQty(totalQty) : '-'}
+                </div>
+              </div>
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">Closing Stock Rate</div>
+                <div className="dd-sum-val" style={{ color: '#6366f1' }}>
+                  {totalAvgRate > 0 ? fmtINR(totalAvgRate) : '-'}
+                </div>
+              </div>
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">Closing Value</div>
+                <div className="dd-sum-val" style={{ color: '#0284c7' }}>
+                  {fmtINR(totalVal)}
+                </div>
+              </div>
+            </div>
+
+            {renderExportToolbar('Stock in Hand - Unit Wise', 'ddBalUnitTable')}
+
+            <input
+              type="text"
+              className="dd-search"
+              placeholder="Search units..."
+              value={accountSearch}
+              onChange={(e) => setAccountSearch(e.target.value)}
+            />
+
+            <div className="dd-row-count">{filteredRows.length} units listed</div>
+
+            <div className="dd-table-container">
+              <table className="dd-account-table" id="ddBalUnitTable">
+                <thead>
+                  <tr>
+                    <th onClick={() => handleSort('name')} className={getSortClass('name')}>Unit Name</th>
+                    <th onClick={() => handleSort('qty', false)} className={getSortClass('qty')} style={{ textAlign: 'right' }}>Closing Stock Quantity</th>
+                    <th onClick={() => handleSort('rate', false)} className={getSortClass('rate')} style={{ textAlign: 'right' }}>Closing Stock Rate (₹)</th>
+                    <th onClick={() => handleSort('val', false)} className={getSortClass('val')} style={{ textAlign: 'right' }}>Closing Value (₹)</th>
+                    <th onClick={() => handleSort('itemCount', false)} className={getSortClass('itemCount')} style={{ textAlign: 'center' }}>Stock Items</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredRows.map((r, idx) => (
+                    <tr key={idx} onClick={() => pushState({ type: 'balUnitAssets', balType: 'stock', unit: r.name })}>
+                      <td className="acct-name">{r.name} →</td>
+                      <td style={{ textAlign: 'right', fontWeight: 600, color: '#059669' }}>
+                        {fmtQty(r.qty, r.uom)}
+                      </td>
+                      <td style={{ textAlign: 'right', fontWeight: 600, color: '#6366f1' }}>
+                        {fmtRate(r.rate)}
+                      </td>
+                      <td style={{ textAlign: 'right', fontWeight: 700 }} className={r.val >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                        {fmtINR(r.val)}
+                      </td>
+                      <td style={{ textAlign: 'center' }}>{r.itemCount}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
       }
+
+      // CASH & BANK (LEVEL 1)
+      const relevantData = getBalTypeData(balType);
+      const typeOBs = getBalTypeOB(balType);
+      const unitsMap = {};
 
       relevantData.forEach((r) => {
         const uKey = (r.u || r.c || 'General').trim();
@@ -412,15 +502,6 @@ export default function DrilldownModal({
         unitsMap[uKey].obCr += ob.obCr || 0;
         unitsMap[uKey].accts.add(ob.lg || ob.sh || 'General Ledger');
       });
-
-      if (balType === 'stock' && Array.isArray(closingStock)) {
-        closingStock.forEach((cs) => {
-          const uKey = (cs.u || cs.c || 'General').trim();
-          if (!unitsMap[uKey]) unitsMap[uKey] = { dr: 0, cr: 0, obDr: 0, obCr: 0, accts: new Set() };
-          unitsMap[uKey].dr += (cs.value || 0);
-          unitsMap[uKey].accts.add(cs.lg || 'Closing Stock');
-        });
-      }
 
       let totalDr = 0, totalCr = 0, totalOB = 0;
       relevantData.forEach((r) => { totalDr += r.dr; totalCr += r.cr; });
@@ -514,6 +595,153 @@ export default function DrilldownModal({
     // Level 2: Asset Breakdown within a Unit
     if (type === 'balUnitAssets') {
       const titles = { cash: 'Cash in Hand', bank: 'Bank Balance', stock: 'Stock in Hand' };
+
+      // ==========================================
+      // SPECIALIZED STOCK DRILLDOWN (LEVEL 2)
+      // ==========================================
+      if (balType === 'stock') {
+        const unitCS = (closingStock || []).filter((cs) => (cs.u || cs.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase());
+        const assetsMap = {};
+
+        unitCS.forEach((cs) => {
+          const aKey = cs.as || cs.at || cs.sh || 'Stock & Inventory';
+          if (!assetsMap[aKey]) assetsMap[aKey] = { qty: 0, val: 0, items: new Set(), uoms: new Set() };
+          assetsMap[aKey].qty += (cs.qty || 0);
+          assetsMap[aKey].val += (cs.value || 0);
+          if (cs.lg) assetsMap[aKey].items.add(cs.lg);
+          if (cs.unit) assetsMap[aKey].uoms.add(cs.unit);
+        });
+
+        const relevantData = getBalTypeData('stock').filter((r) => (r.u || r.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase());
+        const typeOBs = getBalTypeOB('stock').filter((ob) => (ob.u || ob.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase());
+
+        relevantData.forEach((r) => {
+          const aKey = r.as || r.at || 'Stock & Inventory';
+          if (!assetsMap[aKey]) assetsMap[aKey] = { qty: 0, val: 0, items: new Set(), uoms: new Set() };
+          if (assetsMap[aKey].val === 0 && (r.dr || r.cr)) {
+            assetsMap[aKey].val += (r.dr - r.cr);
+          }
+          if (r.lg) assetsMap[aKey].items.add(r.lg);
+        });
+
+        typeOBs.forEach((ob) => {
+          const aKey = ob.as || ob.at || 'Stock & Inventory';
+          if (!assetsMap[aKey]) assetsMap[aKey] = { qty: 0, val: 0, items: new Set(), uoms: new Set() };
+          if (assetsMap[aKey].val === 0 && (ob.obDr || ob.obCr)) {
+            assetsMap[aKey].val += ((ob.obDr || 0) - (ob.obCr || 0));
+          }
+          if (ob.lg) assetsMap[aKey].items.add(ob.lg);
+        });
+
+        if (Object.keys(assetsMap).length === 0) {
+          assetsMap['Stock & Inventory'] = { qty: 0, val: 0, items: new Set(['Stock Account']), uoms: new Set() };
+        }
+
+        let totalUnitVal = 0, totalUnitQty = 0;
+        Object.values(assetsMap).forEach((a) => {
+          totalUnitVal += a.val;
+          totalUnitQty += a.qty;
+        });
+        const unitAvgRate = totalUnitQty > 0 ? (totalUnitVal / totalUnitQty) : 0;
+
+        const assetRows = Object.entries(assetsMap).map(([aName, a]) => {
+          const avgRate = a.qty > 0 ? (a.val / a.qty) : 0;
+          const uomStr = Array.from(a.uoms).filter(Boolean).join(', ');
+          return {
+            name: aName,
+            qty: a.qty,
+            rate: avgRate,
+            val: a.val,
+            uom: uomStr,
+            itemCount: a.items.size
+          };
+        });
+
+        const filteredRows = applySort(
+          assetRows.filter((r) => r.name.toLowerCase().includes(accountSearch.toLowerCase())),
+          'val',
+          false,
+          ['qty', 'rate', 'val', 'itemCount']
+        );
+
+        return (
+          <div>
+            <button className="dd-back-btn" onClick={() => pushState({ type: 'balance', balType: 'stock' })}>
+              ← Back to Units
+            </button>
+
+            <div className="dd-summary">
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">Unit</div>
+                <div className="dd-sum-val" style={{ fontSize: '14px', color: '#1e293b' }}>{unit}</div>
+              </div>
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">Closing Stock Quantity</div>
+                <div className="dd-sum-val" style={{ color: '#059669' }}>
+                  {totalUnitQty > 0 ? fmtQty(totalUnitQty) : '-'}
+                </div>
+              </div>
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">Closing Stock Rate</div>
+                <div className="dd-sum-val" style={{ color: '#6366f1' }}>
+                  {unitAvgRate > 0 ? fmtINR(unitAvgRate) : '-'}
+                </div>
+              </div>
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">Closing Value</div>
+                <div className={`dd-sum-val ${totalUnitVal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>
+                  {fmtINR(totalUnitVal)}
+                </div>
+              </div>
+            </div>
+
+            {renderExportToolbar(`Stock in Hand - ${unit} Assets`, 'ddBalAssetTable')}
+
+            <input
+              type="text"
+              className="dd-search"
+              placeholder="Search assets..."
+              value={accountSearch}
+              onChange={(e) => setAccountSearch(e.target.value)}
+            />
+
+            <div className="dd-row-count">{filteredRows.length} assets listed</div>
+
+            <div className="dd-table-container">
+              <table className="dd-account-table" id="ddBalAssetTable">
+                <thead>
+                  <tr>
+                    <th onClick={() => handleSort('name')} className={getSortClass('name')}>Asset Name</th>
+                    <th onClick={() => handleSort('qty', false)} className={getSortClass('qty')} style={{ textAlign: 'right' }}>Closing Stock Quantity</th>
+                    <th onClick={() => handleSort('rate', false)} className={getSortClass('rate')} style={{ textAlign: 'right' }}>Closing Stock Rate (₹)</th>
+                    <th onClick={() => handleSort('val', false)} className={getSortClass('val')} style={{ textAlign: 'right' }}>Closing Value (₹)</th>
+                    <th onClick={() => handleSort('itemCount', false)} className={getSortClass('itemCount')} style={{ textAlign: 'center' }}>Stock Items</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredRows.map((r, idx) => (
+                    <tr key={idx} onClick={() => pushState({ type: 'balAssetAccounts', balType: 'stock', unit, asset: r.name })}>
+                      <td className="acct-name">{r.name} →</td>
+                      <td style={{ textAlign: 'right', fontWeight: 600, color: '#059669' }}>
+                        {fmtQty(r.qty, r.uom)}
+                      </td>
+                      <td style={{ textAlign: 'right', fontWeight: 600, color: '#6366f1' }}>
+                        {fmtRate(r.rate)}
+                      </td>
+                      <td style={{ textAlign: 'right', fontWeight: 700 }} className={r.val >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                        {fmtINR(r.val)}
+                      </td>
+                      <td style={{ textAlign: 'center' }}>{r.itemCount}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      }
+
+      // CASH & BANK (LEVEL 2)
       const relevantData = getBalTypeData(balType).filter((r) => (r.u || r.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase());
       const typeOBs = getBalTypeOB(balType).filter((ob) => (ob.u || ob.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase());
 
@@ -533,20 +761,6 @@ export default function DrilldownModal({
         assetsMap[aKey].obCr += ob.obCr || 0;
         assetsMap[aKey].accts.add(ob.lg || ob.sh || 'General Ledger');
       });
-
-      if (balType === 'stock' && Array.isArray(closingStock)) {
-        const unitCS = closingStock.filter((cs) => (cs.u || cs.c || 'General') === unit);
-        unitCS.forEach((cs) => {
-          const aKey = cs.as || 'Stock & Inventory';
-          if (!assetsMap[aKey]) assetsMap[aKey] = { dr: 0, cr: 0, obDr: 0, obCr: 0, accts: new Set() };
-          assetsMap[aKey].dr += (cs.value || 0);
-          assetsMap[aKey].accts.add(cs.lg || 'Closing Stock');
-        });
-      }
-
-      if (balType === 'stock' && Object.keys(assetsMap).length === 0) {
-        assetsMap['Stock & Inventory'] = { dr: 0, cr: 0, obDr: 0, obCr: 0, accts: new Set(['Stock Account']) };
-      }
 
       let totalDr = 0, totalCr = 0, totalOB = 0;
       relevantData.forEach((r) => { totalDr += r.dr; totalCr += r.cr; });
@@ -639,6 +853,170 @@ export default function DrilldownModal({
     // Level 3: Accounts List for a Unit + Asset
     if (type === 'balAssetAccounts') {
       const titles = { cash: 'Cash in Hand', bank: 'Bank Balance', stock: 'Stock in Hand' };
+
+      // ==========================================
+      // SPECIALIZED STOCK DRILLDOWN (LEVEL 3)
+      // ==========================================
+      if (balType === 'stock') {
+        const unitCS = (closingStock || []).filter((cs) => {
+          const uMatch = (cs.u || cs.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase();
+          const aKey = cs.as || cs.at || cs.sh || 'Stock & Inventory';
+          const aMatch = aKey.trim().toLowerCase() === (asset || '').trim().toLowerCase() || (asset || '').toLowerCase() === 'all' || (asset || '').toLowerCase() === 'general' || (asset || '').toLowerCase() === 'stock & inventory';
+          return uMatch && (aMatch || !asset);
+        });
+
+        const itemsMap = {};
+        unitCS.forEach((cs) => {
+          const lgKey = cs.lg || 'Stock Item';
+          if (!itemsMap[lgKey]) {
+            itemsMap[lgKey] = {
+              name: lgKey,
+              qty: 0,
+              rate: cs.rate || 0,
+              val: 0,
+              uom: cs.unit || '',
+              location: cs.l || '',
+              group: cs.sh || cs.mh || '',
+              count: 0
+            };
+          }
+          itemsMap[lgKey].qty += (cs.qty || 0);
+          itemsMap[lgKey].val += (cs.value || 0);
+          if (cs.rate) itemsMap[lgKey].rate = cs.rate;
+          itemsMap[lgKey].count++;
+        });
+
+        const relevantData = getBalTypeData('stock').filter((r) => (r.u || r.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase() && (r.as || r.at || 'General').trim().toLowerCase() === (asset || '').trim().toLowerCase());
+        const typeOBs = getBalTypeOB('stock').filter((ob) => {
+          const uMatch = (ob.u || ob.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase();
+          const asMatch = (ob.as || ob.at || 'General').trim().toLowerCase() === (asset || '').trim().toLowerCase() || !ob.as || (asset || '').toLowerCase() === 'general';
+          return uMatch && asMatch;
+        });
+
+        relevantData.forEach((r) => {
+          const lgKey = r.lg || r.sh || 'Stock Item';
+          if (!itemsMap[lgKey]) {
+            itemsMap[lgKey] = { name: lgKey, qty: 0, rate: 0, val: 0, uom: '', location: '', group: r.mh || '', count: 0 };
+          }
+          if (itemsMap[lgKey].val === 0 && (r.dr || r.cr)) {
+            itemsMap[lgKey].val += (r.dr - r.cr);
+          }
+          itemsMap[lgKey].count++;
+        });
+
+        typeOBs.forEach((ob) => {
+          const lgKey = ob.lg || ob.sh || 'Stock Item';
+          if (!itemsMap[lgKey]) {
+            itemsMap[lgKey] = { name: lgKey, qty: 0, rate: 0, val: 0, uom: '', location: '', group: ob.mh || '', count: 0 };
+          }
+          if (itemsMap[lgKey].val === 0 && (ob.obDr || ob.obCr)) {
+            itemsMap[lgKey].val += ((ob.obDr || 0) - (ob.obCr || 0));
+          }
+          itemsMap[lgKey].count++;
+        });
+
+        if (Object.keys(itemsMap).length === 0) {
+          itemsMap['Stock-in-Hand'] = { name: 'Stock-in-Hand', qty: 0, rate: 0, val: 0, uom: '', location: '', group: '', count: 0 };
+        }
+
+        let totalAssetVal = 0, totalAssetQty = 0;
+        Object.values(itemsMap).forEach((it) => {
+          totalAssetVal += it.val;
+          totalAssetQty += it.qty;
+          if (it.rate === 0 && it.qty > 0) {
+            it.rate = it.val / it.qty;
+          }
+        });
+        const assetAvgRate = totalAssetQty > 0 ? (totalAssetVal / totalAssetQty) : 0;
+
+        const itemRows = Object.values(itemsMap);
+        const filteredRows = applySort(
+          itemRows.filter((r) => r.name.toLowerCase().includes(accountSearch.toLowerCase())),
+          'val',
+          false,
+          ['qty', 'rate', 'val', 'count']
+        );
+
+        return (
+          <div>
+            <button className="dd-back-btn" onClick={() => pushState({ type: 'balUnitAssets', balType: 'stock', unit })}>
+              ← Back to Assets
+            </button>
+
+            <div className="dd-summary">
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">Asset</div>
+                <div className="dd-sum-val" style={{ fontSize: '14px', color: '#1e293b' }}>{asset}</div>
+              </div>
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">Closing Stock Quantity</div>
+                <div className="dd-sum-val" style={{ color: '#059669' }}>
+                  {totalAssetQty > 0 ? fmtQty(totalAssetQty) : '-'}
+                </div>
+              </div>
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">Closing Stock Rate</div>
+                <div className="dd-sum-val" style={{ color: '#6366f1' }}>
+                  {assetAvgRate > 0 ? fmtINR(assetAvgRate) : '-'}
+                </div>
+              </div>
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">Closing Value</div>
+                <div className={`dd-sum-val ${totalAssetVal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>
+                  {fmtINR(totalAssetVal)}
+                </div>
+              </div>
+            </div>
+
+            {renderExportToolbar(`Stock in Hand - ${unit} - ${asset} Items`, 'ddBalAcctsTable')}
+
+            <input
+              type="text"
+              className="dd-search"
+              placeholder="Search stock items..."
+              value={accountSearch}
+              onChange={(e) => setAccountSearch(e.target.value)}
+            />
+
+            <div className="dd-row-count">{filteredRows.length} items listed</div>
+
+            <div className="dd-table-container">
+              <table className="dd-account-table" id="ddBalAcctsTable">
+                <thead>
+                  <tr>
+                    <th onClick={() => handleSort('name')} className={getSortClass('name')}>Stock Item Name</th>
+                    <th onClick={() => handleSort('qty', false)} className={getSortClass('qty')} style={{ textAlign: 'right' }}>Closing Stock Quantity</th>
+                    <th onClick={() => handleSort('rate', false)} className={getSortClass('rate')} style={{ textAlign: 'right' }}>Closing Stock Rate (₹)</th>
+                    <th onClick={() => handleSort('val', false)} className={getSortClass('val')} style={{ textAlign: 'right' }}>Closing Value (₹)</th>
+                    <th onClick={() => handleSort('uom')} className={getSortClass('uom')} style={{ textAlign: 'center' }}>UOM / Group</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredRows.map((r, idx) => (
+                    <tr key={idx} onClick={() => pushState({ type: 'balAccountTxns', balType: 'stock', unit, asset, ledgerName: r.name, itemDetails: r })}>
+                      <td className="acct-name">{r.name} →</td>
+                      <td style={{ textAlign: 'right', fontWeight: 600, color: '#059669' }}>
+                        {fmtQty(r.qty, r.uom)}
+                      </td>
+                      <td style={{ textAlign: 'right', fontWeight: 600, color: '#6366f1' }}>
+                        {fmtRate(r.rate)}
+                      </td>
+                      <td style={{ textAlign: 'right', fontWeight: 700 }} className={r.val >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                        {fmtINR(r.val)}
+                      </td>
+                      <td style={{ textAlign: 'center', fontSize: '12px', color: '#64748b' }}>
+                        {r.uom ? `${r.uom}${r.group ? ` • ${r.group}` : ''}` : (r.group || '-')}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      }
+
+      // CASH & BANK (LEVEL 3)
       const relevantData = getBalTypeData(balType).filter((r) => (r.u || r.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase() && (r.as || r.at || 'General').trim().toLowerCase() === (asset || '').trim().toLowerCase());
 
       const acctMap = {};
@@ -662,20 +1040,6 @@ export default function DrilldownModal({
         acctMap[lgKey].obCr += ob.obCr || 0;
         acctMap[lgKey].count++;
       });
-
-      if (balType === 'stock' && Array.isArray(closingStock)) {
-        const unitCS = closingStock.filter((cs) => (cs.u || cs.c || 'General') === unit);
-        unitCS.forEach((cs) => {
-          const lgKey = cs.lg || 'Closing Stock';
-          if (!acctMap[lgKey]) acctMap[lgKey] = { dr: 0, cr: 0, obDr: 0, obCr: 0, count: 0 };
-          acctMap[lgKey].dr += (cs.value || 0);
-          acctMap[lgKey].count++;
-        });
-      }
-
-      if (balType === 'stock' && Object.keys(acctMap).length === 0) {
-        acctMap['Stock-in-Hand'] = { dr: 0, cr: 0, obDr: 0, obCr: 0, count: 0 };
-      }
 
       let totalDr = 0, totalCr = 0, totalOB = 0;
       relevantData.forEach((r) => { totalDr += r.dr; totalCr += r.cr; });
@@ -769,9 +1133,9 @@ export default function DrilldownModal({
     if (type === 'balAccountTxns') {
       const relevantTxns = applySort(
         getBalTypeData(balType).filter(
-          (r) => (r.u || r.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase() && 
-                 (r.as || r.at || 'General').trim().toLowerCase() === (asset || '').trim().toLowerCase() && 
-                 (r.lg || '').trim().toLowerCase() === (ledgerName || '').trim().toLowerCase()
+          (r) => (r.u || r.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase() &&
+            (r.as || r.at || 'General').trim().toLowerCase() === (asset || '').trim().toLowerCase() &&
+            (r.lg || '').trim().toLowerCase() === (ledgerName || '').trim().toLowerCase()
         ),
         'd',
         true,
@@ -779,6 +1143,115 @@ export default function DrilldownModal({
         ['d']
       );
 
+      // ==========================================
+      // SPECIALIZED STOCK DRILLDOWN (LEVEL 4)
+      // ==========================================
+      if (balType === 'stock') {
+        const stockItem = (closingStock || []).find(
+          (cs) => (cs.u || cs.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase() &&
+            (cs.lg || '').trim().toLowerCase() === (ledgerName || '').trim().toLowerCase()
+        ) || currentView.itemDetails || {};
+
+        const itemQty = stockItem.qty || 0;
+        const itemRate = stockItem.rate || (itemQty > 0 ? ((stockItem.value || stockItem.val || 0) / itemQty) : 0);
+        const itemVal = stockItem.value || stockItem.val || (itemQty * itemRate);
+        const itemUom = stockItem.unit || stockItem.uom || 'Ltrs';
+        const itemLocation = stockItem.l || stockItem.location || '-';
+        const itemGroup = stockItem.sh || stockItem.stockGroup || stockItem.group || '-';
+        const itemAssetType = stockItem.at || stockItem.assetType || '-';
+        const itemAssetSubType = stockItem.as || stockItem.assetSubType || '-';
+        let runBal = 0;
+
+        return (
+          <div>
+            <button className="dd-back-btn" onClick={() => pushState({ type: 'balAssetAccounts', balType: 'stock', unit, asset })}>
+              ← Back to Stock Items
+            </button>
+
+            <div className="dd-summary">
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">Stock Item</div>
+                <div className="dd-sum-val" style={{ fontSize: '14px', color: '#1e293b' }}>{ledgerName}</div>
+              </div>
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">Closing Stock Quantity</div>
+                <div className="dd-sum-val" style={{ color: '#059669' }}>
+                  {itemQty > 0 ? fmtQty(itemQty, itemUom) : '-'}
+                </div>
+              </div>
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">Closing Stock Rate</div>
+                <div className="dd-sum-val" style={{ color: '#6366f1' }}>
+                  {itemRate > 0 ? fmtINR(itemRate) : '-'}
+                </div>
+              </div>
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">Closing Value</div>
+                <div className={`dd-sum-val ${itemVal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>
+                  {fmtINR(itemVal)}
+                </div>
+              </div>
+            </div>
+
+            {/* Item Specifications Card */}
+            <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '14px 18px', marginBottom: '16px' }}>
+              <div style={{ fontWeight: 600, fontSize: '13px', color: '#334155', marginBottom: '10px' }}>📦 Stock Item Specifications</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', fontSize: '12px' }}>
+                <div><span style={{ color: '#64748b' }}>Unit:</span> <strong>{unit}</strong></div>
+                <div><span style={{ color: '#64748b' }}>Asset Group:</span> <strong>{asset || itemAssetSubType}</strong></div>
+                <div><span style={{ color: '#64748b' }}>Stock Group:</span> <strong>{itemGroup}</strong></div>
+                <div><span style={{ color: '#64748b' }}>Location:</span> <strong>{itemLocation}</strong></div>
+                <div><span style={{ color: '#64748b' }}>Asset Type:</span> <strong>{itemAssetType}</strong></div>
+                <div><span style={{ color: '#64748b' }}>Base UOM:</span> <strong>{itemUom}</strong></div>
+              </div>
+            </div>
+
+            {renderExportToolbar(`${ledgerName} - Stock Transactions / Specifications`, 'ddBalTxnTable')}
+
+            {relevantTxns.length > 0 ? (
+              <table className="dd-txn-table" id="ddBalTxnTable">
+                <thead>
+                  <tr>
+                    <th onClick={() => handleSort('d')} className={getSortClass('d')}>Date</th>
+                    <th onClick={() => handleSort('u')} className={getSortClass('u')}>Unit</th>
+                    <th onClick={() => handleSort('as')} className={getSortClass('as')}>Asset</th>
+                    <th onClick={() => handleSort('vt')} className={getSortClass('vt')}>Voucher Type</th>
+                    <th onClick={() => handleSort('mh')} className={getSortClass('mh')}>Main Head</th>
+                    <th onClick={() => handleSort('dr', false)} className={getSortClass('dr')} style={{ textAlign: 'right' }}>Debit (₹)</th>
+                    <th onClick={() => handleSort('cr', false)} className={getSortClass('cr')} style={{ textAlign: 'right' }}>Credit (₹)</th>
+                    <th style={{ textAlign: 'right' }}>Running Bal (₹)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {relevantTxns.map((r, i) => {
+                    runBal += r.dr - r.cr;
+                    return (
+                      <tr key={i}>
+                        <td>{formatDate(r.d)}</td>
+                        <td>{r.u}</td>
+                        <td>{r.as || '-'}</td>
+                        <td>{r.vt}</td>
+                        <td style={{ fontSize: '11px', color: '#64748b' }}>{r.mh}</td>
+                        <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
+                        <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 700, color: runBal >= 0 ? '#059669' : '#dc2626' }}>
+                          {fmtINR(runBal)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            ) : (
+              <div style={{ textAlign: 'center', padding: '24px', color: '#64748b', fontSize: '13px', background: '#f8fafc', borderRadius: '6px', border: '1px dashed #cbd5e1' }}>
+                ✓ Closing Stock synchronized from Tally DGP Closing Stock Collection.
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      // CASH & BANK (LEVEL 4)
       let obAmount = 0;
       const typeOBs = getBalTypeOB(balType);
       typeOBs.forEach((ob) => {
@@ -1454,7 +1927,7 @@ export default function DrilldownModal({
         // Revenue Expenditure (exclude district expenditure)
         if (target === 'revenue expenditure' || target.includes('revenue exp')) {
           if (c.includes('district') || comb.includes('district')) return false;
-          return c === 'revenue expenditure' || c.includes('revenue exp') || c.includes('expense') || comb.includes('revenue expenditure') || comb.includes('revenue exp') || comb.includes('indirect expense') || comb.includes('direct expense') || comb.includes('operating expense') || comb.includes('purchase account');
+          return c === 'revenue expenditure' || c.includes('revenue exp') || c.includes('expense') || comb.includes('revenue expenditure') || comb.includes('revenue exp') || comb.includes('indirect expense') || comb.includes('direct expense') || comb.includes('operating expense') || comb.includes('purchase account') || comb.includes('bank charge') || comb.includes('bank charges') || comb.includes('bank account charge') || comb.includes('bank fee') || comb.includes('service charge') || comb.includes('finance charge') || comb.includes('charge') || comb.includes('charges');
         }
 
         // Capital Expenditure (Fixed Assets)
@@ -1464,6 +1937,7 @@ export default function DrilldownModal({
 
         // Current Assets
         if (target === 'current assets') {
+          if (c === 'revenue expenditure' || c === 'district expenditure' || comb.includes('bank charge') || comb.includes('bank charges') || comb.includes('bank account charge') || comb.includes('service charge')) return false;
           return c === 'current assets' || c.includes('current asset') || comb.includes('current asset') || comb.includes('bank account') || comb.includes('cash-in-hand') || comb.includes('sundry debtor') || comb.includes('deposits (asset)') || comb.includes('loans & advances') || comb.includes('stock');
         }
 
@@ -2432,7 +2906,11 @@ export default function DrilldownModal({
       // 5B. Bank Reconciliation Suite (Smart 4-Pass Matching Engine)
       if (auditSubView === 'bank') {
         const bankLedgers = ["Axis Bank", "Axis Bank(Rental Account)-5460", "SBI A/C 1230"];
-        const bankTxns = data.filter((r) => bankLedgers.includes(r.lg) || (r.sh && r.sh.toLowerCase().includes('bank')) || (r.mh && r.mh.toLowerCase() === 'bank accounts'));
+        const bankTxns = data.filter((r) => {
+          const isExp = r.cat === 'Revenue Expenditure' || r.cat === 'District Expenditure' || (r.lg || '').toLowerCase().includes('charge') || (r.lg || '').toLowerCase().includes('fee') || (r.lg || '').toLowerCase().includes('expense');
+          if (isExp) return false;
+          return bankLedgers.includes(r.lg) || (r.sh && r.sh.toLowerCase().includes('bank')) || (r.mh && r.mh.toLowerCase() === 'bank accounts');
+        });
         const bankAccts = [...new Set(bankTxns.map((r) => r.lg))].filter(Boolean).sort();
 
         const activeAcct = auditBankSelect || (bankAccts.length > 0 ? bankAccts[0] : '');
@@ -3428,11 +3906,19 @@ export default function DrilldownModal({
       // 5E. Cash Daily Count Verification Suite
       if (auditSubView === 'cash') {
         const cashSubHeads = ["Cash-in-Hand", "Gnt Cash in Hand"];
-        const cashTxns = data.filter((r) => cashSubHeads.includes(r.sh) || (r.mh && r.mh.toLowerCase() === 'cash-in-hand')).sort((a, b) => a.d.localeCompare(b.d));
+        const cashTxns = data.filter((r) => {
+          const isExp = r.cat === 'Revenue Expenditure' || r.cat === 'District Expenditure' || (r.lg || '').toLowerCase().includes('charge') || (r.lg || '').toLowerCase().includes('fee') || (r.lg || '').toLowerCase().includes('expense');
+          if (isExp) return false;
+          return cashSubHeads.includes(r.sh) || (r.mh && r.mh.toLowerCase() === 'cash-in-hand');
+        }).sort((a, b) => a.d.localeCompare(b.d));
 
         let cashOB = 0;
         const effOB = getEffectiveOB ? getEffectiveOB() : [];
-        effOB.filter((ob) => cashSubHeads.includes(ob.sh)).forEach((ob) => { cashOB += (ob.obDr || 0) - (ob.obCr || 0); });
+        effOB.filter((ob) => {
+          const isExp = ob.cat === 'Revenue Expenditure' || ob.cat === 'District Expenditure' || (ob.lg || '').toLowerCase().includes('charge') || (ob.lg || '').toLowerCase().includes('fee') || (ob.lg || '').toLowerCase().includes('expense');
+          if (isExp) return false;
+          return cashSubHeads.includes(ob.sh);
+        }).forEach((ob) => { cashOB += (ob.obDr || 0) - (ob.obCr || 0); });
 
         const dayMap = {};
         let runBal = cashOB;
@@ -3875,6 +4361,12 @@ export default function DrilldownModal({
     if (type === 'assetWiseTransactions') return `💸 ${assetName || asset || 'Asset'} — Financial Drilldown`;
 
     if (type === 'balance' || type === 'balUnitAssets' || type === 'balAssetAccounts' || type === 'balAccountTxns') {
+      if (balType === 'stock') {
+        if (ledgerName) return `📦 ${ledgerName} — Stock Item Details`;
+        if (asset) return `📦 ${unit} / ${asset} — Stock Items`;
+        if (unit) return `📦 ${unit} — Stock in Hand`;
+        return '📦 Stock in Hand';
+      }
       if (ledgerName) return ledgerName;
       if (asset) return `${unit} / ${asset} — Accounts`;
       if (unit) return `${unit} — ${balType.toUpperCase()} Assets`;
