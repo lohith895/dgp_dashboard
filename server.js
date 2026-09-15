@@ -310,28 +310,29 @@ function parseOpeningBalanceValue(obRaw, isDeemedPos = null) {
         return { obDr: 0, obCr: 0, amount: 0, isDebit: true, balanceType: "Debit" };
     }
 
-    const strVal = String(obRaw).trim();
-    const cleanNum = parseFloat(strVal.replace(/[^0-9.\-]/g, "")) || 0;
+    const strVal = str(obRaw);
+    if (!strVal) {
+        return { obDr: 0, obCr: 0, amount: 0, isDebit: true, balanceType: "Debit" };
+    }
+
+    const cleanNum = parseAmount(strVal);
     if (cleanNum === 0) {
         return { obDr: 0, obCr: 0, amount: 0, isDebit: true, balanceType: "Debit" };
     }
 
     const lower = strVal.toLowerCase();
     const val = Math.abs(cleanNum);
+    const deemedStr = str(isDeemedPos).toLowerCase();
 
-    // Explicit Credit indicator, negative number, or IsDeemedPositive === "No"
-    if (lower.includes("cr") || cleanNum < 0 || isDeemedPos === "No") {
-        return {
-            obDr: 0,
-            obCr: val,
-            amount: -val,          // Credit is NEGATIVE (-)
-            isDebit: false,
-            balanceType: "Credit"
-        };
-    }
-
-    // Explicit Debit indicator, positive number, or IsDeemedPositive === "Yes"
-    if (lower.includes("dr") || cleanNum > 0 || isDeemedPos === "Yes") {
+    // 1. Explicit DEBIT indicators:
+    // - ISDEEMEDPOSITIVE === "Yes" / "1" / "true"
+    // - String explicitly contains "dr"
+    // - In Tally XML, negative value (e.g. -50000) represents a Debit balance
+    if (
+        deemedStr === "yes" || deemedStr === "1" || deemedStr === "true" ||
+        lower.includes("dr") ||
+        (cleanNum < 0 && deemedStr !== "no" && deemedStr !== "0" && deemedStr !== "false" && !lower.includes("cr"))
+    ) {
         return {
             obDr: val,             // Debit is POSITIVE (+)
             obCr: 0,
@@ -341,7 +342,23 @@ function parseOpeningBalanceValue(obRaw, isDeemedPos = null) {
         };
     }
 
-    // Default positive debit
+    // 2. Explicit CREDIT indicators:
+    // - ISDEEMEDPOSITIVE === "No" / "0" / "false"
+    // - String explicitly contains "cr"
+    if (
+        deemedStr === "no" || deemedStr === "0" || deemedStr === "false" ||
+        lower.includes("cr")
+    ) {
+        return {
+            obDr: 0,
+            obCr: val,             // Credit
+            amount: -val,          // Credit is NEGATIVE (-)
+            isDebit: false,
+            balanceType: "Credit"
+        };
+    }
+
+    // 3. Default: Debit is POSITIVE (+)
     return {
         obDr: val,
         obCr: 0,
