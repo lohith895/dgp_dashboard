@@ -78,7 +78,7 @@ export default function FinancialCards({ kpis, onOpenDrilldown }) {
         <div className="stmt-title">Net Worth</div>
         <div className="stmt-components">
           <div className="stmt-comp">
-            <div className="comp-label">Capital Expenditure (Fixed Assets)</div>
+            <div className="comp-label">Fixed Assets (Cap Exp)</div>
             <div className={getValueClass(kpis.capExp)} title={fmtINR(kpis.capExp)}>
               {fmtINRShort(kpis.capExp)}
             </div>
