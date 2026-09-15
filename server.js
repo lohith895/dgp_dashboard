@@ -404,7 +404,33 @@ function parseSignedAmount(val, isDeemedPos = null) {
     return num;
 }
 
-/** Parse Closing Stock Item */
+/** Parse Stock Quantity or Value strictly based on availability / sign, without Cr/Dr accounting bias */
+function parseStockSignedNumber(val) {
+    if (val === undefined || val === null) return 0;
+    if (typeof val === "object") {
+        if (val["#text"] !== undefined) val = val["#text"];
+        else {
+            const first = Object.values(val).find(v => typeof v === "string" || typeof v === "number");
+            val = first !== undefined ? first : 0;
+        }
+    }
+    const strVal = String(val).trim();
+    if (!strVal) return 0;
+    
+    // Check if explicitly negative via minus sign, parentheses (1000), or negative keywords
+    const isNegative = strVal.startsWith("-") || 
+                       (strVal.includes("(") && strVal.includes(")")) || 
+                       strVal.toLowerCase().includes("deficit") || 
+                       strVal.toLowerCase().includes("shortage") || 
+                       strVal.toLowerCase().includes("negative");
+    
+    // Extract numerical value (stripping units, commas, letters)
+    const num = Math.abs(parseFloat(strVal.replace(/[^0-9.]/g, "")) || 0);
+    
+    return isNegative ? -num : num;
+}
+
+/** Parse Closing Stock Item - Stock does NOT have Credit/Debit; Available stock is positive (+), Deficit is negative (-) */
 function parseClosingStockItem(item) {
     const fallbackUnit = tallyCompany && tallyCompany.toUpperCase() !== "CITY POLICE SERVICE STATION" ? tallyCompany : "";
     const unitName = extractUnitName(item, fallbackUnit);
@@ -424,19 +450,42 @@ function parseClosingStockItem(item) {
     const opQtyRaw = item.OPENINGBALANCE ?? item.OPQTY ?? item.OPENINGQTY;
     const opRateRaw = item.OPENINGRATE ?? item.OPRATE;
 
-    let val = parseSignedAmount(csRaw, item.ISDEEMEDPOSITIVE);
-    let qty = parseSignedAmount(qtyRaw);
-    let rate = Math.abs(parseSignedAmount(rateRaw));
+    // Stock quantities and rates
+    let qty = parseStockSignedNumber(qtyRaw);
+    let rate = Math.abs(parseStockSignedNumber(rateRaw));
+    let rawVal = parseStockSignedNumber(csRaw);
 
-    let opVal = parseSignedAmount(opValRaw, item.ISDEEMEDPOSITIVE);
-    let opQty = parseSignedAmount(opQtyRaw);
-    let opRate = Math.abs(parseSignedAmount(opRateRaw));
+    // Stock has no Dr/Cr: If stock is available (>0), it is positive; if deficit (<0), it is negative
+    let val = 0;
+    if (qty < 0) {
+        val = -Math.abs(rawVal !== 0 ? rawVal : Math.round(qty * rate * 100) / 100);
+    } else if (qty > 0) {
+        val = Math.abs(rawVal !== 0 ? rawVal : Math.round(qty * rate * 100) / 100);
+    } else {
+        val = rawVal;
+    }
 
-    if (val === 0 && qty !== 0 && rate > 0) val = Math.round(qty * rate * 100) / 100;
-    if (rate === 0 && qty !== 0 && val !== 0) rate = Math.round(Math.abs(val / qty) * 100) / 100;
+    if (rate === 0 && qty !== 0 && val !== 0) {
+        rate = Math.round(Math.abs(val / qty) * 100) / 100;
+    }
 
-    if (opVal === 0 && opQty !== 0 && opRate > 0) opVal = Math.round(opQty * opRate * 100) / 100;
-    if (opRate === 0 && opQty !== 0 && opVal !== 0) opRate = Math.round(Math.abs(opVal / opQty) * 100) / 100;
+    // Opening Stock: Available (>0) is positive, Deficit (<0) is negative
+    let opQty = parseStockSignedNumber(opQtyRaw);
+    let opRate = Math.abs(parseStockSignedNumber(opRateRaw));
+    let rawOpVal = parseStockSignedNumber(opValRaw);
+
+    let opVal = 0;
+    if (opQty < 0) {
+        opVal = -Math.abs(rawOpVal !== 0 ? rawOpVal : Math.round(opQty * opRate * 100) / 100);
+    } else if (opQty > 0) {
+        opVal = Math.abs(rawOpVal !== 0 ? rawOpVal : Math.round(opQty * opRate * 100) / 100);
+    } else {
+        opVal = rawOpVal;
+    }
+
+    if (opRate === 0 && opQty !== 0 && opVal !== 0) {
+        opRate = Math.round(Math.abs(opVal / opQty) * 100) / 100;
+    }
 
     if (val === 0 && qty === 0 && (opVal !== 0 || opQty !== 0)) {
         val = opVal;
@@ -598,7 +647,7 @@ async function fetchFromTally(triggerSource = "periodic") {
             ]);
             for (const item of csItems) {
                 const parsed = parseClosingStockItem(item);
-                if (parsed.itemName && (parsed.val > 0 || parsed.qty > 0 || parsed.opVal > 0 || parsed.opQty > 0)) {
+                if (parsed.itemName && (parsed.val !== 0 || parsed.qty !== 0 || parsed.opVal !== 0 || parsed.opQty !== 0)) {
                     const csKey = `${parsed.unitName}::${parsed.stockGroup || parsed.mainGroup}::${parsed.itemName}`;
                     closingStockMap.set(csKey, {
                         u: parsed.unitName,
@@ -652,7 +701,7 @@ async function fetchFromTally(triggerSource = "periodic") {
                     const fbItems = findCollectionItems(fallbackCsData, ["DGPDIRECTSTOCK", "DGPDIRECTSTOCK.LIST", "STOCKITEM", "STOCKITEM.LIST"]);
                     for (const item of fbItems) {
                         const parsed = parseClosingStockItem(item);
-                        if (parsed.itemName && (parsed.val > 0 || parsed.qty > 0 || parsed.opVal > 0 || parsed.opQty > 0)) {
+                        if (parsed.itemName && (parsed.val !== 0 || parsed.qty !== 0 || parsed.opVal !== 0 || parsed.opQty !== 0)) {
                             const csKey = `${parsed.unitName}::${parsed.stockGroup || parsed.mainGroup}::${parsed.itemName}`;
                             closingStockMap.set(csKey, {
                                 u: parsed.unitName,

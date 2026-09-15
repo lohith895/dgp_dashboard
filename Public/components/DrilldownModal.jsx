@@ -421,8 +421,8 @@ export default function DrilldownModal({
               </div>
               <div className="dd-summary-card">
                 <div className="dd-sum-label">Closing Stock Quantity</div>
-                <div className="dd-sum-val" style={{ color: '#059669' }}>
-                  {totalQty > 0 ? fmtQty(totalQty) : '-'}
+                <div className="dd-sum-val" style={{ color: totalQty >= 0 ? '#059669' : '#dc2626' }}>
+                  {totalQty !== 0 ? fmtQty(totalQty) : '-'}
                 </div>
               </div>
               <div className="dd-summary-card">
@@ -433,7 +433,7 @@ export default function DrilldownModal({
               </div>
               <div className="dd-summary-card">
                 <div className="dd-sum-label">Closing Value</div>
-                <div className="dd-sum-val" style={{ color: '#0284c7' }}>
+                <div className={`dd-sum-val ${totalVal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>
                   {fmtINR(totalVal)}
                 </div>
               </div>
@@ -466,7 +466,7 @@ export default function DrilldownModal({
                   {filteredRows.map((r, idx) => (
                     <tr key={idx} onClick={() => pushState({ type: 'balUnitAssets', balType: 'stock', unit: r.name })}>
                       <td className="acct-name">{r.name} →</td>
-                      <td style={{ textAlign: 'right', fontWeight: 600, color: '#059669' }}>
+                      <td style={{ textAlign: 'right', fontWeight: 600, color: r.qty >= 0 ? '#059669' : '#dc2626' }}>
                         {fmtQty(r.qty, r.uom)}
                       </td>
                       <td style={{ textAlign: 'right', fontWeight: 600, color: '#6366f1' }}>
@@ -683,8 +683,8 @@ export default function DrilldownModal({
               </div>
               <div className="dd-summary-card">
                 <div className="dd-sum-label">Closing Stock Quantity</div>
-                <div className="dd-sum-val" style={{ color: '#059669' }}>
-                  {totalUnitQty > 0 ? fmtQty(totalUnitQty) : '-'}
+                <div className="dd-sum-val" style={{ color: totalUnitQty >= 0 ? '#059669' : '#dc2626' }}>
+                  {totalUnitQty !== 0 ? fmtQty(totalUnitQty) : '-'}
                 </div>
               </div>
               <div className="dd-summary-card">
@@ -728,7 +728,7 @@ export default function DrilldownModal({
                   {filteredRows.map((r, idx) => (
                     <tr key={idx} onClick={() => pushState({ type: 'balAssetAccounts', balType: 'stock', unit, asset: r.name })}>
                       <td className="acct-name">{r.name} →</td>
-                      <td style={{ textAlign: 'right', fontWeight: 600, color: '#059669' }}>
+                      <td style={{ textAlign: 'right', fontWeight: 600, color: r.qty >= 0 ? '#059669' : '#dc2626' }}>
                         {fmtQty(r.qty, r.uom)}
                       </td>
                       <td style={{ textAlign: 'right', fontWeight: 600, color: '#6366f1' }}>
@@ -956,8 +956,8 @@ export default function DrilldownModal({
               </div>
               <div className="dd-summary-card">
                 <div className="dd-sum-label">Closing Stock Quantity</div>
-                <div className="dd-sum-val" style={{ color: '#059669' }}>
-                  {totalAssetQty > 0 ? fmtQty(totalAssetQty) : '-'}
+                <div className="dd-sum-val" style={{ color: totalAssetQty >= 0 ? '#059669' : '#dc2626' }}>
+                  {totalAssetQty !== 0 ? fmtQty(totalAssetQty) : '-'}
                 </div>
               </div>
               <div className="dd-summary-card">
@@ -1001,7 +1001,7 @@ export default function DrilldownModal({
                   {filteredRows.map((r, idx) => (
                     <tr key={idx} onClick={() => pushState({ type: 'balAccountTxns', balType: 'stock', unit, asset, ledgerName: r.name, itemDetails: r })}>
                       <td className="acct-name">{r.name} →</td>
-                      <td style={{ textAlign: 'right', fontWeight: 600, color: '#059669' }}>
+                      <td style={{ textAlign: 'right', fontWeight: 600, color: r.qty >= 0 ? '#059669' : '#dc2626' }}>
                         {fmtQty(r.qty, r.uom)}
                       </td>
                       <td style={{ textAlign: 'right', fontWeight: 600, color: '#6366f1' }}>
@@ -1252,8 +1252,8 @@ export default function DrilldownModal({
               </div>
               <div className="dd-summary-card">
                 <div className="dd-sum-label">Closing Stock Quantity</div>
-                <div className="dd-sum-val" style={{ color: '#059669' }}>
-                  {itemQty > 0 ? fmtQty(itemQty, itemUom) : (opQty > 0 ? fmtQty(opQty, itemUom) : '-')}
+                <div className="dd-sum-val" style={{ color: itemQty >= 0 ? '#059669' : '#dc2626' }}>
+                  {itemQty !== 0 ? fmtQty(itemQty, itemUom) : (opQty !== 0 ? fmtQty(opQty, itemUom) : '-')}
                 </div>
               </div>
               <div className="dd-summary-card">
@@ -1264,8 +1264,8 @@ export default function DrilldownModal({
               </div>
               <div className="dd-summary-card">
                 <div className="dd-sum-label">Closing Value</div>
-                <div className={`dd-sum-val ${(itemVal || opVal) >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>
-                  {fmtINR(itemVal || opVal)}
+                <div className={`dd-sum-val ${(itemVal !== 0 ? itemVal : opVal) >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>
+                  {fmtINR(itemVal !== 0 ? itemVal : opVal)}
                 </div>
               </div>
             </div>
@@ -1287,7 +1287,7 @@ export default function DrilldownModal({
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', marginBottom: '16px' }}>
               <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '8px', padding: '12px 16px' }}>
                 <div style={{ fontSize: '11px', fontWeight: 600, color: '#166534', textTransform: 'uppercase' }}>Opening Stock</div>
-                <div style={{ fontSize: '16px', fontWeight: 700, color: '#15803d', marginTop: '4px' }}>
+                <div style={{ fontSize: '16px', fontWeight: 700, color: opVal >= 0 ? '#15803d' : '#dc2626', marginTop: '4px' }}>
                   {fmtINR(opVal)}
                 </div>
                 <div style={{ fontSize: '12px', color: '#166534', marginTop: '2px' }}>
@@ -1296,32 +1296,32 @@ export default function DrilldownModal({
               </div>
 
               <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '8px', padding: '12px 16px' }}>
-                <div style={{ fontSize: '11px', fontWeight: 600, color: '#1e40af', textTransform: 'uppercase' }}>Period Inflow / Debit</div>
+                <div style={{ fontSize: '11px', fontWeight: 600, color: '#1e40af', textTransform: 'uppercase' }}>Period Inward / Receipts</div>
                 <div style={{ fontSize: '16px', fontWeight: 700, color: '#2563eb', marginTop: '4px' }}>
                   {fmtINR(totalInflow)}
                 </div>
                 <div style={{ fontSize: '12px', color: '#1e40af', marginTop: '2px' }}>
-                  {sortedTxns.filter(r => r.dr > 0).length} Inflow transactions
+                  {sortedTxns.filter(r => r.dr > 0).length} Inward transactions
                 </div>
               </div>
 
               <div style={{ background: '#fff1f2', border: '1px solid #fecdd3', borderRadius: '8px', padding: '12px 16px' }}>
-                <div style={{ fontSize: '11px', fontWeight: 600, color: '#9f1239', textTransform: 'uppercase' }}>Period Outflow / Credit</div>
+                <div style={{ fontSize: '11px', fontWeight: 600, color: '#9f1239', textTransform: 'uppercase' }}>Period Outward / Issues</div>
                 <div style={{ fontSize: '16px', fontWeight: 700, color: '#e11d48', marginTop: '4px' }}>
                   {fmtINR(totalOutflow)}
                 </div>
                 <div style={{ fontSize: '12px', color: '#9f1239', marginTop: '2px' }}>
-                  {sortedTxns.filter(r => r.cr > 0).length} Outflow transactions
+                  {sortedTxns.filter(r => r.cr > 0).length} Outward transactions
                 </div>
               </div>
 
               <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '12px 16px' }}>
                 <div style={{ fontSize: '11px', fontWeight: 600, color: '#334155', textTransform: 'uppercase' }}>Closing Stock</div>
-                <div style={{ fontSize: '16px', fontWeight: 700, color: '#0f172a', marginTop: '4px' }}>
-                  {fmtINR(itemVal || opVal)}
+                <div style={{ fontSize: '16px', fontWeight: 700, color: (itemVal !== 0 ? itemVal : opVal) >= 0 ? '#0f172a' : '#dc2626', marginTop: '4px' }}>
+                  {fmtINR(itemVal !== 0 ? itemVal : opVal)}
                 </div>
                 <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
-                  Qty: {fmtQty(itemQty || opQty, itemUom)} {itemRate > 0 ? `@ ${fmtINR(itemRate)}` : ''}
+                  Qty: {fmtQty(itemQty !== 0 ? itemQty : opQty, itemUom)} {itemRate > 0 ? `@ ${fmtINR(itemRate)}` : ''}
                 </div>
               </div>
             </div>
@@ -1348,8 +1348,8 @@ export default function DrilldownModal({
                       <th onClick={() => handleSort('vn')} className={getSortClass('vn')}>Vch No</th>
                       <th onClick={() => handleSort('lg')} className={getSortClass('lg')}>Particulars / Ledger</th>
                       <th onClick={() => handleSort('mh')} className={getSortClass('mh')}>Main Head</th>
-                      <th onClick={() => handleSort('dr', false)} className={getSortClass('dr')} style={{ textAlign: 'right' }}>Inward / Debit (₹)</th>
-                      <th onClick={() => handleSort('cr', false)} className={getSortClass('cr')} style={{ textAlign: 'right' }}>Outward / Credit (₹)</th>
+                      <th onClick={() => handleSort('dr', false)} className={getSortClass('dr')} style={{ textAlign: 'right' }}>Inward (₹)</th>
+                      <th onClick={() => handleSort('cr', false)} className={getSortClass('cr')} style={{ textAlign: 'right' }}>Outward (₹)</th>
                       <th style={{ textAlign: 'right' }}>Running Bal (₹)</th>
                     </tr>
                   </thead>

@@ -31,7 +31,7 @@ export default function CashBankBalances({
   });
   const totalClosingStockValue = relevantClosingStock.reduce((acc, cs) => acc + (cs.value || 0), 0);
   const totalClosingStockOB = relevantClosingStock.reduce((acc, cs) => acc + (cs.opVal || 0), 0);
-  const effectiveStockOB = totalStockOB !== 0 ? totalStockOB : totalClosingStockOB;
+  const effectiveStockOB = relevantClosingStock.length > 0 && totalClosingStockOB !== 0 ? totalClosingStockOB : (totalStockOB !== 0 ? totalStockOB : totalClosingStockOB);
 
   // 1. CASH IN HAND
   const cashTxns = filterBalanceData(filteredData, 'cash');
@@ -71,7 +71,7 @@ export default function CashBankBalances({
   Object.values(bankAccounts).forEach((a) => (totalBank += a.dr - a.cr));
   const bankNames = Object.keys(bankAccounts).sort();
 
-  // 3. STOCK IN HAND
+  // 3. STOCK IN HAND (Available stock is positive, Deficit is negative)
   const stockTxns = filterBalanceData(filteredData, 'stock');
   const stockAccounts = {};
   stockTxns.forEach((r) => {
@@ -94,7 +94,7 @@ export default function CashBankBalances({
 
   let totalStock = 0;
   Object.values(stockAccounts).forEach((a) => (totalStock += a.dr - a.cr));
-  const effectiveStockValue = totalClosingStockValue !== 0 ? totalClosingStockValue : totalStock;
+  const effectiveStockValue = relevantClosingStock.length > 0 ? totalClosingStockValue : totalStock;
   const stockNames = Object.keys(stockAccounts).sort();
 
   return (
