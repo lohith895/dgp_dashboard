@@ -427,10 +427,14 @@ function parseStockSignedNumber(val) {
     // Extract numerical value (stripping units, commas, letters)
     const num = Math.abs(parseFloat(strVal.replace(/[^0-9.]/g, "")) || 0);
 
-    return isNegative ? -num : -num;
+    return isNegative ? -num : num;
 }
 
-/** Parse Closing Stock Item - Stock does NOT have Credit/Debit; Available stock is positive (+), Deficit is negative (-) */
+/** Parse Closing Stock Item - Uses ISDEEMEDPOSITIVE as primary sign source (exactly as Tally exports)
+ *  ISDEEMEDPOSITIVE = "Yes" → Positive stock (asset, available)    → show as +
+ *  ISDEEMEDPOSITIVE = "No"  → Deficit stock (credit, over-issued)  → show as - (Tally shows as `(-)`)
+ *  Falls back to raw value/qty sign if ISDEEMEDPOSITIVE is absent.
+ */
 function parseClosingStockItem(item) {
     const fallbackUnit = tallyCompany && tallyCompany.toUpperCase() !== "CITY POLICE SERVICE STATION" ? tallyCompany : "";
     const unitName = extractUnitName(item, fallbackUnit);
@@ -450,50 +454,119 @@ function parseClosingStockItem(item) {
     const opQtyRaw = item.OPENINGBALANCE ?? item.OPQTY ?? item.OPENINGQTY;
     const opRateRaw = item.OPENINGRATE ?? item.OPRATE;
 
-    // Stock quantities and rates
-    let qty = parseStockSignedNumber(qtyRaw);
-    let rate = Math.abs(parseStockSignedNumber(rateRaw));
-    let rawVal = parseStockSignedNumber(csRaw);
+    // -------------------------------------------------------
+    // SIGN DETERMINATION: Use ISDEEMEDPOSITIVE (Tally's flag)
+    // "Yes" / "1" / "true"  → Positive (available stock, asset/debit balance)
+    // "No"  / "0" / "false" → Negative (deficit, credit balance)
+    // -------------------------------------------------------
+    const deemedRaw = item.ISDEEMEDPOSITIVE ?? item["@_ISDEEMEDPOSITIVE"];
+    const deemedStr = str(deemedRaw).toLowerCase().trim();
 
-    // Stock has no Dr/Cr: If stock is available (>0), it is positive; if deficit (<0), it is negative
-    let val = 0;
-    if (qty < 0) {
-        val = -Math.abs(rawVal !== 0 ? rawVal : Math.round(qty * rate * 100) / 100);
-    } else if (qty > 0) {
-        val = Math.abs(rawVal !== 0 ? rawVal : Math.round(qty * rate * 100) / 100);
+    let isPositive = null; // null = unknown, derive from raw value
+    if (deemedStr === "yes" || deemedStr === "1" || deemedStr === "true") {
+        isPositive = true;   // Tally says: stock available → POSITIVE
+    } else if (deemedStr === "no" || deemedStr === "0" || deemedStr === "false") {
+        isPositive = false;  // Tally says: stock deficit   → NEGATIVE
+    }
+
+    // -------------------------------------------------------
+    // EXTRACT RAW MAGNITUDE (strip commas, letters, spaces)
+    // Handles: "5,000.50", "-5000", "(-)5000 ltr", "(5,000.50)"
+    // -------------------------------------------------------
+    function extractMagnitude(raw) {
+        if (raw === undefined || raw === null) return 0;
+        if (typeof raw === "object") {
+            if (raw["#text"] !== undefined) raw = raw["#text"];
+            else {
+                const first = Object.values(raw).find(v => typeof v === "string" || typeof v === "number");
+                raw = first !== undefined ? first : 0;
+            }
+        }
+        const s = String(raw).trim();
+        if (!s) return 0;
+        // Strip all non-numeric except the first minus sign and decimal
+        const clean = s.replace(/[^0-9.]/g, "");
+        return Math.abs(parseFloat(clean) || 0);
+    }
+
+    // Detect if the raw string itself signals negative (for fallback when ISDEEMEDPOSITIVE is absent)
+    function rawIsNegative(raw) {
+        if (raw === undefined || raw === null) return false;
+        const s = String(raw).trim();
+        return s.startsWith("-") || s.includes("(-)") || (s.includes("(") && s.includes(")"));
+    }
+
+    // -------------------------------------------------------
+    // CLOSING STOCK
+    // -------------------------------------------------------
+    const absQty  = extractMagnitude(qtyRaw);
+    const absVal  = extractMagnitude(csRaw);
+    let   rate    = extractMagnitude(rateRaw);
+
+    // Determine closing sign
+    let closingIsNeg;
+    if (isPositive !== null) {
+        closingIsNeg = !isPositive;
     } else {
-        val = rawVal;
+        // Fallback: use negative signals from raw strings
+        closingIsNeg = rawIsNegative(qtyRaw) || rawIsNegative(csRaw);
+    }
+
+    let qty = closingIsNeg ? -absQty : absQty;
+    let val;
+    if (absVal > 0) {
+        val = closingIsNeg ? -absVal : absVal;
+    } else if (rate > 0 && absQty > 0) {
+        val = closingIsNeg ? -(absQty * rate) : (absQty * rate);
+        val = Math.round(val * 100) / 100;
+    } else {
+        val = 0;
     }
 
     if (rate === 0 && qty !== 0 && val !== 0) {
         rate = Math.round(Math.abs(val / qty) * 100) / 100;
     }
 
-    // Opening Stock: Available (>0) is positive, Deficit (<0) is negative
-    let opQty = parseStockSignedNumber(opQtyRaw);
-    let opRate = Math.abs(parseStockSignedNumber(opRateRaw));
-    let rawOpVal = parseStockSignedNumber(opValRaw);
+    // -------------------------------------------------------
+    // OPENING STOCK (same sign logic)
+    // -------------------------------------------------------
+    const absOpQty  = extractMagnitude(opQtyRaw);
+    const absOpVal  = extractMagnitude(opValRaw);
+    let   opRate    = extractMagnitude(opRateRaw);
 
-    let opVal = 0;
-    if (opQty < 0) {
-        opVal = -Math.abs(rawOpVal !== 0 ? rawOpVal : Math.round(opQty * opRate * 100) / 100);
-    } else if (opQty > 0) {
-        opVal = Math.abs(rawOpVal !== 0 ? rawOpVal : Math.round(opQty * opRate * 100) / 100);
+    // For opening stock, use same deemed-positive flag (Tally reuses it at item level)
+    let openingIsNeg;
+    if (isPositive !== null) {
+        // Opening sign matches closing sign (same item/same balance type)
+        openingIsNeg = !isPositive;
     } else {
-        opVal = rawOpVal;
+        openingIsNeg = rawIsNegative(opQtyRaw) || rawIsNegative(opValRaw);
+    }
+
+    let opQty = openingIsNeg ? -absOpQty : absOpQty;
+    let opVal;
+    if (absOpVal > 0) {
+        opVal = openingIsNeg ? -absOpVal : absOpVal;
+    } else if (opRate > 0 && absOpQty > 0) {
+        opVal = openingIsNeg ? -(absOpQty * opRate) : (absOpQty * opRate);
+        opVal = Math.round(opVal * 100) / 100;
+    } else {
+        opVal = 0;
     }
 
     if (opRate === 0 && opQty !== 0 && opVal !== 0) {
         opRate = Math.round(Math.abs(opVal / opQty) * 100) / 100;
     }
 
+    // If closing is all zero but opening exists, use opening as closing (no movement)
     if (val === 0 && qty === 0 && (opVal !== 0 || opQty !== 0)) {
-        val = opVal;
-        qty = opQty;
+        val  = opVal;
+        qty  = opQty;
         rate = opRate;
     }
 
-    let uom = String(str(qtyRaw) || str(opQtyRaw) || "").replace(/[0-9.\-\s,]/g, "") || str(item.BASEUNITS || item.UOM || item.STOCKUNIT) || "";
+    // Extract unit of measure
+    let uom = String(str(qtyRaw) || str(opQtyRaw) || "").replace(/[0-9.\-\s,\(\)]/g, "") || str(item.BASEUNITS || item.UOM || item.STOCKUNIT) || "";
     uom = uom.replace(/\bquantity\b/gi, "").replace(/\bqty\b/gi, "").replace(/^[,\s•-]+|[,\s•-]+$/g, "").trim();
 
     return {
