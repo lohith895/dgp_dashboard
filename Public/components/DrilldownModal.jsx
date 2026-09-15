@@ -402,7 +402,7 @@ export default function DrilldownModal({
         if (!unitsMap[uKey]) unitsMap[uKey] = { dr: 0, cr: 0, obDr: 0, obCr: 0, accts: new Set() };
         unitsMap[uKey].dr += r.dr;
         unitsMap[uKey].cr += r.cr;
-        unitsMap[uKey].accts.add(r.lg || 'Unspecified');
+        unitsMap[uKey].accts.add(r.lg || r.sh || 'General Ledger');
       });
 
       typeOBs.forEach((ob) => {
@@ -410,7 +410,7 @@ export default function DrilldownModal({
         if (!unitsMap[uKey]) unitsMap[uKey] = { dr: 0, cr: 0, obDr: 0, obCr: 0, accts: new Set() };
         unitsMap[uKey].obDr += ob.obDr || 0;
         unitsMap[uKey].obCr += ob.obCr || 0;
-        unitsMap[uKey].accts.add(ob.lg || 'Opening Stock');
+        unitsMap[uKey].accts.add(ob.lg || ob.sh || 'General Ledger');
       });
 
       if (balType === 'stock' && Array.isArray(closingStock)) {
@@ -523,15 +523,15 @@ export default function DrilldownModal({
         if (!assetsMap[aKey]) assetsMap[aKey] = { dr: 0, cr: 0, obDr: 0, obCr: 0, accts: new Set() };
         assetsMap[aKey].dr += r.dr;
         assetsMap[aKey].cr += r.cr;
-        assetsMap[aKey].accts.add(r.lg || 'Unspecified');
+        assetsMap[aKey].accts.add(r.lg || r.sh || 'General Ledger');
       });
 
       typeOBs.forEach((ob) => {
-        const aKey = ob.as || 'General';
+        const aKey = ob.as || ob.at || 'General';
         if (!assetsMap[aKey]) assetsMap[aKey] = { dr: 0, cr: 0, obDr: 0, obCr: 0, accts: new Set() };
         assetsMap[aKey].obDr += ob.obDr || 0;
         assetsMap[aKey].obCr += ob.obCr || 0;
-        assetsMap[aKey].accts.add(ob.lg || 'Opening Stock');
+        assetsMap[aKey].accts.add(ob.lg || ob.sh || 'General Ledger');
       });
 
       if (balType === 'stock' && Array.isArray(closingStock)) {
@@ -643,16 +643,16 @@ export default function DrilldownModal({
 
       const acctMap = {};
       relevantData.forEach((r) => {
-        const lgKey = r.lg || 'Unspecified Account';
+        const lgKey = r.lg || r.sh || 'General Ledger';
         if (!acctMap[lgKey]) acctMap[lgKey] = { dr: 0, cr: 0, obDr: 0, obCr: 0, count: 0 };
         acctMap[lgKey].dr += r.dr;
         acctMap[lgKey].cr += r.cr;
         acctMap[lgKey].count++;
       });
 
-      const typeOBs = getBalTypeOB(balType).filter((ob) => (ob.u || 'Unassigned Unit') === unit);
+      const typeOBs = getBalTypeOB(balType).filter((ob) => (ob.u || 'Unassigned Unit') === unit && ((ob.as || ob.at || 'General') === asset || !ob.as || asset === 'General'));
       typeOBs.forEach((ob) => {
-        const lgKey = ob.lg || 'Unspecified Account';
+        const lgKey = ob.lg || ob.sh || 'General Ledger';
         if (!acctMap[lgKey]) acctMap[lgKey] = { dr: 0, cr: 0, obDr: 0, obCr: 0, count: 0 };
         acctMap[lgKey].obDr += ob.obDr || 0;
         acctMap[lgKey].obCr += ob.obCr || 0;
@@ -1229,7 +1229,7 @@ export default function DrilldownModal({
 
     // Level 3: Accounts List under Unit + Asset
     if (type === 'unitAccounts') {
-      const uData = data.filter((r) => r.u === unit && (r.as || r.at || 'General') === asset);
+      const uData = data.filter((r) => (r.u || 'Unassigned Unit') === unit && (r.as || r.at || 'General') === asset);
       const rType = reportType || 'profit';
 
       let cats = [];
@@ -1240,17 +1240,17 @@ export default function DrilldownModal({
       const catData = uData.filter((r) => cats.includes(r.cat));
       const groups = {};
       catData.forEach((r) => {
-        const key = r.lg || 'Unspecified';
-        if (!groups[key]) groups[key] = { dr: 0, cr: 0, obDr: 0, obCr: 0, sh: r.sh, cat: r.cat };
+        const key = r.lg || r.sh || 'General Ledger';
+        if (!groups[key]) groups[key] = { dr: 0, cr: 0, obDr: 0, obCr: 0, sh: r.sh || 'General', cat: r.cat };
         groups[key].dr += r.dr;
         groups[key].cr += r.cr;
       });
 
       const effOB = getEffectiveOB ? getEffectiveOB() : [];
-      const unitAssetOB = effOB.filter((ob) => ob.u === unit && cats.includes(ob.cat) && (!ob.as || (ob.as || 'General') === asset));
+      const unitAssetOB = effOB.filter((ob) => (ob.u || 'Unassigned Unit') === unit && cats.includes(ob.cat) && (!ob.as || (ob.as || 'General') === asset || asset === 'General'));
       unitAssetOB.forEach((ob) => {
-        const key = ob.lg || 'Unspecified';
-        if (!groups[key]) groups[key] = { dr: 0, cr: 0, obDr: 0, obCr: 0, sh: ob.sh, cat: ob.cat };
+        const key = ob.lg || ob.sh || 'General Ledger';
+        if (!groups[key]) groups[key] = { dr: 0, cr: 0, obDr: 0, obCr: 0, sh: ob.sh || 'General', cat: ob.cat };
         groups[key].obDr += ob.obDr || 0;
         groups[key].obCr += ob.obCr || 0;
       });
@@ -1472,16 +1472,16 @@ export default function DrilldownModal({
 
       const groups = {};
       catData.forEach((r) => {
-        const key = r.lg || r.sh || 'Unspecified';
-        const shName = r.sh || 'Other';
+        const key = r.lg || r.sh || 'General Ledger';
+        const shName = r.sh || 'General';
         if (!groups[key]) groups[key] = { name: key, dr: 0, cr: 0, sh: shName, lg: r.lg || key, cat: r.cat };
         groups[key].dr += r.dr || 0;
         groups[key].cr += r.cr || 0;
       });
 
       catOB.forEach((ob) => {
-        const key = ob.lg || ob.sh || 'Unspecified';
-        const shName = ob.sh || 'Other';
+        const key = ob.lg || ob.sh || 'General Ledger';
+        const shName = ob.sh || 'General';
         if (!groups[key]) groups[key] = { name: key, dr: 0, cr: 0, sh: shName, lg: ob.lg || key, cat: ob.cat };
         groups[key].dr += ob.obDr || 0;
         groups[key].cr += ob.obCr || 0;
@@ -1979,9 +1979,9 @@ export default function DrilldownModal({
       const subHeadGroups = {};
 
       catData.forEach((r) => {
-        const sh = r.sh || 'Other';
+        const sh = r.sh || 'General';
         if (!subHeadGroups[sh]) subHeadGroups[sh] = {};
-        const lg = r.lg || 'Unspecified';
+        const lg = r.lg || r.sh || 'General Ledger';
         if (!subHeadGroups[sh][lg]) subHeadGroups[sh][lg] = { debit: 0, credit: 0, count: 0, obDr: 0, obCr: 0 };
         subHeadGroups[sh][lg].debit += r.dr || 0;
         subHeadGroups[sh][lg].credit += r.cr || 0;
@@ -1991,8 +1991,8 @@ export default function DrilldownModal({
       const effOBAccts = getEffectiveOB ? getEffectiveOB() : [];
       effOBAccts.forEach((ob) => {
         if (!matchCat(ob)) return;
-        const sh = ob.sh || 'Other';
-        const lg = ob.lg || 'Unspecified';
+        const sh = ob.sh || 'General';
+        const lg = ob.lg || ob.sh || 'General Ledger';
         if (!subHeadGroups[sh]) subHeadGroups[sh] = {};
         if (!subHeadGroups[sh][lg]) subHeadGroups[sh][lg] = { debit: 0, credit: 0, count: 0, obDr: 0, obCr: 0 };
         subHeadGroups[sh][lg].obDr += ob.obDr || 0;
@@ -2110,13 +2110,13 @@ export default function DrilldownModal({
     }
 
     if (type === 'transactions') {
-      const rawTxns = data.filter((r) => r.cat === category && r.sh === subHead && r.lg === ledger);
+      const rawTxns = data.filter((r) => r.cat === category && (r.sh === subHead || !subHead || subHead === 'General') && (r.lg === ledger || r.sh === ledger));
       const txns = applySort(rawTxns, 'd', true, ['dr', 'cr'], ['d']);
 
       let obAmount = 0;
       const effOBTxn = getEffectiveOB ? getEffectiveOB() : [];
       effOBTxn.forEach((ob) => {
-        if (ob.cat === category && ob.sh === subHead && ob.lg === ledger) {
+        if (ob.cat === category && (ob.sh === subHead || !subHead || subHead === 'General') && (ob.lg === ledger || ob.sh === ledger)) {
           obAmount += (ob.obDr || 0) - (ob.obCr || 0);
         }
       });

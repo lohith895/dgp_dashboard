@@ -218,10 +218,13 @@ function TallyDashboard() {
     let effOB = openingBalances.map((ob) => ({
       ...ob,
       obDr: ob.obDr || 0,
-      obCr: ob.obCr || 0
+      obCr: ob.obCr || 0,
+      mh: ob.mh || 'Current Assets',
+      sh: ob.sh || 'General',
+      lg: ob.lg || 'General Ledger'
     }));
 
-    if (filterUnit !== 'All') effOB = effOB.filter((ob) => ob.u === filterUnit);
+    if (filterUnit !== 'All') effOB = effOB.filter((ob) => !ob.u || ob.u === filterUnit);
     if (filterActivity !== 'All') effOB = effOB.filter((ob) => !ob.as || ob.as === filterActivity);
 
     if (!filterFrom) return effOB;
@@ -234,25 +237,29 @@ function TallyDashboard() {
 
     const preMap = {};
     preDateTxns.forEach((r) => {
-      const key = r.u + '|' + r.cat + '|' + r.sh + '|' + r.lg;
-      if (!preMap[key]) preMap[key] = { dr: 0, cr: 0, u: r.u, cat: r.cat, sh: r.sh, lg: r.lg, as: r.as || '' };
+      const u = r.u || '';
+      const cat = r.cat || '';
+      const sh = r.sh || 'General';
+      const lg = r.lg || 'General Ledger';
+      const key = `${u}|${cat}|${sh}|${lg}`;
+      if (!preMap[key]) preMap[key] = { dr: 0, cr: 0, u: r.u, cat: r.cat, mh: r.mh || 'Current Assets', sh, lg, as: r.as || '' };
       preMap[key].dr += r.dr;
       preMap[key].cr += r.cr;
     });
 
     const obMap = {};
     effOB.forEach((ob, i) => {
-      const key = ob.u + '|' + ob.cat + '|' + ob.sh + '|' + ob.lg;
+      const key = `${ob.u || ''}|${ob.cat || ''}|${ob.sh || 'General'}|${ob.lg || 'General Ledger'}`;
       obMap[key] = i;
     });
 
     Object.values(preMap).forEach((pre) => {
-      const key = pre.u + '|' + pre.cat + '|' + pre.sh + '|' + pre.lg;
+      const key = `${pre.u || ''}|${pre.cat || ''}|${pre.sh || 'General'}|${pre.lg || 'General Ledger'}`;
       if (obMap[key] !== undefined) {
         effOB[obMap[key]].obDr += pre.dr;
         effOB[obMap[key]].obCr += pre.cr;
       } else {
-        effOB.push({ u: pre.u, as: pre.as, mh: '', sh: pre.sh, lg: pre.lg, obDr: pre.dr, obCr: pre.cr, cat: pre.cat });
+        effOB.push({ u: pre.u, as: pre.as, mh: pre.mh || 'Current Assets', sh: pre.sh || 'General', lg: pre.lg || 'General Ledger', obDr: pre.dr, obCr: pre.cr, cat: pre.cat });
       }
     });
 
@@ -366,22 +373,48 @@ function TallyDashboard() {
     (balType) => {
       const effOB = getEffectiveOB();
       if (balType === 'cash') {
-        return effOB.filter((ob) => cashSubHeads.includes(ob.sh) || (ob.mh && ob.mh.toLowerCase() === 'cash-in-hand'));
+        return effOB.filter((ob) => {
+          const sh = (ob.sh || '').toLowerCase();
+          const mh = (ob.mh || '').toLowerCase();
+          const lg = (ob.lg || '').toLowerCase();
+          return (
+            cashSubHeads.includes(ob.sh) ||
+            sh.includes('cash') ||
+            mh.includes('cash') ||
+            lg.includes('cash') ||
+            (ob.cat === 'Current Assets' && sh.includes('cash'))
+          );
+        });
       }
       if (balType === 'bank') {
-        return effOB.filter(
-          (ob) =>
+        return effOB.filter((ob) => {
+          const sh = (ob.sh || '').toLowerCase();
+          const mh = (ob.mh || '').toLowerCase();
+          const lg = (ob.lg || '').toLowerCase();
+          return (
             bankLedgers.includes(ob.lg) ||
-            (ob.sh && ob.sh.toLowerCase().includes('bank')) ||
-            (ob.mh && ob.mh.toLowerCase() === 'bank accounts')
-        );
+            sh.includes('bank') ||
+            mh.includes('bank') ||
+            lg.includes('bank') ||
+            ['sbi', 'icici', 'hdfc', 'axis', 'pnb', 'canara', 'bob'].some(b => lg.includes(b))
+          );
+        });
       }
       if (balType === 'stock') {
-        return effOB.filter(
-          (ob) =>
-            (ob.mh && (ob.mh.toLowerCase().includes('stock') || ob.mh.toLowerCase().includes('inventory'))) ||
-            (ob.sh && (ob.sh.toLowerCase().includes('stock') || ob.sh.toLowerCase().includes('inventory')))
-        );
+        return effOB.filter((ob) => {
+          const sh = (ob.sh || '').toLowerCase();
+          const mh = (ob.mh || '').toLowerCase();
+          const lg = (ob.lg || '').toLowerCase();
+          return (
+            mh.includes('stock') ||
+            sh.includes('stock') ||
+            lg.includes('stock') ||
+            mh.includes('inventory') ||
+            sh.includes('inventory') ||
+            lg.includes('inventory') ||
+            ['diesel', 'petrol', 'hsd', 'ms', 'speed'].some(s => lg.includes(s))
+          );
+        });
       }
       return [];
     },

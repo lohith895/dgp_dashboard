@@ -96,8 +96,13 @@ app.use(express.static(path.join(__dirname, "Public"), {
     }
 }));
 
-// ===== XML PARSER (same simple config as your working version) =====
-const parser = new XMLParser();
+// ===== XML PARSER (Configured to preserve attributes like NAME="...") =====
+const parser = new XMLParser({
+    ignoreAttributes: false,
+    attributeNamePrefix: "@_",
+    parseAttributeValue: false,
+    trimValues: true
+});
 
 // ===== CACHED DATA =====
 let cachedData = null;
@@ -134,33 +139,171 @@ function findCollectionItems(data, primaryKeys = []) {
     return [];
 }
 
-/** Parse Opening Balance numeric / Dr / Cr value */
-function parseOpeningBalanceValue(obRaw) {
-    if (obRaw === undefined || obRaw === null || obRaw === "") return { obDr: 0, obCr: 0 };
+/** Extract ledger name from any Tally XML representation */
+function extractLedgerName(item) {
+    if (!item) return "";
+    if (typeof item === "string") return item.trim();
+
+    // 1. Direct string fields
+    if (typeof item.NAME === "string" && item.NAME.trim()) return item.NAME.trim();
+    if (typeof item["@_NAME"] === "string" && item["@_NAME"].trim()) return item["@_NAME"].trim();
+    if (typeof item.LEDGERNAME === "string" && item.LEDGERNAME.trim()) return item.LEDGERNAME.trim();
+    if (typeof item.LEDGER === "string" && item.LEDGER.trim()) return item.LEDGER.trim();
+    if (typeof item.PARTYNAME === "string" && item.PARTYNAME.trim()) return item.PARTYNAME.trim();
+    if (typeof item.PARTYLEDGERNAME === "string" && item.PARTYLEDGERNAME.trim()) return item.PARTYLEDGERNAME.trim();
+    if (typeof item.ACCNAME === "string" && item.ACCNAME.trim()) return item.ACCNAME.trim();
+    if (typeof item.STOCKITEMNAME === "string" && item.STOCKITEMNAME.trim()) return item.STOCKITEMNAME.trim();
+    if (typeof item.STOCKITEM === "string" && item.STOCKITEM.trim()) return item.STOCKITEM.trim();
+    if (typeof item.ITEM === "string" && item.ITEM.trim()) return item.ITEM.trim();
+
+    // 2. Case-insensitive attribute/field search
+    for (const [k, v] of Object.entries(item)) {
+        const lowerK = k.toLowerCase();
+        if (lowerK === "@_name" || lowerK === "name" || lowerK === "@_ledgername" || lowerK === "@_partyname") {
+            if (typeof v === "string" && v.trim()) return v.trim();
+        }
+    }
+
+    // 3. Nested LANGUAGENAME.LIST / NAME.LIST (Tally native XML structure)
+    const langList = item["LANGUAGENAME.LIST"] || item.LANGUAGENAME;
+    if (langList) {
+        const langObj = Array.isArray(langList) ? langList[0] : langList;
+        const nameList = langObj?.["NAME.LIST"] || langObj?.NAME || langObj?.NAMELIST;
+        if (typeof nameList === "string" && nameList.trim()) return nameList.trim();
+        if (Array.isArray(nameList) && nameList.length > 0) {
+            const first = nameList[0];
+            if (typeof first === "string" && first.trim()) return first.trim();
+            if (first && typeof first === "object") {
+                const inner = first["NAME.LIST_ITEM"] || first.NAME || first["#text"] || Object.values(first)[0];
+                if (typeof inner === "string" && inner.trim()) return inner.trim();
+            }
+        }
+        if (nameList && typeof nameList === "object") {
+            const inner = nameList["NAME.LIST_ITEM"] || nameList.NAME || nameList["#text"] || Object.values(nameList)[0];
+            if (typeof inner === "string" && inner.trim()) return inner.trim();
+        }
+    }
+
+    // 4. Text node inside NAME object
+    if (item.NAME && typeof item.NAME === "object") {
+        if (typeof item.NAME["#text"] === "string") return item.NAME["#text"].trim();
+        const firstVal = Object.values(item.NAME).find(v => typeof v === "string" && v.trim());
+        if (firstVal) return firstVal.trim();
+    }
+
+    return "";
+}
+
+/** Extract ledger group / sub head */
+function extractLedgerGroup(item, fallback = "General") {
+    if (!item) return fallback;
+    if (typeof item.LEDGERGROUP === "string" && item.LEDGERGROUP.trim()) return item.LEDGERGROUP.trim();
+    if (typeof item["@_LEDGERGROUP"] === "string" && item["@_LEDGERGROUP"].trim()) return item["@_LEDGERGROUP"].trim();
+    if (typeof item.PARENT === "string" && item.PARENT.trim()) return item.PARENT.trim();
+    if (typeof item["@_PARENT"] === "string" && item["@_PARENT"].trim()) return item["@_PARENT"].trim();
+    if (typeof item.SUBGROUP === "string" && item.SUBGROUP.trim()) return item.SUBGROUP.trim();
+    if (typeof item.SUBHEAD === "string" && item.SUBHEAD.trim()) return item.SUBHEAD.trim();
+    if (typeof item.GROUP === "string" && item.GROUP.trim()) return item.GROUP.trim();
+    if (typeof item.STOCKGROUP === "string" && item.STOCKGROUP.trim()) return item.STOCKGROUP.trim();
+    if (typeof item.MAINGROUP === "string" && item.MAINGROUP.trim()) return item.MAINGROUP.trim();
+    return fallback;
+}
+
+/** Extract main group / category */
+function extractMainGroup(item, fallback = "Current Assets") {
+    if (!item) return fallback;
+    if (typeof item.MAINGROUP === "string" && item.MAINGROUP.trim()) return item.MAINGROUP.trim();
+    if (typeof item["@_MAINGROUP"] === "string" && item["@_MAINGROUP"].trim()) return item["@_MAINGROUP"].trim();
+    if (typeof item.MAINHEAD === "string" && item.MAINHEAD.trim()) return item.MAINHEAD.trim();
+    if (typeof item.PARENTGROUP === "string" && item.PARENTGROUP.trim()) return item.PARENTGROUP.trim();
+    if (typeof item.CATEGORY === "string" && item.CATEGORY.trim()) return item.CATEGORY.trim();
+    if (typeof item.PARENT === "string" && item.PARENT.trim()) return item.PARENT.trim();
+    if (typeof item.LEDGERGROUP === "string" && item.LEDGERGROUP.trim()) return item.LEDGERGROUP.trim();
+    return fallback;
+}
+
+/** Extract unit name */
+function extractUnitName(item) {
+    if (!item) return "";
+    if (typeof item.UNITNAME === "string" && item.UNITNAME.trim()) return item.UNITNAME.trim();
+    if (typeof item["@_UNITNAME"] === "string" && item["@_UNITNAME"].trim()) return item["@_UNITNAME"].trim();
+    if (typeof item.DGPUNITNAME === "string" && item.DGPUNITNAME.trim()) return item.DGPUNITNAME.trim();
+    if (typeof item.UNIT === "string" && item.UNIT.trim()) return item.UNIT.trim();
+    return "";
+}
+
+/** Extract company name */
+function extractCompanyName(item) {
+    if (!item) return "";
+    if (typeof item.CMPNAME === "string" && item.CMPNAME.trim()) return item.CMPNAME.trim();
+    if (typeof item.COMPANYNAME === "string" && item.COMPANYNAME.trim()) return item.COMPANYNAME.trim();
+    if (typeof item["@_CMPNAME"] === "string" && item["@_CMPNAME"].trim()) return item["@_CMPNAME"].trim();
+    if (typeof item["@_COMPANYNAME"] === "string" && item["@_COMPANYNAME"].trim()) return item["@_COMPANYNAME"].trim();
+    if (typeof item.COMPANY === "string" && item.COMPANY.trim()) return item.COMPANY.trim();
+    return "";
+}
+
+/** 
+ * Parse Opening Balance:
+ * - Debit  = POSITIVE (+) -> obDr > 0, obCr = 0, amount = +val
+ * - Credit = NEGATIVE (-) -> obDr = 0, obCr > 0, amount = -val
+ */
+function parseOpeningBalanceValue(obRaw, isDeemedPos = null) {
+    if (obRaw === undefined || obRaw === null || obRaw === "") {
+        return { obDr: 0, obCr: 0, amount: 0, isDebit: true, balanceType: "Debit" };
+    }
+
     const strVal = String(obRaw).trim();
     const cleanNum = parseFloat(strVal.replace(/[^0-9.\-]/g, "")) || 0;
-    if (cleanNum === 0) return { obDr: 0, obCr: 0 };
+    if (cleanNum === 0) {
+        return { obDr: 0, obCr: 0, amount: 0, isDebit: true, balanceType: "Debit" };
+    }
 
     const lower = strVal.toLowerCase();
-    if (lower.includes("cr") || cleanNum < 0) {
-        return { obDr: 0, obCr: Math.abs(cleanNum) };
+    const val = Math.abs(cleanNum);
+
+    // Explicit Credit indicator, negative number, or IsDeemedPositive === "No"
+    if (lower.includes("cr") || cleanNum < 0 || isDeemedPos === "No") {
+        return {
+            obDr: 0,
+            obCr: val,
+            amount: -val,          // Credit is NEGATIVE (-)
+            isDebit: false,
+            balanceType: "Credit"
+        };
     }
-    if (lower.includes("dr") || cleanNum > 0) {
-        return { obDr: Math.abs(cleanNum), obCr: 0 };
+
+    // Explicit Debit indicator, positive number, or IsDeemedPositive === "Yes"
+    if (lower.includes("dr") || cleanNum > 0 || isDeemedPos === "Yes") {
+        return {
+            obDr: val,             // Debit is POSITIVE (+)
+            obCr: 0,
+            amount: val,           // Positive amount
+            isDebit: true,
+            balanceType: "Debit"
+        };
     }
-    return { obDr: Math.abs(cleanNum), obCr: 0 };
+
+    // Default positive debit
+    return {
+        obDr: val,
+        obCr: 0,
+        amount: val,
+        isDebit: true,
+        balanceType: "Debit"
+    };
 }
 
 /** Parse Closing Stock Item */
 function parseClosingStockItem(item) {
-    const unitName = str(item.UNITNAME);
-    const companyName = str(item.CMPNAME || item.COMPANYNAME);
-    const assetType = str(item.ASSETTYPE);
-    const assetSubType = str(item.ASSETSUBTYPE);
-    const assetLocation = str(item.ASSETLOCATION);
-    const stockGroup = str(item.STOCKGROUP || item.PARENT || item.SUBGROUP || item.GROUP || "Stock");
-    const mainGroup = str(item.MAINGROUP || item.MAINHEAD || "Stock-in-Hand");
-    const itemName = str(item.NAME || item.STOCKITEMNAME || item.STOCKITEM || item.ITEM);
+    const unitName = extractUnitName(item);
+    const companyName = extractCompanyName(item);
+    const assetType = str(item.ASSETTYPE || item["@_ASSETTYPE"] || item.DGPASSETTYPE);
+    const assetSubType = str(item.ASSETSUBTYPE || item["@_ASSETSUBTYPE"] || item.DGPASSETSUBTYPE);
+    const assetLocation = str(item.ASSETLOCATION || item["@_ASSETLOCATION"] || item.DGPASSETLOCATION);
+    const stockGroup = extractLedgerGroup(item, "Stock");
+    const mainGroup = extractMainGroup(item, "Stock-in-Hand");
+    const itemName = extractLedgerName(item) || "Stock Item";
 
     const csRaw = item.CLOSINGVALUE || item.AMOUNT || item.VALUE || item.CLOSINGSTOCK || item.BALANCE;
     const qtyRaw = item.CLOSINGBALANCE || item.CLOSINGQTY || item.STOCKQTY || item.QTY || item.ACTUALQTY;
@@ -255,17 +398,17 @@ async function fetchFromTally(triggerSource = "periodic") {
                 "LEDGER.LIST"
             ]);
             for (const item of obItems) {
-                const uName = str(item.UNITNAME);
-                const cName = str(item.CMPNAME || item.COMPANYNAME);
-                const aType = str(item.ASSETTYPE);
-                const aSubType = str(item.ASSETSUBTYPE);
-                const aLoc = str(item.ASSETLOCATION);
-                const mGroup = str(item.MAINGROUP || item.MAINHEAD || "Current Assets");
-                const lGroup = str(item.LEDGERGROUP || item.PARENT || item.SUBGROUP || item.GROUP || "General");
-                const lName = str(item.NAME || item.LEDGERNAME || item.LEDGER);
+                const uName = extractUnitName(item);
+                const cName = extractCompanyName(item);
+                const aType = str(item.ASSETTYPE || item["@_ASSETTYPE"] || item.DGPASSETTYPE);
+                const aSubType = str(item.ASSETSUBTYPE || item["@_ASSETSUBTYPE"] || item.DGPASSETSUBTYPE);
+                const aLoc = str(item.ASSETLOCATION || item["@_ASSETLOCATION"] || item.DGPASSETLOCATION);
+                const mGroup = extractMainGroup(item, "Current Assets");
+                const lGroup = extractLedgerGroup(item, "General");
+                const lName = extractLedgerName(item) || lGroup || "General Ledger";
                 const obRaw = item.OPENINGBALANCE !== undefined ? item.OPENINGBALANCE : item.AMOUNT;
 
-                const { obDr, obCr } = parseOpeningBalanceValue(obRaw);
+                const { obDr, obCr, amount, isDebit, balanceType } = parseOpeningBalanceValue(obRaw, str(item.ISDEEMEDPOSITIVE || item["@_ISDEEMEDPOSITIVE"]));
                 if (obDr > 0 || obCr > 0) {
                     const cat = classifyMainHead(mGroup, lGroup, lName);
                     const obKey = `${uName}::${cat}::${lGroup}::${lName}`;
@@ -280,10 +423,20 @@ async function fetchFromTally(triggerSource = "periodic") {
                         as: aSubType,
                         l: aLoc,
                         obDr: obDr,
-                        obCr: obCr
+                        obCr: obCr,
+                        amount: amount,              // Positive for Debit (+), Negative for Credit (-)
+                        isDebit: isDebit,
+                        balanceType: balanceType     // "Debit" or "Credit"
                     });
                     if (uName && uName.toUpperCase() !== "CITY POLICE SERVICE STATION") {
                         units.add(uName);
+                    }
+                    const lgLower = lName.toLowerCase();
+                    if (["bank", "sbi", "icici", "hdfc", "axis", "pnb", "canara", "bob"].some(b => lgLower.includes(b)) || lGroup.toLowerCase().includes("bank")) {
+                        bankLedgers.add(lName);
+                    }
+                    if (["cash", "petty cash", "cash in hand", "cash-in-hand"].some(c => lgLower.includes(c)) || lGroup.toLowerCase().includes("cash")) {
+                        cashSubHeads.add(lGroup || "Cash-in-Hand");
                     }
                 }
             }
@@ -353,20 +506,20 @@ async function fetchFromTally(triggerSource = "periodic") {
                 console.log(`  ✓ Received ${entries.length} daybook ledger entries from Tally`);
 
                 for (const entry of entries) {
-                    const unitName = str(entry.UNITNAME);
-                    const companyName = str(entry.CMPNAME);
-                    const assetType = str(entry.ASSETTYPE);
-                    const assetSubType = str(entry.ASSETSUBTYPE);
-                    const assetLocation = str(entry.ASSETLOCATION);
-                    const dateRaw = str(entry.DATE);
-                    const mainGroup = str(entry.MAINGROUP);
-                    const ledgerGroup = str(entry.LEDGERGROUP);
-                    const ledgerName = str(entry.LEDGERNAME);
-                    const vchType = str(entry.VOUCHERTYPENAME);
-                    const vchNo = str(entry.VOUCHERNUMBER);
-                    const narration = str(entry.NARRATION);
-                    const amount = parseFloat(entry.AMOUNT) || 0;
-                    const isDeemedPositive = str(entry.ISDEEMEDPOSITIVE);
+                    const unitName = extractUnitName(entry);
+                    const companyName = extractCompanyName(entry);
+                    const assetType = str(entry.ASSETTYPE || entry["@_ASSETTYPE"] || entry.DGPASSETTYPE);
+                    const assetSubType = str(entry.ASSETSUBTYPE || entry["@_ASSETSUBTYPE"] || entry.DGPASSETSUBTYPE);
+                    const assetLocation = str(entry.ASSETLOCATION || entry["@_ASSETLOCATION"] || entry.DGPASSETLOCATION);
+                    const dateRaw = str(entry.DATE || entry["@_DATE"]);
+                    const mainGroup = extractMainGroup(entry, "Current Assets");
+                    const ledgerGroup = extractLedgerGroup(entry, "General");
+                    const ledgerName = extractLedgerName(entry) || ledgerGroup || "General Ledger";
+                    const vchType = str(entry.VOUCHERTYPENAME || entry["@_VOUCHERTYPENAME"] || entry.VCHTYPE);
+                    const vchNo = str(entry.VOUCHERNUMBER || entry["@_VOUCHERNUMBER"] || entry.VCHNO);
+                    const narration = str(entry.NARRATION || entry.NARRATIONS);
+                    const amount = parseFloat(entry.AMOUNT || entry["@_AMOUNT"]) || 0;
+                    const isDeemedPositive = str(entry.ISDEEMEDPOSITIVE || entry["@_ISDEEMEDPOSITIVE"]);
 
                     const dateFormatted = parseTallyDate(dateRaw);
                     let dr = 0, cr = 0;
@@ -398,7 +551,10 @@ async function fetchFromTally(triggerSource = "periodic") {
 
                     // Fallback OB extraction from daybook if dedicated OB collection was empty
                     if (openingBalancesMap.size === 0 && (isOpeningVoucher || entry.OPENINGBALANCE !== undefined)) {
-                        const { obDr: parsedObDr, obCr: parsedObCr } = parseOpeningBalanceValue(entry.OPENINGBALANCE || (isOpeningVoucher ? (dr > 0 ? dr : -cr) : 0));
+                        const { obDr: parsedObDr, obCr: parsedObCr, amount: parsedAmount, isDebit: parsedIsDebit, balanceType: parsedBalType } = parseOpeningBalanceValue(
+                            entry.OPENINGBALANCE || (isOpeningVoucher ? (dr > 0 ? dr : -cr) : 0),
+                            isDeemedPositive
+                        );
                         if (parsedObDr > 0 || parsedObCr > 0) {
                             const obKey = `${unitName}::${cat}::${ledgerGroup}::${ledgerName}`;
                             openingBalancesMap.set(obKey, {
@@ -410,7 +566,10 @@ async function fetchFromTally(triggerSource = "periodic") {
                                 lg: ledgerName,
                                 as: assetSubType,
                                 obDr: parsedObDr,
-                                obCr: parsedObCr
+                                obCr: parsedObCr,
+                                amount: parsedAmount,        // Positive for Debit (+), Negative for Credit (-)
+                                isDebit: parsedIsDebit,
+                                balanceType: parsedBalType   // "Debit" or "Credit"
                             });
                         }
                     }
