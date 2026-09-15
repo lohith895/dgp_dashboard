@@ -69,15 +69,23 @@ function TallyDashboard() {
 
   // Derived lists for dropdowns
   const units = useMemo(() => {
-    return [...new Set(rawData.map((r) => r.u))].filter(Boolean).sort();
-  }, [rawData]);
+    const unitSet = new Set();
+    (rawData || []).forEach(r => { if (r.u && String(r.u).trim().toUpperCase() !== "CITY POLICE SERVICE STATION") unitSet.add(String(r.u).trim()); });
+    (openingBalances || []).forEach(ob => { if (ob.u && String(ob.u).trim().toUpperCase() !== "CITY POLICE SERVICE STATION") unitSet.add(String(ob.u).trim()); });
+    (closingStock || []).forEach(cs => { if (cs.u && String(cs.u).trim().toUpperCase() !== "CITY POLICE SERVICE STATION") unitSet.add(String(cs.u).trim()); });
+    return [...unitSet].sort();
+  }, [rawData, openingBalances, closingStock]);
 
   const activities = useMemo(() => {
-    if (filterUnit === 'All') {
-      return [...new Set(rawData.map((r) => r.as))].filter(Boolean).sort();
-    }
-    return [...new Set(rawData.filter((r) => r.u === filterUnit).map((r) => r.as))].filter(Boolean).sort();
-  }, [rawData, filterUnit]);
+    const actSet = new Set();
+    const sourceRows = filterUnit === 'All' ? (rawData || []) : (rawData || []).filter((r) => String(r.u || '').trim().toLowerCase() === filterUnit.trim().toLowerCase());
+    sourceRows.forEach(r => { if (r.as) actSet.add(r.as); });
+    const sourceOB = filterUnit === 'All' ? (openingBalances || []) : (openingBalances || []).filter((ob) => String(ob.u || '').trim().toLowerCase() === filterUnit.trim().toLowerCase());
+    sourceOB.forEach(ob => { if (ob.as) actSet.add(ob.as); });
+    const sourceCS = filterUnit === 'All' ? (closingStock || []) : (closingStock || []).filter((cs) => String(cs.u || '').trim().toLowerCase() === filterUnit.trim().toLowerCase());
+    sourceCS.forEach(cs => { if (cs.as || cs.at) actSet.add(cs.as || cs.at); });
+    return [...actSet].sort();
+  }, [rawData, openingBalances, closingStock, filterUnit]);
 
   // Set initial unit comparison options when units load
   useEffect(() => {
@@ -151,8 +159,9 @@ function TallyDashboard() {
       if (status.modTime !== lastModTime || rawData.length === 0) {
         setTallyStatusText('Updating data...');
         const liveData = await fetchLiveData();
-        if (liveData && Array.isArray(liveData.rows) && liveData.rows.length > 0) {
-          setRawData(liveData.rows);
+        if (liveData) {
+          const rowsList = Array.isArray(liveData.rows) ? liveData.rows : [];
+          setRawData(rowsList);
           setLastModTime(liveData.modTime || status.modTime);
           if (liveData.openingBalances) setOpeningBalances(liveData.openingBalances);
           if (liveData.closingStock) setClosingStock(liveData.closingStock);
@@ -171,12 +180,7 @@ function TallyDashboard() {
           }
           setLastUpdated(new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }));
           setLiveConnected(true);
-          setTallyStatusText(`${liveData.rows.length} transactions loaded`);
-        } else if (liveData && Array.isArray(liveData.rows) && liveData.rows.length === 0) {
-          setRawData([]);
-          setLastModTime(liveData.modTime || status.modTime);
-          setLiveConnected(true);
-          setTallyStatusText(`0 transactions • Live`);
+          setTallyStatusText(`${rowsList.length} transactions loaded`);
         }
       } else {
         setLiveConnected(true);
@@ -479,6 +483,7 @@ function TallyDashboard() {
           openingBalances={openingBalances}
           closingStock={closingStock}
           filterUnit={filterUnit}
+          filterActivity={filterActivity}
           onOpenBalanceDrilldown={handleOpenBalanceDrilldown}
         />
 

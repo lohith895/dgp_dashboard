@@ -10,6 +10,7 @@ export default function CashBankBalances({
   openingBalances = [],
   closingStock = [],
   filterUnit = 'All',
+  filterActivity = 'All',
   onOpenBalanceDrilldown
 }) {
   const cashOBs = getBalTypeOB('cash');
@@ -21,10 +22,16 @@ export default function CashBankBalances({
   const totalStockOB = stockOBs.reduce((acc, ob) => acc + ((ob.obDr || 0) - (ob.obCr || 0)), 0);
 
   const relevantClosingStock = (closingStock || []).filter(cs => {
-    if (!filterUnit || filterUnit === 'All') return true;
-    return cs.u === filterUnit;
+    if (filterUnit && filterUnit !== 'All' && cs.u && cs.u.trim().toLowerCase() !== filterUnit.trim().toLowerCase()) return false;
+    if (filterActivity && filterActivity !== 'All') {
+      const act = (cs.as || cs.at || '').trim().toLowerCase();
+      if (act && act !== filterActivity.trim().toLowerCase()) return false;
+    }
+    return true;
   });
   const totalClosingStockValue = relevantClosingStock.reduce((acc, cs) => acc + (cs.value || 0), 0);
+  const totalClosingStockOB = relevantClosingStock.reduce((acc, cs) => acc + (cs.opVal || 0), 0);
+  const effectiveStockOB = totalStockOB !== 0 ? totalStockOB : totalClosingStockOB;
 
   // 1. CASH IN HAND
   const cashTxns = filterBalanceData(filteredData, 'cash');
@@ -87,7 +94,7 @@ export default function CashBankBalances({
 
   let totalStock = 0;
   Object.values(stockAccounts).forEach((a) => (totalStock += a.dr - a.cr));
-  const effectiveStockValue = totalStock !== 0 ? totalStock : totalClosingStockValue;
+  const effectiveStockValue = totalClosingStockValue !== 0 ? totalClosingStockValue : totalStock;
   const stockNames = Object.keys(stockAccounts).sort();
 
   return (
@@ -159,7 +166,7 @@ export default function CashBankBalances({
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px', paddingTop: '8px', borderTop: '1px solid #f1f5f9' }}>
             <span style={{ fontSize: '11px', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Opening Balance</span>
-            <span style={{ fontSize: '13px', fontWeight: 700, color: totalStockOB >= 0 ? '#10b981' : '#ef4444' }}>{fmtINR(totalStockOB)}</span>
+            <span style={{ fontSize: '13px', fontWeight: 700, color: effectiveStockOB >= 0 ? '#10b981' : '#ef4444' }}>{fmtINR(effectiveStockOB)}</span>
           </div>
         </div>
       </div>

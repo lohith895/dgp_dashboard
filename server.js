@@ -370,36 +370,37 @@ function parseOpeningBalanceValue(obRaw, isDeemedPos = null) {
 
 /** Parse Closing Stock Item */
 function parseClosingStockItem(item) {
-    const unitName = extractUnitName(item);
-    const companyName = extractCompanyName(item);
+    const fallbackUnit = tallyCompany && tallyCompany.toUpperCase() !== "CITY POLICE SERVICE STATION" ? tallyCompany : "";
+    const unitName = extractUnitName(item, fallbackUnit);
+    const companyName = extractCompanyName(item) || fallbackUnit;
     const assetType = str(item.ASSETTYPE || item["@_ASSETTYPE"] || item.DGPASSETTYPE || "Inventory");
     const assetSubType = str(item.ASSETSUBTYPE || item["@_ASSETSUBTYPE"] || item.DGPASSETSUBTYPE || item.STOCKGROUP || item.SUBGROUP || "Stock & Inventory");
     const assetLocation = str(item.ASSETLOCATION || item["@_ASSETLOCATION"] || item.DGPASSETLOCATION || "Main Location");
     const stockGroup = extractLedgerGroup(item, "Stock");
     const mainGroup = extractMainGroup(item, "Stock-in-Hand");
-    const itemName = extractLedgerName(item) || "Stock Item";
+    const itemName = extractLedgerName(item) || str(item.STOCKITEMNAME || item.STOCKITEM || item.ITEM || item.NAME) || "Stock Item";
 
-    const csRaw = item.CLOSINGVALUE || item.AMOUNT || item.VALUE || item.CLOSINGSTOCK || item.BALANCE;
-    const qtyRaw = item.CLOSINGBALANCE || item.CLOSINGQTY || item.STOCKQTY || item.QTY || item.ACTUALQTY;
-    const rateRaw = item.CLOSINGRATE || item.RATE;
+    const csRaw = item.CLOSINGVALUE ?? item.AMOUNT ?? item.VALUE ?? item.CLOSINGSTOCK ?? item.BALANCE;
+    const qtyRaw = item.CLOSINGBALANCE ?? item.CLOSINGQTY ?? item.STOCKQTY ?? item.QTY ?? item.ACTUALQTY;
+    const rateRaw = item.CLOSINGRATE ?? item.RATE;
 
-    const opValRaw = item.OPENINGVALUE || item.OPVALUE;
-    const opQtyRaw = item.OPENINGBALANCE || item.OPQTY || item.OPENINGQTY;
-    const opRateRaw = item.OPENINGRATE || item.OPRATE;
+    const opValRaw = item.OPENINGVALUE ?? item.OPVALUE;
+    const opQtyRaw = item.OPENINGBALANCE ?? item.OPQTY ?? item.OPENINGQTY;
+    const opRateRaw = item.OPENINGRATE ?? item.OPRATE;
 
-    let val = Math.abs(parseFloat(String(csRaw || "").replace(/[^0-9.\-]/g, "")) || 0);
-    let qty = parseFloat(String(qtyRaw || "").replace(/[^0-9.\-]/g, "")) || 0;
-    let rate = parseFloat(String(rateRaw || "").replace(/[^0-9.\-]/g, "")) || 0;
+    let val = Math.abs(parseAmount(csRaw));
+    let qty = Math.abs(parseAmount(qtyRaw));
+    let rate = Math.abs(parseAmount(rateRaw));
 
-    let opVal = Math.abs(parseFloat(String(opValRaw || "").replace(/[^0-9.\-]/g, "")) || 0);
-    let opQty = parseFloat(String(opQtyRaw || "").replace(/[^0-9.\-]/g, "")) || 0;
-    let opRate = parseFloat(String(opRateRaw || "").replace(/[^0-9.\-]/g, "")) || 0;
+    let opVal = Math.abs(parseAmount(opValRaw));
+    let opQty = Math.abs(parseAmount(opQtyRaw));
+    let opRate = Math.abs(parseAmount(opRateRaw));
 
-    if (val === 0 && qty > 0 && rate > 0) val = qty * rate;
-    if (rate === 0 && qty > 0 && val > 0) rate = val / qty;
+    if (val === 0 && qty > 0 && rate > 0) val = Math.round(qty * rate * 100) / 100;
+    if (rate === 0 && qty > 0 && val > 0) rate = Math.round((val / qty) * 100) / 100;
 
-    if (opVal === 0 && opQty > 0 && opRate > 0) opVal = opQty * opRate;
-    if (opRate === 0 && opQty > 0 && opVal > 0) opRate = opVal / opQty;
+    if (opVal === 0 && opQty > 0 && opRate > 0) opVal = Math.round(opQty * opRate * 100) / 100;
+    if (opRate === 0 && opQty > 0 && opVal > 0) opRate = Math.round((opVal / opQty) * 100) / 100;
 
     if (val === 0 && qty === 0 && (opVal > 0 || opQty > 0)) {
         val = opVal;
@@ -407,7 +408,7 @@ function parseClosingStockItem(item) {
         rate = opRate;
     }
 
-    const uom = String(qtyRaw || opQtyRaw || "").replace(/[0-9.\-\s,]/g, "") || str(item.BASEUNITS || item.UOM || item.STOCKUNIT) || "Ltrs";
+    const uom = String(str(qtyRaw) || str(opQtyRaw) || "").replace(/[0-9.\-\s,]/g, "") || str(item.BASEUNITS || item.UOM || item.STOCKUNIT) || "Ltrs";
 
     return {
         unitName,
@@ -560,7 +561,7 @@ async function fetchFromTally(triggerSource = "periodic") {
             ]);
             for (const item of csItems) {
                 const parsed = parseClosingStockItem(item);
-                if (parsed.itemName && (parsed.val > 0 || parsed.qty > 0)) {
+                if (parsed.itemName && (parsed.val > 0 || parsed.qty > 0 || parsed.opVal > 0 || parsed.opQty > 0)) {
                     const csKey = `${parsed.unitName}::${parsed.stockGroup || parsed.mainGroup}::${parsed.itemName}`;
                     closingStockMap.set(csKey, {
                         u: parsed.unitName,
@@ -586,6 +587,64 @@ async function fetchFromTally(triggerSource = "periodic") {
             }
             if (csItems.length > 0) {
                 console.log(`  ✓ Received ${csItems.length} closing stock items from Tally`);
+            }
+        }
+
+        // Fallback: If stock collection was empty, query direct StockItem collection on the fly
+        if (closingStockMap.size === 0) {
+            try {
+                const fallbackStockXml = `
+<ENVELOPE>
+    <HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST><TYPE>Collection</TYPE><ID>DGPDirectStock</ID></HEADER>
+    <BODY>
+        <DESC>
+            <STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT></STATICVARIABLES>
+            <TDL>
+                <TDLMESSAGE>
+                    <COLLECTION NAME="DGPDirectStock">
+                        <TYPE>StockItem</TYPE>
+                        <FETCH>Name, Parent, BaseUnits, StockUnit, OpeningBalance, OpeningRate, OpeningValue, ClosingBalance, ClosingRate, ClosingValue, Amount, Qty, Rate, Value, DGPUnitName, DGPAssetType, DGPAssetSubType, DGPAssetLocation</FETCH>
+                    </COLLECTION>
+                </TDLMESSAGE>
+            </TDL>
+        </DESC>
+    </BODY>
+</ENVELOPE>`;
+                const fallbackCsData = await sendTallyPost(fallbackStockXml, "Fallback Stock Items");
+                if (fallbackCsData) {
+                    const fbItems = findCollectionItems(fallbackCsData, ["DGPDIRECTSTOCK", "DGPDIRECTSTOCK.LIST", "STOCKITEM", "STOCKITEM.LIST"]);
+                    for (const item of fbItems) {
+                        const parsed = parseClosingStockItem(item);
+                        if (parsed.itemName && (parsed.val > 0 || parsed.qty > 0 || parsed.opVal > 0 || parsed.opQty > 0)) {
+                            const csKey = `${parsed.unitName}::${parsed.stockGroup || parsed.mainGroup}::${parsed.itemName}`;
+                            closingStockMap.set(csKey, {
+                                u: parsed.unitName,
+                                c: parsed.companyName,
+                                mh: parsed.mainGroup,
+                                sh: parsed.stockGroup,
+                                lg: parsed.itemName,
+                                at: parsed.assetType,
+                                as: parsed.assetSubType || parsed.itemName,
+                                l: parsed.assetLocation,
+                                value: parsed.val,
+                                qty: parsed.qty,
+                                rate: parsed.rate,
+                                unit: parsed.uom,
+                                opVal: parsed.opVal,
+                                opQty: parsed.opQty,
+                                opRate: parsed.opRate
+                            });
+                            if (parsed.unitName && parsed.unitName.toUpperCase() !== "CITY POLICE SERVICE STATION") {
+                                units.add(parsed.unitName);
+                            }
+                        }
+                    }
+                    if (fbItems.length > 0) {
+                        console.log(`  ✓ Received ${fbItems.length} fallback stock items from Tally`);
+                    }
+                }
+            } catch (fbErr) {
+                console.warn("  ⚠ Fallback stock query error:", fbErr.message);
             }
         }
 
