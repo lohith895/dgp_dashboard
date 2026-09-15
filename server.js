@@ -381,9 +381,9 @@ function parseSignedAmount(val, isDeemedPos = null) {
     const strVal = String(val).trim();
     if (!strVal) return 0;
     const lower = strVal.toLowerCase();
-    
+
     let num = parseFloat(strVal.replace(/[^0-9.\-]/g, "")) || 0;
-    
+
     if (strVal.startsWith("(") && strVal.endsWith(")")) {
         num = -Math.abs(num);
     }
@@ -416,18 +416,18 @@ function parseStockSignedNumber(val) {
     }
     const strVal = String(val).trim();
     if (!strVal) return 0;
-    
+
     // Check if explicitly negative via minus sign, parentheses (1000), or negative keywords
-    const isNegative = strVal.startsWith("-") || 
-                       (strVal.includes("(") && strVal.includes(")")) || 
-                       strVal.toLowerCase().includes("deficit") || 
-                       strVal.toLowerCase().includes("shortage") || 
-                       strVal.toLowerCase().includes("negative");
-    
+    const isNegative = strVal.startsWith("-") ||
+        (strVal.includes("(") && strVal.includes(")")) ||
+        strVal.toLowerCase().includes("deficit") ||
+        strVal.toLowerCase().includes("shortage") ||
+        strVal.toLowerCase().includes("negative");
+
     // Extract numerical value (stripping units, commas, letters)
     const num = Math.abs(parseFloat(strVal.replace(/[^0-9.]/g, "")) || 0);
-    
-    return isNegative ? -num : num;
+
+    return isNegative ? -num : -num;
 }
 
 /** Parse Closing Stock Item - Stock does NOT have Credit/Debit; Available stock is positive (+), Deficit is negative (-) */
@@ -788,7 +788,7 @@ async function fetchFromTally(triggerSource = "periodic") {
                     const vchType = str(entry.VOUCHERTYPENAME || entry["@_VOUCHERTYPENAME"] || entry.VCHTYPE);
                     const vchNo = str(entry.VOUCHERNUMBER || entry["@_VOUCHERNUMBER"] || entry.VCHNO);
                     const narration = str(entry.NARRATION || entry.NARRATIONS);
-                    
+
                     const rawAmtVal = entry.AMOUNT ?? entry["@_AMOUNT"] ?? entry.DGPAMOUNT ?? entry["@_DGPAMOUNT"] ?? entry.BILLEDQTY ?? entry.VOUCHERAMOUNT ?? entry.LEDGERAMOUNT ?? entry.TOTALAMOUNT ?? entry.NETAMOUNT ?? entry.VALUE ?? entry.BALANCE ?? "";
                     const cleanAmtNum = Math.abs(parseAmount(rawAmtVal));
                     const isDeemedPosRaw = entry.ISDEEMEDPOSITIVE ?? entry["@_ISDEEMEDPOSITIVE"] ?? entry.ISDEEMEDPOS ?? entry["@_ISDEEMEDPOS"];
@@ -1006,7 +1006,7 @@ function parseTallyDate(dateStr) {
         if (!isNaN(parsed.getTime())) {
             return parsed.toISOString().slice(0, 10);
         }
-    } catch (e) {}
+    } catch (e) { }
 
     return s;
 }
