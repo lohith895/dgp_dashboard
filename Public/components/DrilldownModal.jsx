@@ -494,7 +494,7 @@ export default function DrilldownModal({
                   <tr key={idx} onClick={() => pushState({ type: 'balUnitAssets', balType, unit: r.name })}>
                     <td className="acct-name">{r.name} →</td>
                     <td style={{ textAlign: 'right' }} className={r.ob >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                      {r.ob !== 0 ? fmtINR(r.ob) : '-'}
+                      {fmtINR(r.ob || 0)}
                     </td>
                     <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
                     <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
@@ -514,8 +514,8 @@ export default function DrilldownModal({
     // Level 2: Asset Breakdown within a Unit
     if (type === 'balUnitAssets') {
       const titles = { cash: 'Cash in Hand', bank: 'Bank Balance', stock: 'Stock in Hand' };
-      const relevantData = getBalTypeData(balType).filter((r) => (r.u || r.c || 'General') === unit);
-      const typeOBs = getBalTypeOB(balType).filter((ob) => (ob.u || ob.c || 'General') === unit);
+      const relevantData = getBalTypeData(balType).filter((r) => (r.u || r.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase());
+      const typeOBs = getBalTypeOB(balType).filter((ob) => (ob.u || ob.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase());
 
       const assetsMap = {};
       relevantData.forEach((r) => {
@@ -619,7 +619,7 @@ export default function DrilldownModal({
                   <tr key={idx} onClick={() => pushState({ type: 'balAssetAccounts', balType, unit, asset: r.name })}>
                     <td className="acct-name">{r.name} →</td>
                     <td style={{ textAlign: 'right' }} className={r.ob >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                      {r.ob !== 0 ? fmtINR(r.ob) : '-'}
+                      {fmtINR(r.ob || 0)}
                     </td>
                     <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
                     <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
@@ -639,7 +639,7 @@ export default function DrilldownModal({
     // Level 3: Accounts List for a Unit + Asset
     if (type === 'balAssetAccounts') {
       const titles = { cash: 'Cash in Hand', bank: 'Bank Balance', stock: 'Stock in Hand' };
-      const relevantData = getBalTypeData(balType).filter((r) => (r.u || r.c || 'General') === unit && (r.as || r.at || 'General') === asset);
+      const relevantData = getBalTypeData(balType).filter((r) => (r.u || r.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase() && (r.as || r.at || 'General').trim().toLowerCase() === (asset || '').trim().toLowerCase());
 
       const acctMap = {};
       relevantData.forEach((r) => {
@@ -650,7 +650,11 @@ export default function DrilldownModal({
         acctMap[lgKey].count++;
       });
 
-      const typeOBs = getBalTypeOB(balType).filter((ob) => (ob.u || ob.c || 'General') === unit && ((ob.as || ob.at || 'General') === asset || !ob.as || asset === 'General'));
+      const typeOBs = getBalTypeOB(balType).filter((ob) => {
+        const uMatch = (ob.u || ob.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase();
+        const asMatch = (ob.as || ob.at || 'General').trim().toLowerCase() === (asset || '').trim().toLowerCase() || !ob.as || (asset || '').toLowerCase() === 'general';
+        return uMatch && asMatch;
+      });
       typeOBs.forEach((ob) => {
         const lgKey = ob.lg || ob.sh || 'General Ledger';
         if (!acctMap[lgKey]) acctMap[lgKey] = { dr: 0, cr: 0, obDr: 0, obCr: 0, count: 0 };
@@ -744,7 +748,7 @@ export default function DrilldownModal({
                   <tr key={idx} onClick={() => pushState({ type: 'balAccountTxns', balType, unit, asset, ledgerName: r.name })}>
                     <td className="acct-name">{r.name} →</td>
                     <td style={{ textAlign: 'right' }} className={r.ob >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                      {r.ob !== 0 ? fmtINR(r.ob) : '-'}
+                      {fmtINR(r.ob || 0)}
                     </td>
                     <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
                     <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
@@ -765,7 +769,9 @@ export default function DrilldownModal({
     if (type === 'balAccountTxns') {
       const relevantTxns = applySort(
         getBalTypeData(balType).filter(
-          (r) => (r.u || r.c || 'General') === unit && (r.as || r.at || 'General') === asset && r.lg === ledgerName
+          (r) => (r.u || r.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase() && 
+                 (r.as || r.at || 'General').trim().toLowerCase() === (asset || '').trim().toLowerCase() && 
+                 (r.lg || '').trim().toLowerCase() === (ledgerName || '').trim().toLowerCase()
         ),
         'd',
         true,
@@ -776,7 +782,9 @@ export default function DrilldownModal({
       let obAmount = 0;
       const typeOBs = getBalTypeOB(balType);
       typeOBs.forEach((ob) => {
-        if ((ob.u || ob.c || 'General') === unit && ob.lg === ledgerName) {
+        const uMatch = (ob.u || ob.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase();
+        const lgMatch = (ob.lg || ob.sh || '').trim().toLowerCase() === (ledgerName || '').trim().toLowerCase();
+        if (uMatch && lgMatch) {
           obAmount += (ob.obDr || 0) - (ob.obCr || 0);
         }
       });
@@ -1310,7 +1318,7 @@ export default function DrilldownModal({
                 <tr key={idx} onClick={() => pushState({ type: 'unitLedger', reportType: rType, unit, asset, account: r.name, subHead: r.sh, cat: r.cat })}>
                   <td className="acct-name">{r.name} →</td>
                   <td>{r.cat}</td>
-                  <td style={{ textAlign: 'right', color: '#6366f1', fontWeight: 600 }}>{r.ob !== 0 ? fmtINR(r.ob) : '-'}</td>
+                  <td style={{ textAlign: 'right', color: '#6366f1', fontWeight: 600 }}>{fmtINR(r.ob || 0)}</td>
                   <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
                   <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
                   <td style={{ textAlign: 'right', fontWeight: 700 }} className={r.bal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
@@ -1407,6 +1415,7 @@ export default function DrilldownModal({
                     <td>{r.sh}</td>
                     <td>{r.vt}</td>
                     <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
+                    <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
                     <td style={{ textAlign: 'right', fontWeight: 700, color: runBal >= 0 ? '#059669' : '#dc2626' }}>
                       {fmtINR(runBal)}
                     </td>
@@ -1556,7 +1565,7 @@ export default function DrilldownModal({
                       key={i}
                       style={{ cursor: 'pointer' }}
                       onClick={() => {
-                        if (r.lg && r.sh && r.lg !== 'Unspecified') {
+                        if (r.lg && r.sh) {
                           pushState({ type: 'transactions', category: r.cat || categoryPushName || catName, subHead: r.sh, ledger: r.lg });
                         } else {
                           pushState({ type: 'category', category: r.cat || categoryPushName || catName });
@@ -2089,7 +2098,7 @@ export default function DrilldownModal({
                   <td>{row.sh}</td>
                   <td className="acct-name">{row.lg} →</td>
                   <td style={{ textAlign: 'right' }} className={row.ob >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                    {row.ob !== 0 ? fmtINR(row.ob) : '-'}
+                    {fmtINR(row.ob || 0)}
                   </td>
                   <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>
                     {row.dr > 0 ? fmtINR(row.dr) : '-'}
@@ -2977,7 +2986,7 @@ export default function DrilldownModal({
 
         const partyMap = {};
         purchaseTxns.forEach((r) => {
-          const party = r.lg || 'Unspecified';
+          const party = r.lg || r.sh || 'General Ledger';
           if (!partyMap[party]) partyMap[party] = { dr: 0, cr: 0, count: 0 };
           partyMap[party].dr += r.dr;
           partyMap[party].cr += r.cr;
@@ -3008,7 +3017,7 @@ export default function DrilldownModal({
 
           const matchedRows = [];
           Object.entries(partyMap).forEach(([party, info]) => {
-            const pTxns = purchaseTxns.filter(r => (r.lg || 'Unspecified') === party);
+            const pTxns = purchaseTxns.filter(r => (r.lg || r.sh || 'General Ledger') === party);
             pTxns.forEach((r, idx) => {
               const vData = (verifyStore[party] && verifyStore[party][idx]) || {};
               const st = vData.status || '';
@@ -3107,7 +3116,7 @@ export default function DrilldownModal({
         // Party Drilldown View
         if (auditPartyView && auditPartyView.auditType === auditSubView) {
           const partyName = auditPartyView.partyName;
-          const pTxns = purchaseTxns.filter((r) => (r.lg || 'Unspecified') === partyName).sort((a, b) => a.d.localeCompare(b.d));
+          const pTxns = purchaseTxns.filter((r) => (r.lg || r.sh || 'General Ledger') === partyName).sort((a, b) => a.d.localeCompare(b.d));
           const pStore = verifyStore[partyName] || {};
 
           const handleStatusChange = (idx, statusVal) => {

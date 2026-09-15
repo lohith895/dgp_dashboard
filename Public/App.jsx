@@ -232,8 +232,8 @@ function TallyDashboard() {
       lg: ob.lg || 'General Ledger'
     }));
 
-    if (filterUnit !== 'All') effOB = effOB.filter((ob) => !ob.u || ob.u === filterUnit);
-    if (filterActivity !== 'All') effOB = effOB.filter((ob) => !ob.as || ob.as === filterActivity);
+    if (filterUnit !== 'All') effOB = effOB.filter((ob) => !ob.u || ob.u.trim().toLowerCase() === filterUnit.trim().toLowerCase());
+    if (filterActivity !== 'All') effOB = effOB.filter((ob) => !ob.as || ob.as.trim().toLowerCase() === filterActivity.trim().toLowerCase());
 
     if (!filterFrom) return effOB;
 
