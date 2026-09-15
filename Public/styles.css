@@ -46,9 +46,9 @@ body{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"S
 .bal-ob-top{font-size:11px;color:#64748b;margin-bottom:12px;padding-bottom:8px;border-bottom:1px dashed #e2e8f0}
 .bal-ob-top .bal-ob-label{color:#64748b;font-weight:500}
 .bal-ob-top .bal-ob-val{font-weight:700;margin-left:3px}
-.bal-closing-section{text-align:center;padding:6px 0 8px 0}
-.bal-closing-heading{font-size:13px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px}
-.bal-closing-val{font-size:19px;font-weight:700;line-height:1.2}
+.bal-closing-section{text-align:center;padding:8px 0 10px 0}
+.bal-closing-heading{font-size:15px;font-weight:700;color:#334155;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;text-align:center}
+.bal-closing-val{font-size:23px;font-weight:800;line-height:1.2;text-align:center}
 .bal-accounts-preview{margin-top:8px;padding-top:8px;border-top:1px dashed #e2e8f0}
 .bal-acct-row{display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:12px}
 .bal-acct-row .bal-acct-name{color:#475569;font-weight:500}
