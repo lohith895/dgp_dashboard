@@ -430,165 +430,97 @@ function parseStockSignedNumber(val) {
     return isNegative ? -num : num;
 }
 
-/** Parse Closing Stock Item - Uses ISDEEMEDPOSITIVE as primary sign source (exactly as Tally exports)
- *  ISDEEMEDPOSITIVE = "Yes" → Positive stock (asset, available)    → show as +
- *  ISDEEMEDPOSITIVE = "No"  → Deficit stock (credit, over-issued)  → show as - (Tally shows as `(-)`)
- *  Falls back to raw value/qty sign if ISDEEMEDPOSITIVE is absent.
+/** Parse Closing Stock Item
+ *  Uses ISDEEMEDPOSITIVE (from Tally XML) as the authoritative sign source:
+ *    "Yes" → Available stock  → POSITIVE (+)
+ *    "No"  → Deficit/over-issued → NEGATIVE (−)  [Tally shows as `(-)`]
+ *  Falls back to raw sign detection if ISDEEMEDPOSITIVE is absent.
+ *
+ *  NOTE: Tally's XML convention for ClosingValue:
+ *    Positive raw number = Credit balance = Deficit stock
+ *    Negative raw number = Debit  balance = Available stock (asset)
+ *  parseSignedAmount() with ISDEEMEDPOSITIVE correctly inverts this so
+ *  "Yes" → positive display, "No" → negative display.
  */
 function parseClosingStockItem(item) {
     const fallbackUnit = tallyCompany && tallyCompany.toUpperCase() !== "CITY POLICE SERVICE STATION" ? tallyCompany : "";
-    const unitName = extractUnitName(item, fallbackUnit);
-    const companyName = extractCompanyName(item) || fallbackUnit;
-    const assetType = str(item.ASSETTYPE || item["@_ASSETTYPE"] || item.DGPASSETTYPE || "Inventory");
+    const unitName     = extractUnitName(item, fallbackUnit);
+    const companyName  = extractCompanyName(item) || fallbackUnit;
+    const assetType    = str(item.ASSETTYPE || item["@_ASSETTYPE"] || item.DGPASSETTYPE || "Inventory");
     const assetSubType = str(item.ASSETSUBTYPE || item["@_ASSETSUBTYPE"] || item.DGPASSETSUBTYPE || item.STOCKGROUP || item.SUBGROUP || "Stock & Inventory");
-    const assetLocation = str(item.ASSETLOCATION || item["@_ASSETLOCATION"] || item.DGPASSETLOCATION || "Main Location");
-    const stockGroup = extractLedgerGroup(item, "Stock");
-    const mainGroup = extractMainGroup(item, "Stock-in-Hand");
-    const itemName = extractLedgerName(item) || str(item.STOCKITEMNAME || item.STOCKITEM || item.ITEM || item.NAME) || "Stock Item";
+    const assetLocation= str(item.ASSETLOCATION || item["@_ASSETLOCATION"] || item.DGPASSETLOCATION || "Main Location");
+    const stockGroup   = extractLedgerGroup(item, "Stock");
+    const mainGroup    = extractMainGroup(item, "Stock-in-Hand");
+    const itemName     = extractLedgerName(item) || str(item.STOCKITEMNAME || item.STOCKITEM || item.ITEM || item.NAME) || "Stock Item";
 
-    const csRaw = item.CLOSINGVALUE ?? item.AMOUNT ?? item.VALUE ?? item.CLOSINGSTOCK ?? item.BALANCE;
-    const qtyRaw = item.CLOSINGBALANCE ?? item.CLOSINGQTY ?? item.STOCKQTY ?? item.QTY ?? item.ACTUALQTY;
-    const rateRaw = item.CLOSINGRATE ?? item.RATE;
+    // --- Raw field values from Tally XML ---
+    const csRaw    = item.CLOSINGVALUE    ?? item.AMOUNT      ?? item.VALUE       ?? item.CLOSINGSTOCK ?? item.BALANCE;
+    const qtyRaw   = item.CLOSINGBALANCE  ?? item.CLOSINGQTY  ?? item.STOCKQTY    ?? item.QTY          ?? item.ACTUALQTY;
+    const rateRaw  = item.CLOSINGRATE     ?? item.RATE;
+    const opValRaw = item.OPENINGVALUE    ?? item.OPVALUE;
+    const opQtyRaw = item.OPENINGBALANCE  ?? item.OPQTY       ?? item.OPENINGQTY;
+    const opRateRaw= item.OPENINGRATE     ?? item.OPRATE;
 
-    const opValRaw = item.OPENINGVALUE ?? item.OPVALUE;
-    const opQtyRaw = item.OPENINGBALANCE ?? item.OPQTY ?? item.OPENINGQTY;
-    const opRateRaw = item.OPENINGRATE ?? item.OPRATE;
+    // ISDEEMEDPOSITIVE: now fetched from Tally (added to TDL Fetch)
+    //   "Yes" → available stock (POSITIVE)
+    //   "No"  → deficit/over-issued (NEGATIVE)
+    const deemedPos = item.ISDEEMEDPOSITIVE ?? item["@_ISDEEMEDPOSITIVE"];
 
-    // -------------------------------------------------------
-    // SIGN DETERMINATION: Use ISDEEMEDPOSITIVE (Tally's flag)
-    // "Yes" / "1" / "true"  → Positive (available stock, asset/debit balance)
-    // "No"  / "0" / "false" → Negative (deficit, credit balance)
-    // -------------------------------------------------------
-    const deemedRaw = item.ISDEEMEDPOSITIVE ?? item["@_ISDEEMEDPOSITIVE"];
-    const deemedStr = str(deemedRaw).toLowerCase().trim();
-
-    let isPositive = null; // null = unknown, derive from raw value
-    if (deemedStr === "yes" || deemedStr === "1" || deemedStr === "true") {
-        isPositive = true;   // Tally says: stock available → POSITIVE
-    } else if (deemedStr === "no" || deemedStr === "0" || deemedStr === "false") {
-        isPositive = false;  // Tally says: stock deficit   → NEGATIVE
-    }
-
-    // -------------------------------------------------------
-    // EXTRACT RAW MAGNITUDE (strip commas, letters, spaces)
-    // Handles: "5,000.50", "-5000", "(-)5000 ltr", "(5,000.50)"
-    // -------------------------------------------------------
-    function extractMagnitude(raw) {
-        if (raw === undefined || raw === null) return 0;
-        if (typeof raw === "object") {
-            if (raw["#text"] !== undefined) raw = raw["#text"];
-            else {
-                const first = Object.values(raw).find(v => typeof v === "string" || typeof v === "number");
-                raw = first !== undefined ? first : 0;
-            }
-        }
-        const s = String(raw).trim();
-        if (!s) return 0;
-        // Strip all non-numeric except the first minus sign and decimal
-        const clean = s.replace(/[^0-9.]/g, "");
-        return Math.abs(parseFloat(clean) || 0);
-    }
-
-    // Detect if the raw string itself signals negative (for fallback when ISDEEMEDPOSITIVE is absent)
-    function rawIsNegative(raw) {
-        if (raw === undefined || raw === null) return false;
-        const s = String(raw).trim();
-        return s.startsWith("-") || s.includes("(-)") || (s.includes("(") && s.includes(")"));
-    }
-
-    // -------------------------------------------------------
+    // -----------------------------------------------------------
     // CLOSING STOCK
-    // -------------------------------------------------------
-    const absQty  = extractMagnitude(qtyRaw);
-    const absVal  = extractMagnitude(csRaw);
-    let   rate    = extractMagnitude(rateRaw);
+    // parseSignedAmount(raw, deemedPos):
+    //   When deemedPos = "Yes" → Math.abs(num)   → POSITIVE
+    //   When deemedPos = "No"  → -Math.abs(num)  → NEGATIVE
+    //   When deemedPos absent  → uses raw sign from Tally XML
+    // -----------------------------------------------------------
+    let val  = parseSignedAmount(csRaw, deemedPos);
+    let rate = Math.abs(parseSignedAmount(rateRaw) || 0);
 
-    // Determine closing sign
-    let closingIsNeg;
-    if (isPositive !== null) {
-        closingIsNeg = !isPositive;
-    } else {
-        // Fallback: use negative signals from raw strings
-        closingIsNeg = rawIsNegative(qtyRaw) || rawIsNegative(csRaw);
+    // Quantity: use same sign as value (ISDEEMEDPOSITIVE determines direction)
+    let rawQty = parseSignedAmount(qtyRaw, deemedPos);
+    let qty = rawQty;
+
+    // Fallback: if val is 0 but qty + rate exist, compute value
+    if (val === 0 && rate > 0 && qty !== 0) {
+        val = Math.round(qty * rate * 100) / 100;
     }
-
-    let qty = closingIsNeg ? -absQty : absQty;
-    let val;
-    if (absVal > 0) {
-        val = closingIsNeg ? -absVal : absVal;
-    } else if (rate > 0 && absQty > 0) {
-        val = closingIsNeg ? -(absQty * rate) : (absQty * rate);
-        val = Math.round(val * 100) / 100;
-    } else {
-        val = 0;
-    }
-
+    // Fallback: compute rate from val/qty if rate is 0
     if (rate === 0 && qty !== 0 && val !== 0) {
         rate = Math.round(Math.abs(val / qty) * 100) / 100;
     }
 
-    // -------------------------------------------------------
+    // -----------------------------------------------------------
     // OPENING STOCK (same sign logic)
-    // -------------------------------------------------------
-    const absOpQty  = extractMagnitude(opQtyRaw);
-    const absOpVal  = extractMagnitude(opValRaw);
-    let   opRate    = extractMagnitude(opRateRaw);
+    // -----------------------------------------------------------
+    let opVal  = parseSignedAmount(opValRaw, deemedPos);
+    let opRate = Math.abs(parseSignedAmount(opRateRaw) || 0);
+    let opQty  = parseSignedAmount(opQtyRaw, deemedPos);
 
-    // For opening stock, use same deemed-positive flag (Tally reuses it at item level)
-    let openingIsNeg;
-    if (isPositive !== null) {
-        // Opening sign matches closing sign (same item/same balance type)
-        openingIsNeg = !isPositive;
-    } else {
-        openingIsNeg = rawIsNegative(opQtyRaw) || rawIsNegative(opValRaw);
+    if (opVal === 0 && opRate > 0 && opQty !== 0) {
+        opVal = Math.round(opQty * opRate * 100) / 100;
     }
-
-    let opQty = openingIsNeg ? -absOpQty : absOpQty;
-    let opVal;
-    if (absOpVal > 0) {
-        opVal = openingIsNeg ? -absOpVal : absOpVal;
-    } else if (opRate > 0 && absOpQty > 0) {
-        opVal = openingIsNeg ? -(absOpQty * opRate) : (absOpQty * opRate);
-        opVal = Math.round(opVal * 100) / 100;
-    } else {
-        opVal = 0;
-    }
-
     if (opRate === 0 && opQty !== 0 && opVal !== 0) {
         opRate = Math.round(Math.abs(opVal / opQty) * 100) / 100;
     }
 
-    // If closing is all zero but opening exists, use opening as closing (no movement)
+    // If closing is all zero but opening exists, carry forward opening as closing
     if (val === 0 && qty === 0 && (opVal !== 0 || opQty !== 0)) {
         val  = opVal;
         qty  = opQty;
         rate = opRate;
     }
 
-    // Extract unit of measure
-    let uom = String(str(qtyRaw) || str(opQtyRaw) || "").replace(/[0-9.\-\s,\(\)]/g, "") || str(item.BASEUNITS || item.UOM || item.STOCKUNIT) || "";
-    uom = uom.replace(/\bquantity\b/gi, "").replace(/\bqty\b/gi, "").replace(/^[,\s•-]+|[,\s•-]+$/g, "").trim();
+    // Extract unit of measure (strip digits, signs, spaces, parentheses)
+    let uom = String(str(qtyRaw) || str(opQtyRaw) || "").replace(/[\d.\-\s,()]/g, "")
+              || str(item.BASEUNITS || item.UOM || item.STOCKUNIT) || "";
+    uom = uom.replace(/\bquantity\b/gi, "").replace(/\bqty\b/gi, "")
+             .replace(/^[,\s•\-]+|[,\s•\-]+$/g, "").trim();
 
-    return {
-        unitName,
-        companyName,
-        assetType,
-        assetSubType,
-        assetLocation,
-        stockGroup,
-        mainGroup,
-        itemName,
-        val,
-        qty,
-        rate,
-        opVal,
-        opQty,
-        opRate,
-        uom
-    };
+    return { unitName, companyName, assetType, assetSubType, assetLocation, stockGroup, mainGroup, itemName, val, qty, rate, opVal, opQty, opRate, uom };
 }
 
 // ===================================================
+
 // CORE: FETCH FROM TALLY (DAYBOOK + OB + CS)
 // ===================================================
 
