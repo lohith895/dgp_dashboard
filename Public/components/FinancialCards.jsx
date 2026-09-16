@@ -43,13 +43,16 @@ export default function FinancialCards({ kpis, onOpenDrilldown }) {
         title="Click for Net Profit Breakdown"
       >
         <div className="stmt-title">Income &amp; Expenditure</div>
-        <div className="stmt-comp-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 16px', marginBottom: '14px' }}>
+        <div className="stmt-comp-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px 8px', marginBottom: '14px' }}>
+          {/* Row 1 */}
           <div className="stmt-comp" style={{ textAlign: 'left' }}>
-            <div className="comp-label">Revenue / Income</div>
+            <div className="comp-label">Revenue Income</div>
             <div className="comp-val pos" style={{ color: '#059669', fontSize: '15px', fontWeight: 700, textDecorationColor: 'rgba(5, 150, 105, 0.4)' }} title={fmtINR(kpis.revIncome)}>
               {fmtINRShort(kpis.revIncome)}
             </div>
           </div>
+
+          <div></div>
 
           <div className="stmt-comp" style={{ textAlign: 'right' }}>
             <div className="comp-label">Revenue Expenditure</div>
@@ -58,30 +61,19 @@ export default function FinancialCards({ kpis, onOpenDrilldown }) {
             </div>
           </div>
 
+          {/* Row 2 */}
           <div className="stmt-comp" style={{ textAlign: 'left' }}>
-            {/* Alignment Spacer */}
-          </div>
-
-          <div className="stmt-comp" style={{ textAlign: 'right' }}>
             <div className="comp-label">Closing Stock</div>
             <div className="comp-val pos" style={{ color: '#059669', fontSize: '15px', fontWeight: 700, textDecorationColor: 'rgba(5, 150, 105, 0.4)' }} title={fmtINR(kpis.closingStockVal || 0)}>
               {fmtINRShort(kpis.closingStockVal || 0)}
             </div>
           </div>
 
-          <div className="stmt-comp" style={{ textAlign: 'left' }}>
-            {/* Alignment Spacer */}
-          </div>
-
-          <div className="stmt-comp" style={{ textAlign: 'right' }}>
+          <div className="stmt-comp" style={{ textAlign: 'center' }}>
             <div className="comp-label">Opening Stock</div>
             <div className="comp-val neg" style={{ color: '#dc2626', fontSize: '15px', fontWeight: 700, textDecorationColor: 'rgba(220, 38, 38, 0.4)' }} title={fmtINR(kpis.openingStockVal || 0)}>
               {fmtINRShort(kpis.openingStockVal || 0)}
             </div>
-          </div>
-
-          <div className="stmt-comp" style={{ textAlign: 'left' }}>
-            {/* Alignment Spacer */}
           </div>
 
           <div className="stmt-comp" style={{ textAlign: 'right' }}>
