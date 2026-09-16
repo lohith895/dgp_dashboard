@@ -74,12 +74,15 @@ export function isBankRecord(r, bankLedgers = []) {
 }
 
 export function isStockRecord(r) {
-  if (!r) return false;
+  if (!r || isExpenseOrLiability(r)) return false;
 
   // Direct stock object check (closing stock items with val/qty/opVal)
   if (r.val !== undefined || r.value !== undefined || r.qty !== undefined || r.opVal !== undefined) {
     return true;
   }
+
+  // Exclude explicit Cash & Bank ledgers from stock
+  if (isCashRecord(r) || isBankRecord(r)) return false;
 
   const mh = (r.mh || r.mainGroup || '').toLowerCase();
   const sh = (r.sh || r.stockGroup || r.lGroup || '').toLowerCase();
@@ -87,12 +90,11 @@ export function isStockRecord(r) {
   const as = (r.as || r.assetSubType || '').toLowerCase();
   const at = (r.at || r.assetType || '').toLowerCase();
   const cat = (r.cat || '').toLowerCase();
-  const u = (r.u || r.unitName || r.c || '').toLowerCase();
 
   const stockKeywords = [
-    'stock', 'inventory', 'diesel', 'petrol', 'hsd', 'ms', 'speed', 'lubricant', 'oil',
-    'cpc', 'atp cpc', 'apwc', 'goods', 'product', 'products', 'canteen', 'welfare', 'fuel',
-    'filling', 'station', '5% products', '0% products', '12% products', '18% products',
+    'stock-in-hand', 'stock in hand', 'closing stock', 'opening stock', 'stock', 'inventory',
+    'diesel', 'petrol', 'hsd', 'ms', 'speed', 'lubricant', 'oil',
+    'atp cpc', '5% products', '0% products', '12% products', '18% products',
     '28% products', '40% products'
   ];
 
@@ -102,8 +104,7 @@ export function isStockRecord(r) {
     lg.includes(s) ||
     as.includes(s) ||
     at.includes(s) ||
-    cat.includes(s) ||
-    u.includes(s)
+    cat.includes(s)
   );
 }
 

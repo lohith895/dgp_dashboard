@@ -472,6 +472,7 @@ function TallyDashboard() {
       <TallyBar
         connected={liveConnected}
         statusText={tallyStatusText}
+        txCount={rawData ? rawData.length : 0}
         onForceRefresh={forceRefresh}
       />
 

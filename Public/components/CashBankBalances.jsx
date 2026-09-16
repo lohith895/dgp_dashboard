@@ -75,24 +75,28 @@ export default function CashBankBalances({
   // 3. STOCK IN HAND (Available stock is positive, Deficit is negative)
   const stockTxns = filterBalanceData(filteredData, 'stock');
   const stockAccounts = {};
-  stockTxns.forEach((r) => {
-    const key = r.lg || 'Stock';
-    if (!stockAccounts[key]) stockAccounts[key] = { dr: 0, cr: 0 };
-    stockAccounts[key].dr += r.dr;
-    stockAccounts[key].cr += r.cr;
-  });
-  stockOBs.forEach((ob) => {
-    const key = ob.lg || 'Stock';
-    if (!stockAccounts[key]) stockAccounts[key] = { dr: 0, cr: 0 };
-    stockAccounts[key].dr += ob.obDr || 0;
-    stockAccounts[key].cr += ob.obCr || 0;
-  });
-  relevantClosingStock.forEach((cs) => {
-    const key = cs.lg || 'Closing Stock';
-    if (!stockAccounts[key]) stockAccounts[key] = { dr: 0, cr: 0 };
-    const stockVal = cs.val !== undefined ? cs.val : (cs.value || 0);
-    stockAccounts[key].dr += stockVal;
-  });
+
+  if (relevantClosingStock.length > 0) {
+    relevantClosingStock.forEach((cs) => {
+      const key = cs.lg || 'Closing Stock';
+      if (!stockAccounts[key]) stockAccounts[key] = { dr: 0, cr: 0 };
+      const stockVal = cs.val !== undefined ? cs.val : (cs.value || 0);
+      stockAccounts[key].dr += stockVal;
+    });
+  } else {
+    stockTxns.forEach((r) => {
+      const key = r.lg || 'Stock';
+      if (!stockAccounts[key]) stockAccounts[key] = { dr: 0, cr: 0 };
+      stockAccounts[key].dr += r.dr;
+      stockAccounts[key].cr += r.cr;
+    });
+    stockOBs.forEach((ob) => {
+      const key = ob.lg || 'Stock';
+      if (!stockAccounts[key]) stockAccounts[key] = { dr: 0, cr: 0 };
+      stockAccounts[key].dr += ob.obDr || 0;
+      stockAccounts[key].cr += ob.obCr || 0;
+    });
+  }
 
   let totalStock = 0;
   Object.values(stockAccounts).forEach((a) => (totalStock += a.dr - a.cr));

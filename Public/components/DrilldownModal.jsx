@@ -621,26 +621,28 @@ export default function DrilldownModal({
           }
         });
 
-        const relevantData = getBalTypeData('stock').filter((r) => isUnitMatch(r.u || r.c, unit));
-        const typeOBs = getBalTypeOB('stock').filter((ob) => isUnitMatch(ob.u || ob.c, unit));
+        if (unitCS.length === 0) {
+          const relevantData = getBalTypeData('stock').filter((r) => isUnitMatch(r.u || r.c, unit));
+          const typeOBs = getBalTypeOB('stock').filter((ob) => isUnitMatch(ob.u || ob.c, unit));
 
-        relevantData.forEach((r) => {
-          const aKey = r.as || r.at || 'Stock & Inventory';
-          if (!assetsMap[aKey]) assetsMap[aKey] = { qty: 0, val: 0, items: new Set(), uoms: new Set() };
-          if (assetsMap[aKey].val === 0 && (r.dr || r.cr)) {
-            assetsMap[aKey].val += (r.dr - r.cr);
-          }
-          if (r.lg) assetsMap[aKey].items.add(r.lg);
-        });
+          relevantData.forEach((r) => {
+            const aKey = r.as || r.at || 'Stock & Inventory';
+            if (!assetsMap[aKey]) assetsMap[aKey] = { qty: 0, val: 0, items: new Set(), uoms: new Set() };
+            if (assetsMap[aKey].val === 0 && (r.dr || r.cr)) {
+              assetsMap[aKey].val += (r.dr - r.cr);
+            }
+            if (r.lg) assetsMap[aKey].items.add(r.lg);
+          });
 
-        typeOBs.forEach((ob) => {
-          const aKey = ob.as || ob.at || 'Stock & Inventory';
-          if (!assetsMap[aKey]) assetsMap[aKey] = { qty: 0, val: 0, items: new Set(), uoms: new Set() };
-          if (assetsMap[aKey].val === 0 && (ob.obDr || ob.obCr)) {
-            assetsMap[aKey].val += ((ob.obDr || 0) - (ob.obCr || 0));
-          }
-          if (ob.lg) assetsMap[aKey].items.add(ob.lg);
-        });
+          typeOBs.forEach((ob) => {
+            const aKey = ob.as || ob.at || 'Stock & Inventory';
+            if (!assetsMap[aKey]) assetsMap[aKey] = { qty: 0, val: 0, items: new Set(), uoms: new Set() };
+            if (assetsMap[aKey].val === 0 && (ob.obDr || ob.obCr)) {
+              assetsMap[aKey].val += ((ob.obDr || 0) - (ob.obCr || 0));
+            }
+            if (ob.lg) assetsMap[aKey].items.add(ob.lg);
+          });
+        }
 
         if (Object.keys(assetsMap).length === 0) {
           assetsMap['Stock & Inventory'] = { qty: 0, val: 0, items: new Set(['Stock Account']), uoms: new Set() };
@@ -896,34 +898,36 @@ export default function DrilldownModal({
           itemsMap[lgKey].count++;
         });
 
-        const relevantData = getBalTypeData('stock').filter((r) => isUnitMatch(r.u || r.c, unit) && (r.as || r.at || 'General').trim().toLowerCase() === (asset || '').trim().toLowerCase());
-        const typeOBs = getBalTypeOB('stock').filter((ob) => {
-          const uMatch = isUnitMatch(ob.u || ob.c, unit);
-          const asMatch = (ob.as || ob.at || 'General').trim().toLowerCase() === (asset || '').trim().toLowerCase() || !ob.as || (asset || '').toLowerCase() === 'general';
-          return uMatch && asMatch;
-        });
+        if (unitCS.length === 0) {
+          const relevantData = getBalTypeData('stock').filter((r) => isUnitMatch(r.u || r.c, unit) && (r.as || r.at || 'General').trim().toLowerCase() === (asset || '').trim().toLowerCase());
+          const typeOBs = getBalTypeOB('stock').filter((ob) => {
+            const uMatch = isUnitMatch(ob.u || ob.c, unit);
+            const asMatch = (ob.as || ob.at || 'General').trim().toLowerCase() === (asset || '').trim().toLowerCase() || !ob.as || (asset || '').toLowerCase() === 'general';
+            return uMatch && asMatch;
+          });
 
-        relevantData.forEach((r) => {
-          const lgKey = r.lg || r.sh || 'Stock Item';
-          if (!itemsMap[lgKey]) {
-            itemsMap[lgKey] = { name: lgKey, qty: 0, rate: 0, val: 0, uom: '', location: '', group: r.mh || '', count: 0 };
-          }
-          if (itemsMap[lgKey].val === 0 && (r.dr || r.cr)) {
-            itemsMap[lgKey].val += (r.dr - r.cr);
-          }
-          itemsMap[lgKey].count++;
-        });
+          relevantData.forEach((r) => {
+            const lgKey = r.lg || r.sh || 'Stock Item';
+            if (!itemsMap[lgKey]) {
+              itemsMap[lgKey] = { name: lgKey, qty: 0, rate: 0, val: 0, uom: '', location: '', group: r.mh || '', count: 0 };
+            }
+            if (itemsMap[lgKey].val === 0 && (r.dr || r.cr)) {
+              itemsMap[lgKey].val += (r.dr - r.cr);
+            }
+            if (r.lg) itemsMap[lgKey].count++;
+          });
 
-        typeOBs.forEach((ob) => {
-          const lgKey = ob.lg || ob.sh || 'Stock Item';
-          if (!itemsMap[lgKey]) {
-            itemsMap[lgKey] = { name: lgKey, qty: 0, rate: 0, val: 0, uom: '', location: '', group: ob.mh || '', count: 0 };
-          }
-          if (itemsMap[lgKey].val === 0 && (ob.obDr || ob.obCr)) {
-            itemsMap[lgKey].val += ((ob.obDr || 0) - (ob.obCr || 0));
-          }
-          itemsMap[lgKey].count++;
-        });
+          typeOBs.forEach((ob) => {
+            const lgKey = ob.lg || ob.sh || 'Stock Item';
+            if (!itemsMap[lgKey]) {
+              itemsMap[lgKey] = { name: lgKey, qty: 0, rate: 0, val: 0, uom: '', location: '', group: ob.mh || '', count: 0 };
+            }
+            if (itemsMap[lgKey].val === 0 && (ob.obDr || ob.obCr)) {
+              itemsMap[lgKey].val += ((ob.obDr || 0) - (ob.obCr || 0));
+            }
+            if (ob.lg) itemsMap[lgKey].count++;
+          });
+        }
 
         if (Object.keys(itemsMap).length === 0) {
           itemsMap['Stock-in-Hand'] = { name: 'Stock-in-Hand', qty: 0, rate: 0, val: 0, uom: '', location: '', group: '', count: 0 };
