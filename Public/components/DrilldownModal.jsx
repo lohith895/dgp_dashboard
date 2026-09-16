@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import * as XLSX from 'xlsx';
-import { fmtINR, formatDate, fmtQty, fmtRate, cleanUom } from '../utils/formatters';
+import { fmtINR, formatDate, fmtQty, fmtRate, cleanUom, cleanText } from '../utils/formatters';
 import { compareValues, safeSort } from '../utils/sortUtils';
 import { filterBalanceData, filterBalanceOB, isUnitMatch } from '../utils/balanceUtils';
 
@@ -1021,7 +1021,7 @@ export default function DrilldownModal({
                       <td style={{ textAlign: 'center', fontSize: '12px', color: '#64748b' }}>
                         {(() => {
                           const cu = cleanUom(r.uom);
-                          const cg = (r.group || '').trim();
+                          const cg = cleanText(r.group);
                           if (cu && cg && cu.toLowerCase() !== cg.toLowerCase()) return `${cu} • ${cg}`;
                           return cu || cg || '-';
                         })()}

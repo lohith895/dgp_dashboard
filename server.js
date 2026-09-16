@@ -976,13 +976,17 @@ async function checkTallyConnection() {
 /** Safe string conversion (handles undefined, numbers, objects with #text, etc.) */
 function str(val) {
     if (val === undefined || val === null) return "";
+    let s = "";
     if (typeof val === "object") {
-        if (val["#text"] !== undefined) return String(val["#text"]).trim();
-        const first = Object.values(val).find(v => typeof v === "string" || typeof v === "number");
-        if (first !== undefined) return String(first).trim();
-        return "";
+        if (val["#text"] !== undefined) s = String(val["#text"]);
+        else {
+            const first = Object.values(val).find(v => typeof v === "string" || typeof v === "number");
+            s = first !== undefined ? String(first) : "";
+        }
+    } else {
+        s = String(val);
     }
-    return String(val).trim();
+    return s.replace(/&#\d+;/g, "").replace(/[\x00-\x1F\x7F]/g, "").trim();
 }
 
 /** Safe amount extraction (handles numbers, comma strings, objects with #text) */
