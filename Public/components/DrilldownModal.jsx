@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import * as XLSX from 'xlsx';
 import { fmtINR, formatDate, fmtQty, fmtRate, cleanUom } from '../utils/formatters';
 import { compareValues, safeSort } from '../utils/sortUtils';
-import { filterBalanceData, filterBalanceOB } from '../utils/balanceUtils';
+import { filterBalanceData, filterBalanceOB, isUnitMatch } from '../utils/balanceUtils';
 
 export default function DrilldownModal({
   show,
@@ -13,7 +13,8 @@ export default function DrilldownModal({
   computeKPIs,
   rawData,
   openingBalances,
-  closingStock = []
+  closingStock = [],
+  bankLedgers = []
 }) {
   const [accountSearch, setAccountSearch] = useState('');
   const [history, setHistory] = useState([]);
@@ -310,8 +311,8 @@ export default function DrilldownModal({
   );
 
   // Helper for cash, bank & stock detection directly from Tally record properties
-  const getBalTypeData = (type) => filterBalanceData(data, type);
-  const getBalTypeOB = (type) => filterBalanceOB(getEffectiveOB ? getEffectiveOB() : [], type);
+  const getBalTypeData = (type) => filterBalanceData(data, type, bankLedgers);
+  const getBalTypeOB = (type) => filterBalanceOB(getEffectiveOB ? getEffectiveOB() : [], type, bankLedgers);
 
 
   // Helper: compute Unit KPIs
@@ -356,7 +357,8 @@ export default function DrilldownModal({
           const uKey = (cs.u || cs.c || 'General').trim();
           if (!unitsStockMap[uKey]) unitsStockMap[uKey] = { qty: 0, val: 0, items: new Set(), uoms: new Set() };
           unitsStockMap[uKey].qty += (cs.qty || 0);
-          unitsStockMap[uKey].val += (cs.value || 0);
+          const stockVal = cs.val !== undefined ? cs.val : (cs.value || 0);
+          unitsStockMap[uKey].val += stockVal;
           if (cs.lg) unitsStockMap[uKey].items.add(cs.lg);
           if (cs.unit) {
             const cu = cleanUom(cs.unit);
@@ -603,14 +605,15 @@ export default function DrilldownModal({
       // SPECIALIZED STOCK DRILLDOWN (LEVEL 2)
       // ==========================================
       if (balType === 'stock') {
-        const unitCS = (closingStock || []).filter((cs) => (cs.u || cs.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase());
+        const unitCS = (closingStock || []).filter((cs) => isUnitMatch(cs.u || cs.c, unit));
         const assetsMap = {};
 
         unitCS.forEach((cs) => {
           const aKey = cs.as || cs.at || cs.sh || 'Stock & Inventory';
           if (!assetsMap[aKey]) assetsMap[aKey] = { qty: 0, val: 0, items: new Set(), uoms: new Set() };
           assetsMap[aKey].qty += (cs.qty || 0);
-          assetsMap[aKey].val += (cs.value || 0);
+          const stockVal = cs.val !== undefined ? cs.val : (cs.value || 0);
+          assetsMap[aKey].val += stockVal;
           if (cs.lg) assetsMap[aKey].items.add(cs.lg);
           if (cs.unit) {
             const cu = cleanUom(cs.unit);
@@ -618,8 +621,8 @@ export default function DrilldownModal({
           }
         });
 
-        const relevantData = getBalTypeData('stock').filter((r) => (r.u || r.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase());
-        const typeOBs = getBalTypeOB('stock').filter((ob) => (ob.u || ob.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase());
+        const relevantData = getBalTypeData('stock').filter((r) => isUnitMatch(r.u || r.c, unit));
+        const typeOBs = getBalTypeOB('stock').filter((ob) => isUnitMatch(ob.u || ob.c, unit));
 
         relevantData.forEach((r) => {
           const aKey = r.as || r.at || 'Stock & Inventory';
@@ -865,7 +868,7 @@ export default function DrilldownModal({
       // ==========================================
       if (balType === 'stock') {
         const unitCS = (closingStock || []).filter((cs) => {
-          const uMatch = (cs.u || cs.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase();
+          const uMatch = isUnitMatch(cs.u || cs.c, unit);
           const aKey = cs.as || cs.at || cs.sh || 'Stock & Inventory';
           const aMatch = aKey.trim().toLowerCase() === (asset || '').trim().toLowerCase() || (asset || '').toLowerCase() === 'all' || (asset || '').toLowerCase() === 'general' || (asset || '').toLowerCase() === 'stock & inventory';
           return uMatch && (aMatch || !asset);
@@ -887,14 +890,15 @@ export default function DrilldownModal({
             };
           }
           itemsMap[lgKey].qty += (cs.qty || 0);
-          itemsMap[lgKey].val += (cs.value || 0);
+          const stockVal = cs.val !== undefined ? cs.val : (cs.value || 0);
+          itemsMap[lgKey].val += stockVal;
           if (cs.rate) itemsMap[lgKey].rate = cs.rate;
           itemsMap[lgKey].count++;
         });
 
-        const relevantData = getBalTypeData('stock').filter((r) => (r.u || r.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase() && (r.as || r.at || 'General').trim().toLowerCase() === (asset || '').trim().toLowerCase());
+        const relevantData = getBalTypeData('stock').filter((r) => isUnitMatch(r.u || r.c, unit) && (r.as || r.at || 'General').trim().toLowerCase() === (asset || '').trim().toLowerCase());
         const typeOBs = getBalTypeOB('stock').filter((ob) => {
-          const uMatch = (ob.u || ob.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase();
+          const uMatch = isUnitMatch(ob.u || ob.c, unit);
           const asMatch = (ob.as || ob.at || 'General').trim().toLowerCase() === (asset || '').trim().toLowerCase() || !ob.as || (asset || '').toLowerCase() === 'general';
           return uMatch && asMatch;
         });
@@ -1159,7 +1163,7 @@ export default function DrilldownModal({
       // ==========================================
       if (balType === 'stock') {
         const stockItem = (closingStock || []).find(
-          (cs) => (cs.u || cs.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase() &&
+          (cs) => isUnitMatch(cs.u || cs.c, unit) &&
             (cs.lg || '').trim().toLowerCase() === (ledgerName || '').trim().toLowerCase()
         ) || currentView.itemDetails || {};
 
@@ -1178,7 +1182,7 @@ export default function DrilldownModal({
 
         // Collect matching transactions for this unit & stock item / asset
         const unitData = (data || []).filter(
-          (r) => (r.u || r.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase()
+          (r) => isUnitMatch(r.u || r.c, unit)
         );
 
         // 1. Exact ledger match
@@ -2555,7 +2559,7 @@ export default function DrilldownModal({
     }
 
     if (type === 'category' && category === 'Working Capital') {
-      const kpis = computeKPIs ? computeKPIs(data) : { curAssets: 0, curLiab: 0, workingCapital: 0 };
+      const kpis = computeKPIs ? computeKPIs(data) : { curAssets: 0, closingStockVal: 0, curLiab: 0, workingCapital: 0 };
 
       return (
         <div>
@@ -2567,6 +2571,10 @@ export default function DrilldownModal({
               <div className={`dd-sum-val ${kpis.curAssets >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>
                 {fmtINR(kpis.curAssets)}
               </div>
+            </div>
+            <div className="dd-summary-card">
+              <div className="dd-sum-label">CLOSING STOCK</div>
+              <div className="dd-sum-val dd-bal-positive">{fmtINR(kpis.closingStockVal || 0)}</div>
             </div>
             <div className="dd-summary-card">
               <div className="dd-sum-label">CURRENT LIABILITIES</div>
@@ -2583,7 +2591,7 @@ export default function DrilldownModal({
           </div>
 
           <p style={{ color: '#64748b', fontSize: '13px', margin: '15px 0' }}>
-            Working Capital = Current Assets – Current Liabilities
+            Working Capital = Current Assets + Closing Stock – Current Liabilities
           </p>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }} id="ddWCOverview">

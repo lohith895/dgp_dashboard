@@ -1,6 +1,6 @@
 import React from 'react';
 import { fmtINR } from '../utils/formatters';
-import { filterBalanceData } from '../utils/balanceUtils';
+import { filterBalanceData, isUnitMatch } from '../utils/balanceUtils';
 
 export default function CashBankBalances({
   filteredData,
@@ -22,8 +22,8 @@ export default function CashBankBalances({
   const totalStockOB = stockOBs.reduce((acc, ob) => acc + ((ob.obDr || 0) - (ob.obCr || 0)), 0);
 
   const relevantClosingStock = (closingStock || []).filter(cs => {
-    const uName = (cs.u || cs.unitName || '').trim().toLowerCase();
-    if (filterUnit && filterUnit !== 'All' && uName && uName !== filterUnit.trim().toLowerCase()) return false;
+    const uName = (cs.u || cs.unitName || cs.c || '').trim();
+    if (!isUnitMatch(uName, filterUnit)) return false;
     if (filterActivity && filterActivity !== 'All') {
       const act = (cs.as || cs.at || cs.assetType || '').trim().toLowerCase();
       if (act && act !== filterActivity.trim().toLowerCase()) return false;
@@ -90,7 +90,8 @@ export default function CashBankBalances({
   relevantClosingStock.forEach((cs) => {
     const key = cs.lg || 'Closing Stock';
     if (!stockAccounts[key]) stockAccounts[key] = { dr: 0, cr: 0 };
-    stockAccounts[key].dr += cs.value || 0;
+    const stockVal = cs.val !== undefined ? cs.val : (cs.value || 0);
+    stockAccounts[key].dr += stockVal;
   });
 
   let totalStock = 0;

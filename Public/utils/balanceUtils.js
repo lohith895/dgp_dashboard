@@ -41,50 +41,59 @@ export function isExpenseOrLiability(r) {
 
 export function isCashRecord(r) {
   if (!r || isExpenseOrLiability(r)) return false;
-  const mh = (r.mh || '').toLowerCase();
-  const sh = (r.sh || '').toLowerCase();
-  const lg = (r.lg || '').toLowerCase();
+  const sh = (r.sh || r.lGroup || '').trim().toLowerCase();
 
+  // Strictly check that Sub Head is Cash in hand / Cash-in-hand / Cash
   return (
-    mh.includes('cash') ||
-    sh.includes('cash') ||
-    lg.includes('cash')
+    sh === 'cash in hand' ||
+    sh === 'cash-in-hand' ||
+    sh === 'cash' ||
+    sh.includes('cash in hand') ||
+    sh.includes('cash-in-hand')
   );
 }
 
 export function isBankRecord(r, bankLedgers = []) {
   if (!r || isExpenseOrLiability(r)) return false;
-  const mh = (r.mh || '').toLowerCase();
-  const sh = (r.sh || '').toLowerCase();
-  const lg = (r.lg || '').toLowerCase();
+  const sh = (r.sh || r.lGroup || '').trim().toLowerCase();
+  const lg = r.lg || r.lName;
 
-  if (Array.isArray(bankLedgers) && bankLedgers.includes(r.lg)) {
+  if (Array.isArray(bankLedgers) && bankLedgers.length > 0 && bankLedgers.includes(lg)) {
     return true;
   }
 
-  const bankKeywords = [
-    'sbi', 'icici', 'hdfc', 'axis', 'pnb', 'canara', 'bob', 'kotak',
-    'union bank', 'indian bank', 'bank of baroda', 'state bank', 'bank'
-  ];
-
+  // Strictly check that Sub Head is Bank Accounts / Bank Account / Bank OD / Bank OCC
   return (
-    mh.includes('bank') ||
-    sh.includes('bank') ||
-    bankKeywords.some(b => lg.includes(b) || sh.includes(b))
+    sh === 'bank accounts' ||
+    sh === 'bank account' ||
+    sh.includes('bank account') ||
+    sh.includes('bank accounts') ||
+    sh.includes('bank od') ||
+    sh.includes('bank occ')
   );
 }
 
 export function isStockRecord(r) {
   if (!r) return false;
-  const mh = (r.mh || '').toLowerCase();
-  const sh = (r.sh || '').toLowerCase();
-  const lg = (r.lg || '').toLowerCase();
-  const as = (r.as || '').toLowerCase();
-  const at = (r.at || '').toLowerCase();
+
+  // Direct stock object check (closing stock items with val/qty/opVal)
+  if (r.val !== undefined || r.value !== undefined || r.qty !== undefined || r.opVal !== undefined) {
+    return true;
+  }
+
+  const mh = (r.mh || r.mainGroup || '').toLowerCase();
+  const sh = (r.sh || r.stockGroup || r.lGroup || '').toLowerCase();
+  const lg = (r.lg || r.itemName || r.lName || '').toLowerCase();
+  const as = (r.as || r.assetSubType || '').toLowerCase();
+  const at = (r.at || r.assetType || '').toLowerCase();
   const cat = (r.cat || '').toLowerCase();
+  const u = (r.u || r.unitName || r.c || '').toLowerCase();
 
   const stockKeywords = [
-    'stock', 'inventory', 'diesel', 'petrol', 'hsd', 'ms', 'speed', 'lubricant', 'oil'
+    'stock', 'inventory', 'diesel', 'petrol', 'hsd', 'ms', 'speed', 'lubricant', 'oil',
+    'cpc', 'atp cpc', 'apwc', 'goods', 'product', 'products', 'canteen', 'welfare', 'fuel',
+    'filling', 'station', '5% products', '0% products', '12% products', '18% products',
+    '28% products', '40% products'
   ];
 
   return stockKeywords.some(s =>
@@ -93,8 +102,26 @@ export function isStockRecord(r) {
     lg.includes(s) ||
     as.includes(s) ||
     at.includes(s) ||
-    cat.includes(s)
+    cat.includes(s) ||
+    u.includes(s)
   );
+}
+
+export function isUnitMatch(recordUnit, filterUnit) {
+  if (!filterUnit || filterUnit === 'All') return true;
+  if (!recordUnit) return true;
+  const rU = String(recordUnit).trim().toLowerCase();
+  const fU = String(filterUnit).trim().toLowerCase();
+  if (rU === fU) return true;
+
+  // Strip financial year patterns like 2025-26, 2024-25, 2025, etc.
+  const rClean = rU.replace(/20\d{2}-\d{2,4}|20\d{2}/g, '').trim();
+  const fClean = fU.replace(/20\d{2}-\d{2,4}|20\d{2}/g, '').trim();
+
+  if (rClean && fClean && (rClean === fClean || rU.includes(fClean) || fU.includes(rClean))) {
+    return true;
+  }
+  return false;
 }
 
 export function filterBalanceData(data = [], type, bankLedgers = []) {

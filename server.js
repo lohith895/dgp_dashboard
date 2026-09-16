@@ -197,28 +197,37 @@ function extractLedgerName(item) {
 /** Extract ledger group / sub head */
 function extractLedgerGroup(item, fallback = "General") {
     if (!item) return fallback;
-    if (typeof item.LEDGERGROUP === "string" && item.LEDGERGROUP.trim()) return item.LEDGERGROUP.trim();
-    if (typeof item["@_LEDGERGROUP"] === "string" && item["@_LEDGERGROUP"].trim()) return item["@_LEDGERGROUP"].trim();
-    if (typeof item.PARENT === "string" && item.PARENT.trim()) return item.PARENT.trim();
-    if (typeof item["@_PARENT"] === "string" && item["@_PARENT"].trim()) return item["@_PARENT"].trim();
-    if (typeof item.SUBGROUP === "string" && item.SUBGROUP.trim()) return item.SUBGROUP.trim();
-    if (typeof item.SUBHEAD === "string" && item.SUBHEAD.trim()) return item.SUBHEAD.trim();
-    if (typeof item.GROUP === "string" && item.GROUP.trim()) return item.GROUP.trim();
-    if (typeof item.STOCKGROUP === "string" && item.STOCKGROUP.trim()) return item.STOCKGROUP.trim();
-    if (typeof item.MAINGROUP === "string" && item.MAINGROUP.trim()) return item.MAINGROUP.trim();
+    const candidates = [
+        item.LEDGERGROUP, item["@_LEDGERGROUP"], item.DGPLEDGERGROUP, item["@_DGPLEDGERGROUP"],
+        item.SUBGROUP, item["@_SUBGROUP"], item.DGPSUBGROUP, item["@_DGPSUBGROUP"],
+        item.SUBHEAD, item["@_SUBHEAD"], item.DGPSUBHEAD, item["@_DGPSUBHEAD"],
+        item.GROUP, item["@_GROUP"], item.DGPGROUP, item["@_DGPGROUP"],
+        item.STOCKGROUP, item["@_STOCKGROUP"],
+        item.PARENT, item["@_PARENT"], item.DGPPARENT, item["@_DGPPARENT"]
+    ];
+    for (const c of candidates) {
+        const val = str(c);
+        if (val && val.trim()) return val.trim();
+    }
     return fallback;
 }
 
 /** Extract main group / category */
-function extractMainGroup(item, fallback = "Current Assets") {
+function extractMainGroup(item, fallback = "") {
     if (!item) return fallback;
-    if (typeof item.MAINGROUP === "string" && item.MAINGROUP.trim()) return item.MAINGROUP.trim();
-    if (typeof item["@_MAINGROUP"] === "string" && item["@_MAINGROUP"].trim()) return item["@_MAINGROUP"].trim();
-    if (typeof item.MAINHEAD === "string" && item.MAINHEAD.trim()) return item.MAINHEAD.trim();
-    if (typeof item.PARENTGROUP === "string" && item.PARENTGROUP.trim()) return item.PARENTGROUP.trim();
-    if (typeof item.CATEGORY === "string" && item.CATEGORY.trim()) return item.CATEGORY.trim();
-    if (typeof item.PARENT === "string" && item.PARENT.trim()) return item.PARENT.trim();
-    if (typeof item.LEDGERGROUP === "string" && item.LEDGERGROUP.trim()) return item.LEDGERGROUP.trim();
+    const candidates = [
+        item.MAINGROUP, item["@_MAINGROUP"], item.DGPMAINGROUP, item["@_DGPMAINGROUP"],
+        item.MAINHEAD, item["@_MAINHEAD"], item.DGPMAINHEAD, item["@_DGPMAINHEAD"],
+        item.PRIMARYGROUP, item["@_PRIMARYGROUP"], item.DGPPRIMARYGROUP, item["@_DGPPRIMARYGROUP"],
+        item.PARENTGROUP, item["@_PARENTGROUP"], item.DGPPARENTGROUP, item["@_DGPPARENTGROUP"],
+        item.CATEGORY, item["@_CATEGORY"], item.DGPCATEGORY, item["@_DGPCATEGORY"],
+        item.PARENT, item["@_PARENT"], item.DGPPARENT, item["@_DGPPARENT"],
+        item.LEDGERGROUP, item["@_LEDGERGROUP"], item.DGPLEDGERGROUP, item["@_DGPLEDGERGROUP"]
+    ];
+    for (const c of candidates) {
+        const val = str(c);
+        if (val && val.trim()) return val.trim();
+    }
     return fallback;
 }
 
@@ -617,11 +626,12 @@ async function fetchFromTally(triggerSource = "periodic") {
                         units.add(uName);
                     }
                     const lgLower = lName.toLowerCase();
+                    const shLower = lGroup.trim().toLowerCase();
                     const isExpenseOrLiab = cat === "Revenue Expenditure" || cat === "District Expenditure" || cat === "Current Liabilities" || cat === "Capital Funds" || lgLower.includes("charge") || lgLower.includes("fee") || lgLower.includes("expense") || lgLower.includes("interest") || lgLower.includes("bill") || lgLower.includes("fund");
-                    if (!isExpenseOrLiab && (["bank", "sbi", "icici", "hdfc", "axis", "pnb", "canara", "bob", "kotak", "union bank", "indian bank", "bank of baroda", "state bank"].some(b => lgLower.includes(b)) || lGroup.toLowerCase().includes("bank"))) {
+                    if (!isExpenseOrLiab && (shLower === "bank accounts" || shLower === "bank account" || shLower.includes("bank account") || shLower.includes("bank accounts") || shLower.includes("bank od") || shLower.includes("bank occ"))) {
                         bankLedgers.add(lName);
                     }
-                    if (!isExpenseOrLiab && lGroup.toLowerCase().includes("cash")) {
+                    if (!isExpenseOrLiab && (shLower === "cash in hand" || shLower === "cash-in-hand" || shLower === "cash" || shLower.includes("cash in hand") || shLower.includes("cash-in-hand"))) {
                         cashSubHeads.add(lGroup);
                     }
                 }
@@ -658,6 +668,7 @@ async function fetchFromTally(triggerSource = "periodic") {
                         at: parsed.assetType,
                         as: parsed.assetSubType || parsed.itemName,
                         l: parsed.assetLocation,
+                        val: parsed.val,
                         value: parsed.val,
                         qty: parsed.qty,
                         rate: parsed.rate,
@@ -712,6 +723,7 @@ async function fetchFromTally(triggerSource = "periodic") {
                                 at: parsed.assetType,
                                 as: parsed.assetSubType || parsed.itemName,
                                 l: parsed.assetLocation,
+                                val: parsed.val,
                                 value: parsed.val,
                                 qty: parsed.qty,
                                 rate: parsed.rate,
@@ -819,11 +831,12 @@ async function fetchFromTally(triggerSource = "periodic") {
                     const cat = classifyMainHead(mainGroup, ledgerGroup, ledgerName);
 
                     const lgLower = ledgerName.toLowerCase();
+                    const shLower = ledgerGroup.trim().toLowerCase();
                     const isExpenseOrLiab = cat === "Revenue Expenditure" || cat === "District Expenditure" || cat === "Current Liabilities" || cat === "Capital Funds" || lgLower.includes("charge") || lgLower.includes("fee") || lgLower.includes("expense") || lgLower.includes("interest") || lgLower.includes("bill") || lgLower.includes("fund");
-                    if (!isExpenseOrLiab && (["bank", "sbi", "icici", "hdfc", "axis", "pnb", "canara", "bob", "kotak", "union bank", "indian bank", "bank of baroda", "state bank"].some(b => lgLower.includes(b)) || ledgerGroup.toLowerCase().includes("bank"))) {
+                    if (!isExpenseOrLiab && (shLower === "bank accounts" || shLower === "bank account" || shLower.includes("bank account") || shLower.includes("bank accounts") || shLower.includes("bank od") || shLower.includes("bank occ"))) {
                         bankLedgers.add(ledgerName);
                     }
-                    if (!isExpenseOrLiab && ledgerGroup.toLowerCase().includes("cash")) {
+                    if (!isExpenseOrLiab && (shLower === "cash in hand" || shLower === "cash-in-hand" || shLower === "cash" || shLower.includes("cash in hand") || shLower.includes("cash-in-hand"))) {
                         cashSubHeads.add(ledgerGroup);
                     }
 
@@ -1040,27 +1053,112 @@ function classifyMainHead(mh, sh, lg) {
     const l = (lg || "").toLowerCase().replace(/[\r\n]/g, "").trim();
     const comb = `${m} ${s} ${l}`;
 
-    // 1. Bank charges / fees / expense rules MUST be prioritized over generic "bank" or "cash" matching
+    // 1. Check for District Expenditure (sub head / group / ledger contains district exp)
     if (
-        comb.includes("bank charge") || comb.includes("bank charges") ||
-        comb.includes("bank account charge") || comb.includes("bank account charges") ||
-        comb.includes("bank fee") || comb.includes("bank fees") ||
-        comb.includes("bank commission") || comb.includes("bank interest paid") ||
-        comb.includes("finance charge") || comb.includes("finance charges") ||
-        comb.includes("service charge") || comb.includes("service charges") ||
-        comb.includes("processing fee") || comb.includes("annual fee") ||
-        comb.includes("sms charge") || comb.includes("sms charges")
+        s.includes("district") || s.includes("dist exp") || s.includes("dist. exp") ||
+        comb.includes("district expenditure") || comb.includes("dist expenditure") ||
+        comb.includes("district expenses") || comb.includes("dist expenses") ||
+        comb.includes("district exp") || comb.includes("dist exp") ||
+        comb.includes("district expense") || comb.includes("district level")
+    ) {
+        return "District Expenditure";
+    }
+
+    // 2. Revenue Incomes, Direct Incomes, Indirect Incomes, Sales Accounts -> Revenue Income
+    if (
+        m.includes("revenue income") || m.includes("revenue incomes") ||
+        m.includes("direct income") || m.includes("direct incomes") ||
+        m.includes("indirect income") || m.includes("indirect incomes") ||
+        m.includes("sales account") || m.includes("sales accounts") ||
+        m.includes("sale account") || m.includes("sale accounts") ||
+        comb.includes("revenue income") || comb.includes("revenue incomes") ||
+        comb.includes("direct income") || comb.includes("direct incomes") ||
+        comb.includes("indirect income") || comb.includes("indirect incomes") ||
+        comb.includes("sales account") || comb.includes("sales accounts") ||
+        comb.includes("sale account") || comb.includes("sale accounts") ||
+        comb.includes("revenue receipt") || comb.includes("revenue receipts") ||
+        m === "sales" || m === "sale" || s === "sales" || l.includes("sales income")
+    ) {
+        return "Revenue Income";
+    }
+
+    // 3. Revenue Expenses, Direct Expenses, Indirect Expenses (not District Expenses) -> Revenue Expenditure
+    if (
+        m.includes("revenue expenditure") || m.includes("revenue exp") ||
+        m.includes("revenue expense") || m.includes("revenue expenses") ||
+        m.includes("direct expense") || m.includes("direct expenses") || m.includes("direct exp") ||
+        m.includes("indirect expense") || m.includes("indirect expenses") || m.includes("indirect exp") ||
+        m.includes("purchase account") || m.includes("purchase accounts") || m.includes("purchases") ||
+        comb.includes("revenue expenditure") || comb.includes("revenue exp") ||
+        comb.includes("revenue expense") || comb.includes("revenue expenses") ||
+        comb.includes("direct expense") || comb.includes("direct expenses") || comb.includes("direct exp") ||
+        comb.includes("indirect expense") || comb.includes("indirect expenses") || comb.includes("indirect exp") ||
+        comb.includes("purchase account") || comb.includes("purchase accounts") ||
+        comb.includes("purchases") || comb.includes("operating expenses") ||
+        comb.includes("bank charge") || comb.includes("bank fee") || comb.includes("expense") || comb.includes("charges") || comb.includes("fee")
     ) {
         return "Revenue Expenditure";
     }
 
-    if (comb.includes("district expenditure") || comb.includes("dist expenditure") || comb.includes("district exp") || comb.includes("dist exp") || comb.includes("district expense") || comb.includes("district")) return "District Expenditure";
-    if (comb.includes("capital fund") || comb.includes("capital receipt") || comb.includes("capital account") || comb.includes("capital reserve") || comb.includes("reserves & surplus") || comb.includes("reserves and surplus") || comb.includes("reserve & surplus") || comb.includes("reserve and surplus") || comb.includes("corpus fund") || comb.includes("capital liab") || comb.includes("retained earnings") || comb.includes("share capital") || comb.includes("equity capital") || comb.includes("loans (liability)") || comb.includes("borrowings")) return "Capital Funds";
-    if (comb.includes("revenue income") || comb.includes("revenue receipts") || comb.includes("revenue receipt") || comb.includes("revenue incomes") || comb.includes("sales income") || comb.includes("direct incomes") || comb.includes("direct income") || comb.includes("indirect incomes") || comb.includes("indirect income") || comb.includes("sales accounts") || comb.includes("sales account") || comb.includes("sales")) return "Revenue Income";
-    if (comb.includes("revenue expenditure") || comb.includes("revenue exp") || comb.includes("indirect expenses") || comb.includes("indirect expense") || comb.includes("direct expenses") || comb.includes("direct expense") || comb.includes("operating expenses") || comb.includes("purchase accounts") || comb.includes("purchase account") || comb.includes("purchases") || comb.includes("expense") || comb.includes("charges") || comb.includes("charge") || comb.includes("fee") || comb.includes("fees")) return "Revenue Expenditure";
-    if (comb.includes("capital expenditure") || comb.includes("capital exp") || comb.includes("fixed asset") || comb.includes("fixed assets") || comb.includes("investments") || comb.includes("investment")) return "Capital Expenditure";
-    if (comb.includes("current liabilities") || comb.includes("current liability") || comb.includes("sundry creditors") || comb.includes("sundry creditor") || comb.includes("duties & taxes") || comb.includes("duties and taxes") || comb.includes("provisions") || comb.includes("provision") || comb.includes("unsecured loans") || comb.includes("secured loans") || comb.includes("creditor")) return "Current Liabilities";
-    if (comb.includes("current assets") || comb.includes("current asset") || comb.includes("cash-in-hand") || comb.includes("cash in hand") || comb.includes("cash") || comb.includes("bank accounts") || comb.includes("bank account") || comb.includes("bank") || comb.includes("sundry debtors") || comb.includes("sundry debtor") || comb.includes("debtor") || comb.includes("loans & advances") || comb.includes("loans and advances") || comb.includes("deposits (asset)") || comb.includes("stock-in-hand") || comb.includes("stock in hand") || comb.includes("stock") || comb.includes("inventory")) return "Current Assets";
+    // 4. Capital Funds
+    if (
+        m.includes("capital fund") || m.includes("capital account") ||
+        m.includes("capital reserve") || m.includes("reserves & surplus") ||
+        m.includes("reserves and surplus") || m.includes("corpus fund") ||
+        comb.includes("capital fund") || comb.includes("capital account") ||
+        comb.includes("capital reserve") || comb.includes("reserves & surplus") ||
+        comb.includes("reserves and surplus") || comb.includes("corpus fund") ||
+        comb.includes("retained earnings") || comb.includes("share capital") ||
+        comb.includes("borrowings") || comb.includes("capital liab")
+    ) {
+        return "Capital Funds";
+    }
+
+    // 5. Capital Expenditure / Fixed Assets
+    if (
+        m.includes("capital expenditure") || m.includes("capital exp") ||
+        m.includes("fixed asset") || m.includes("fixed assets") ||
+        comb.includes("capital expenditure") || comb.includes("capital exp") ||
+        comb.includes("fixed asset") || comb.includes("fixed assets") ||
+        comb.includes("investment") || comb.includes("investments")
+    ) {
+        return "Capital Expenditure";
+    }
+
+    // 6. Current Liabilities
+    if (
+        m.includes("current liabilities") || m.includes("current liability") ||
+        m.includes("sundry creditors") || m.includes("sundry creditor") ||
+        m.includes("duties & taxes") || m.includes("duties and taxes") ||
+        m.includes("provisions") ||
+        comb.includes("current liabilities") || comb.includes("current liability") ||
+        comb.includes("sundry creditors") || comb.includes("sundry creditor") ||
+        comb.includes("duties & taxes") || comb.includes("duties and taxes") ||
+        comb.includes("provisions") || comb.includes("provision") ||
+        comb.includes("unsecured loans") || comb.includes("secured loans")
+    ) {
+        return "Current Liabilities";
+    }
+
+    // 7. Current Assets
+    if (
+        m.includes("current assets") || m.includes("current asset") ||
+        m.includes("cash") || m.includes("bank") ||
+        m.includes("sundry debtors") || m.includes("sundry debtor") ||
+        comb.includes("current assets") || comb.includes("current asset") ||
+        comb.includes("cash") || comb.includes("bank") ||
+        comb.includes("sundry debtors") || comb.includes("sundry debtor") ||
+        comb.includes("loans & advances") || comb.includes("deposits") ||
+        comb.includes("stock") || comb.includes("inventory")
+    ) {
+        return "Current Assets";
+    }
+
+    // Fallbacks if m had an explicit value
+    if (m.includes("income") || m.includes("sale")) return "Revenue Income";
+    if (m.includes("expense") || m.includes("purchase") || m.includes("exp")) return "Revenue Expenditure";
+    if (m.includes("liab") || m.includes("creditor") || m.includes("tax")) return "Current Liabilities";
+    if (m.includes("asset") || m.includes("debtor") || m.includes("cash") || m.includes("bank")) return "Current Assets";
 
     return "Current Assets";
 }

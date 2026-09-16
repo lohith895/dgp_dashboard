@@ -18,7 +18,7 @@ import DrilldownModal from './components/DrilldownModal';
 import AssetMasterModal from './components/AssetMasterModal';
 import UnitUserModal from './components/UnitUserModal';
 import FuelStationsModal from './components/FuelStationsModal';
-import { filterBalanceOB } from './utils/balanceUtils';
+import { filterBalanceOB, isUnitMatch } from './utils/balanceUtils';
 
 function TallyDashboard() {
   const { user, token, logout } = useAuth();
@@ -321,8 +321,8 @@ function TallyDashboard() {
       }
 
       const closingStockVal = (closingStock || []).reduce((acc, cs) => {
-        const uName = (cs.u || cs.unitName || '').trim().toLowerCase();
-        if (filterUnit && filterUnit !== 'All' && uName && uName !== filterUnit.trim().toLowerCase()) return acc;
+        const uName = (cs.u || cs.unitName || cs.c || '').trim();
+        if (!isUnitMatch(uName, filterUnit)) return acc;
         if (filterActivity && filterActivity !== 'All') {
           const act = (cs.as || cs.at || cs.assetType || '').trim().toLowerCase();
           if (act && act !== filterActivity.trim().toLowerCase()) return acc;
@@ -336,13 +336,14 @@ function TallyDashboard() {
       const netProfit = netProfitWithDist;
 
       const curAssets = curAssetDr - curAssetCr;
+      const curAssetsWithStock = curAssets + closingStockVal;
       const curLiab = curLiabCr - curLiabDr;
       const capExp = capExpDr - capExpCr;
       const capFunds = capFundCr - capFundDr;
-      const netWorth = capExp + curAssets + closingStockVal - capFunds;
-      const workingCapital = curAssets - curLiab;
+      const netWorth = capExp + curAssetsWithStock - capFunds;
+      const workingCapital = curAssetsWithStock - curLiab;
 
-      return { revIncome, closingStockVal, revExp, distExp, netProfitBeforeDist, netProfitWithDist, netProfit, curAssets, curLiab, capExp, capFunds, netWorth, workingCapital };
+      return { revIncome, closingStockVal, revExp, distExp, netProfitBeforeDist, netProfitWithDist, netProfit, curAssets, curAssetsWithStock, curLiab, capExp, capFunds, netWorth, workingCapital };
     },
     [getEffectiveOB, closingStock, filterUnit, filterActivity]
   );
@@ -556,6 +557,7 @@ function TallyDashboard() {
         rawData={rawData}
         openingBalances={openingBalances}
         closingStock={closingStock}
+        bankLedgers={bankLedgers}
       />
 
       <AssetMasterModal

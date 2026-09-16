@@ -8,11 +8,12 @@ export default function FinancialCards({ kpis, onOpenDrilldown }) {
   const totalIncome = (kpis.revIncome || 0) + (kpis.closingStockVal || 0);
   const profitBeforePct = totalIncome ? ((netProfitBefore / totalIncome) * 100).toFixed(1) + '%' : '—';
   const profitWithPct = totalIncome ? ((netProfitWith / totalIncome) * 100).toFixed(1) + '%' : '—';
-  const nwPctBase = kpis.capExp + Math.abs(kpis.curAssets) + (kpis.closingStockVal || 0) + kpis.capFunds;
+  const curAssetsVal = kpis.curAssetsWithStock !== undefined ? kpis.curAssetsWithStock : ((kpis.curAssets || 0) + (kpis.closingStockVal || 0));
+  const nwPctBase = kpis.capExp + Math.abs(curAssetsVal) + kpis.capFunds;
   const nwPct = nwPctBase ? ((kpis.netWorth / nwPctBase) * 100).toFixed(1) + '%' : '—';
-  const wcPctBase = kpis.curAssets + kpis.curLiab;
+  const wcPctBase = Math.abs(curAssetsVal) + Math.abs(kpis.curLiab);
   const wcPct = Math.abs(wcPctBase)
-    ? ((kpis.workingCapital / (Math.abs(kpis.curAssets) + Math.abs(kpis.curLiab))) * 100).toFixed(1) + '%'
+    ? ((kpis.workingCapital / wcPctBase) * 100).toFixed(1) + '%'
     : '—';
 
   const getValueClass = (val) => {
@@ -111,8 +112,40 @@ export default function FinancialCards({ kpis, onOpenDrilldown }) {
 
           <div className="stmt-comp">
             <div className="comp-label">Current Assets</div>
-            <div className={getValueClass(kpis.curAssets)} title={fmtINR(kpis.curAssets)}>
-              {fmtINRShort(kpis.curAssets)}
+            <div className={getValueClass(curAssetsVal)} title={fmtINR(curAssetsVal)}>
+              {fmtINRShort(curAssetsVal)}
+            </div>
+          </div>
+
+          <div className="stmt-comp">
+            <div className="comp-label">Liabilities</div>
+            <div className={getValueClass(kpis.capFunds)} title={fmtINR(kpis.capFunds)}>
+              {fmtINRShort(kpis.capFunds)}
+            </div>
+          </div>
+        </div>
+
+        <div className="stmt-result">
+          <div className="res-label">Net Worth</div>
+          <div className={getResultClass(kpis.netWorth)} title={fmtINR(kpis.netWorth)}>
+            {fmtINRShort(kpis.netWorth)}
+          </div>
+          <div className={getPctClass(kpis.netWorth)}>{nwPct}</div>
+        </div>
+      </div>
+
+      {/* Working Capital Card */}
+      <div
+        className="stmt-card working-card"
+        onClick={() => onOpenDrilldown('Working Capital')}
+        title="Click for Working Capital Breakdown"
+      >
+        <div className="stmt-title">Working Capital</div>
+        <div className="stmt-components">
+          <div className="stmt-comp">
+            <div className="comp-label">Current Assets</div>
+            <div className={getValueClass(curAssetsVal)} title={fmtINR(curAssetsVal)}>
+              {fmtINRShort(curAssetsVal)}
             </div>
           </div>
 
