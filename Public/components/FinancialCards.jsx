@@ -144,38 +144,6 @@ export default function FinancialCards({ kpis, onOpenDrilldown }) {
         <div className="stmt-components">
           <div className="stmt-comp">
             <div className="comp-label">Current Assets</div>
-            <div className={getValueClass(curAssetsVal)} title={fmtINR(curAssetsVal)}>
-              {fmtINRShort(curAssetsVal)}
-            </div>
-          </div>
-
-          <div className="stmt-comp">
-            <div className="comp-label">Liabilities</div>
-            <div className={getValueClass(kpis.capFunds)} title={fmtINR(kpis.capFunds)}>
-              {fmtINRShort(kpis.capFunds)}
-            </div>
-          </div>
-        </div>
-
-        <div className="stmt-result">
-          <div className="res-label">Net Worth</div>
-          <div className={getResultClass(kpis.netWorth)} title={fmtINR(kpis.netWorth)}>
-            {fmtINRShort(kpis.netWorth)}
-          </div>
-          <div className={getPctClass(kpis.netWorth)}>{nwPct}</div>
-        </div>
-      </div>
-
-      {/* Working Capital Card */}
-      <div
-        className="stmt-card working-card"
-        onClick={() => onOpenDrilldown('Working Capital')}
-        title="Click for Working Capital Breakdown"
-      >
-        <div className="stmt-title">Working Capital</div>
-        <div className="stmt-components">
-          <div className="stmt-comp">
-            <div className="comp-label">Current Assets</div>
             <div className={getValueClass(kpis.curAssets)} title={fmtINR(kpis.curAssets)}>
               {fmtINRShort(kpis.curAssets)}
             </div>

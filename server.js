@@ -452,7 +452,7 @@ function parseStockValue(val, isDeemedPos = null) {
     if (!m) return 0;
     let num = parseFloat(m[0]);
     if (/\bcr\b/i.test(s)) return -Math.abs(num);   // explicit Cr = negative stock
-    if (/\bdr\b/i.test(s)) return  Math.abs(num);   // explicit Dr = positive stock
+    if (/\bdr\b/i.test(s)) return Math.abs(num);   // explicit Dr = positive stock
 
     // Tally XML convention: raw "-50000" = Debit = positive stock
     if (s.startsWith("-")) return Math.abs(num);
@@ -483,8 +483,8 @@ function parseClosingStockItem(item) {
 
     const deemedPos = item.ISDEEMEDPOSITIVE ?? item["@_ISDEEMEDPOSITIVE"];
 
-    let val  = parseStockValue(csRaw, deemedPos);
-    let qty  = parseStockQty(qtyRaw);
+    let val = parseStockValue(csRaw, deemedPos);
+    let qty = parseStockQty(qtyRaw);
     let rate = Math.abs(parseStockQty(rateRaw));
 
     // Fallback: if val is 0 but qty + rate exist, compute value
@@ -496,8 +496,8 @@ function parseClosingStockItem(item) {
         rate = Math.round(Math.abs(val / qty) * 100) / 100;
     }
 
-    let opVal  = parseStockValue(opValRaw, deemedPos);
-    let opQty  = parseStockQty(opQtyRaw);
+    let opVal = parseStockValue(opValRaw, deemedPos);
+    let opQty = parseStockQty(opQtyRaw);
     let opRate = Math.abs(parseStockQty(opRateRaw));
 
     if (opVal === 0 && opRate > 0 && opQty !== 0) {
@@ -598,7 +598,7 @@ async function fetchFromTally(triggerSource = "periodic") {
                 const aType = str(item.ASSETTYPE || item["@_ASSETTYPE"] || item.DGPASSETTYPE);
                 const aSubType = str(item.ASSETSUBTYPE || item["@_ASSETSUBTYPE"] || item.DGPASSETSUBTYPE);
                 const aLoc = str(item.ASSETLOCATION || item["@_ASSETLOCATION"] || item.DGPASSETLOCATION);
-                const mGroup = extractMainGroup(item, "Current Assets");
+                const mGroup = extractMainGroup(item, "");
                 const lGroup = extractLedgerGroup(item, "General");
                 const lName = extractLedgerName(item) || lGroup || "General Ledger";
                 const obRaw = item.OPENINGBALANCE !== undefined ? item.OPENINGBALANCE : item.AMOUNT;
@@ -701,7 +701,7 @@ async function fetchFromTally(triggerSource = "periodic") {
                 <TDLMESSAGE>
                     <COLLECTION NAME="DGPDirectStock">
                         <TYPE>StockItem</TYPE>
-                        <FETCH>Name, Parent, BaseUnits, StockUnit, OpeningBalance, OpeningRate, OpeningValue, ClosingBalance, ClosingRate, ClosingValue, Amount, Qty, Rate, Value, DGPUnitName, DGPAssetType, DGPAssetSubType, DGPAssetLocation</FETCH>
+                        <FETCH>Name, Parent, BaseUnits, StockUnit, OpeningBalance, OpeningRate, OpeningValue, ClosingBalance, ClosingRate, ClosingValue, Amount, Qty, Rate, Value, IsDeemedPositive, DGPUnitName, DGPAssetType, DGPAssetSubType, DGPAssetLocation</FETCH>
                     </COLLECTION>
                 </TDLMESSAGE>
             </TDL>
@@ -795,7 +795,7 @@ async function fetchFromTally(triggerSource = "periodic") {
                     const assetSubType = str(entry.ASSETSUBTYPE || entry["@_ASSETSUBTYPE"] || entry.DGPASSETSUBTYPE);
                     const assetLocation = str(entry.ASSETLOCATION || entry["@_ASSETLOCATION"] || entry.DGPASSETLOCATION);
                     const dateFormatted = extractDate(entry);
-                    const mainGroup = extractMainGroup(entry, "Current Assets");
+                    const mainGroup = extractMainGroup(entry, "");
                     const ledgerGroup = extractLedgerGroup(entry, "General");
                     const ledgerName = extractLedgerName(entry) || ledgerGroup || "General Ledger";
                     const vchType = str(entry.VOUCHERTYPENAME || entry["@_VOUCHERTYPENAME"] || entry.VCHTYPE);
@@ -1070,7 +1070,7 @@ function classifyMainHead(mh, sh, lg) {
     const m = (mh || "").toLowerCase().replace(/[\r\n]/g, "").trim();
     const s = (sh || "").toLowerCase().replace(/[\r\n]/g, "").trim();
     const l = (lg || "").toLowerCase().replace(/[\r\n]/g, "").trim();
-    const comb = `${m} ${s} ${l}`;
+    const comb = `${m} ${s}`;
 
     // 1. Check for District Expenditure (sub head / group / ledger contains district exp)
     if (
