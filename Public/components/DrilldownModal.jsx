@@ -878,7 +878,7 @@ export default function DrilldownModal({
 
         const itemsMap = {};
         unitCS.forEach((cs) => {
-          const lgKey = cs.lg || 'Stock Item';
+          const lgKey = cleanText(cs.lg || 'Stock Item');
           if (!itemsMap[lgKey]) {
             itemsMap[lgKey] = {
               name: lgKey,
@@ -886,8 +886,8 @@ export default function DrilldownModal({
               rate: cs.rate || 0,
               val: 0,
               uom: cs.unit || '',
-              location: cs.l || '',
-              group: cs.sh || cs.mh || '',
+              location: cleanText(cs.l || ''),
+              group: cleanText(cs.sh || cs.mh || ''),
               count: 0
             };
           }

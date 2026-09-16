@@ -43,23 +43,26 @@ export function escapeHtml(str) {
     .replace(/'/g, '&#039;');
 }
 
+export function cleanXmlEntities(s) {
+  if (!s) return '';
+  return String(s)
+    .replace(/&amp;#\d+;?/gi, '')
+    .replace(/&#\d+;?/gi, '')
+    .replace(/[\x00-\x1F\x7F]/g, '')
+    .replace(/^[,\s•\-]+|[,\s•\-]+$/g, '')
+    .trim();
+}
+
 export function cleanText(str) {
   if (!str) return '';
-  return String(str)
-    .replace(/&#\d+;/g, '')
-    .replace(/[\x00-\x1F\x7F]/g, '')
-    .replace(/^[,\s-]+|[,\s-]+$/g, '')
-    .trim();
+  return cleanXmlEntities(str);
 }
 
 export function cleanUom(uom) {
   if (!uom) return '';
-  return String(uom)
-    .replace(/&#\d+;/g, '')
-    .replace(/[\x00-\x1F\x7F]/g, '')
+  return cleanXmlEntities(uom)
     .replace(/quantity\s*,?\s*/gi, '')
     .replace(/qty\s*,?\s*/gi, '')
-    .replace(/^[,\s-]+|[,\s-]+$/g, '')
     .trim();
 }
 

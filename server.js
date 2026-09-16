@@ -974,6 +974,16 @@ async function checkTallyConnection() {
 // ===================================================
 
 /** Safe string conversion (handles undefined, numbers, objects with #text, etc.) */
+function cleanXmlEntities(s) {
+    if (!s) return "";
+    return String(s)
+        .replace(/&amp;#\d+;?/gi, "")
+        .replace(/&#\d+;?/gi, "")
+        .replace(/[\x00-\x1F\x7F]/g, "")
+        .replace(/^[,\s•\-]+|[,\s•\-]+$/g, "")
+        .trim();
+}
+
 function str(val) {
     if (val === undefined || val === null) return "";
     let s = "";
@@ -986,7 +996,7 @@ function str(val) {
     } else {
         s = String(val);
     }
-    return s.replace(/&#\d+;/g, "").replace(/[\x00-\x1F\x7F]/g, "").trim();
+    return cleanXmlEntities(s);
 }
 
 /** Safe amount extraction (handles numbers, comma strings, objects with #text) */
