@@ -125,6 +125,14 @@ export function isUnitMatch(recordUnit, filterUnit) {
   return false;
 }
 
+export function isAssetMatch(record, filterAsset) {
+  if (!filterAsset || filterAsset === 'All' || filterAsset === 'General') return true;
+  if (!record) return false;
+  const rAs = (record.as || record.at || record.u || '').trim();
+  if (!rAs) return false;
+  return isUnitMatch(rAs, filterAsset);
+}
+
 export function filterBalanceData(data = [], type, bankLedgers = []) {
   if (!Array.isArray(data)) return [];
   if (type === 'cash') return data.filter(isCashRecord);

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import * as XLSX from 'xlsx';
 import { fmtINR, formatDate, fmtQty, fmtRate, cleanUom, cleanText } from '../utils/formatters';
 import { compareValues, safeSort } from '../utils/sortUtils';
-import { filterBalanceData, filterBalanceOB, isUnitMatch } from '../utils/balanceUtils';
+import { filterBalanceData, filterBalanceOB, isUnitMatch, isAssetMatch } from '../utils/balanceUtils';
 
 export default function DrilldownModal({
   show,
@@ -1036,7 +1036,7 @@ export default function DrilldownModal({
       }
 
       // CASH & BANK (LEVEL 3)
-      const relevantData = getBalTypeData(balType).filter((r) => (r.u || r.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase() && (r.as || r.at || 'General').trim().toLowerCase() === (asset || '').trim().toLowerCase());
+      const relevantData = getBalTypeData(balType).filter((r) => isUnitMatch(r.u || r.c, unit) && isAssetMatch(r, asset));
 
       const acctMap = {};
       relevantData.forEach((r) => {
@@ -1047,11 +1047,7 @@ export default function DrilldownModal({
         acctMap[lgKey].count++;
       });
 
-      const typeOBs = getBalTypeOB(balType).filter((ob) => {
-        const uMatch = (ob.u || ob.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase();
-        const asMatch = (ob.as || ob.at || 'General').trim().toLowerCase() === (asset || '').trim().toLowerCase() || !ob.as || (asset || '').toLowerCase() === 'general';
-        return uMatch && asMatch;
-      });
+      const typeOBs = getBalTypeOB(balType).filter((ob) => isUnitMatch(ob.u || ob.c, unit) && isAssetMatch(ob, asset));
       typeOBs.forEach((ob) => {
         const lgKey = ob.lg || ob.sh || 'General Ledger';
         if (!acctMap[lgKey]) acctMap[lgKey] = { dr: 0, cr: 0, obDr: 0, obCr: 0, count: 0 };
@@ -1400,9 +1396,10 @@ export default function DrilldownModal({
       let obAmount = 0;
       const typeOBs = getBalTypeOB(balType);
       typeOBs.forEach((ob) => {
-        const uMatch = (ob.u || ob.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase();
+        const uMatch = isUnitMatch(ob.u || ob.c, unit);
+        const asMatch = isAssetMatch(ob, asset);
         const lgMatch = (ob.lg || ob.sh || '').trim().toLowerCase() === (ledgerName || '').trim().toLowerCase();
-        if (uMatch && lgMatch) {
+        if (uMatch && asMatch && lgMatch) {
           obAmount += (ob.obDr || 0) - (ob.obCr || 0);
         }
       });
