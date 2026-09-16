@@ -14,7 +14,8 @@ export default function DrilldownModal({
   rawData,
   openingBalances,
   closingStock = [],
-  bankLedgers = []
+  bankLedgers = [],
+  cashSubHeads = []
 }) {
   const [accountSearch, setAccountSearch] = useState('');
   const [history, setHistory] = useState([]);
@@ -311,8 +312,9 @@ export default function DrilldownModal({
   );
 
   // Helper for cash, bank & stock detection directly from Tally record properties
-  const getBalTypeData = (type) => filterBalanceData(data, type, bankLedgers);
-  const getBalTypeOB = (type) => filterBalanceOB(getEffectiveOB ? getEffectiveOB() : [], type, bankLedgers);
+  // cashSubHeads = server-confirmed cash sub-heads from meta.cashSubHeads
+  const getBalTypeData = (type) => filterBalanceData(data, type, bankLedgers, cashSubHeads);
+  const getBalTypeOB = (type) => filterBalanceOB(getEffectiveOB ? getEffectiveOB() : [], type, bankLedgers, cashSubHeads);
 
 
   // Helper: compute Unit KPIs

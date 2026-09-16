@@ -477,9 +477,9 @@ function TallyDashboard() {
   const getBalTypeOB = useCallback(
     (balType) => {
       const effOB = getEffectiveOB();
-      return filterBalanceOB(effOB, balType, bankLedgers);
+      return filterBalanceOB(effOB, balType, bankLedgers, cashSubHeads);
     },
-    [getEffectiveOB, bankLedgers]
+    [getEffectiveOB, bankLedgers, cashSubHeads]
   );
 
   const handleOpenDrilldown = (category) => {
@@ -602,6 +602,7 @@ function TallyDashboard() {
         openingBalances={openingBalances}
         closingStock={closingStock}
         bankLedgers={bankLedgers}
+        cashSubHeads={cashSubHeads}
       />
 
       <AssetMasterModal

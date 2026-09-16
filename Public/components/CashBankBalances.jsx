@@ -35,7 +35,7 @@ export default function CashBankBalances({
   const effectiveStockOB = relevantClosingStock.length > 0 && totalClosingStockOB !== 0 ? totalClosingStockOB : (totalStockOB !== 0 ? totalStockOB : totalClosingStockOB);
 
   // 1. CASH IN HAND
-  const cashTxns = filterBalanceData(filteredData, 'cash');
+  const cashTxns = filterBalanceData(filteredData, 'cash', [], cashSubHeads);
   const cashAccounts = {};
   cashTxns.forEach((r) => {
     const key = r.lg || 'Cash';

@@ -6,9 +6,9 @@
 export function isExpenseOrLiability(r) {
   if (!r) return false;
   const cat = (r.cat || '').toLowerCase();
-  const lg = (r.lg || '').toLowerCase();
   const sh = (r.sh || '').toLowerCase();
 
+  // Definitive category-based exclusion
   if (
     cat === 'revenue expenditure' ||
     cat === 'district expenditure' ||
@@ -18,20 +18,17 @@ export function isExpenseOrLiability(r) {
     return true;
   }
 
-  // Check common expense/charge/liability keywords that shouldn't be treated as cash/bank balance assets
+  // Sub-head level exclusion (narrower — don't exclude on lg to avoid
+  // knocking out cash ledgers with names like "Petty Cash Fund", "Bill Settlement")
   if (
-    lg.includes('charge') ||
-    lg.includes('fee') ||
-    lg.includes('expense') ||
-    lg.includes('bill') ||
-    lg.includes('fund') ||
-    lg.includes('tax') ||
-    lg.includes('salary') ||
-    lg.includes('wages') ||
-    lg.includes('interest paid') ||
     sh.includes('indirect expense') ||
     sh.includes('direct expense') ||
-    sh.includes('operating expense')
+    sh.includes('operating expense') ||
+    sh.includes('revenue expenditure') ||
+    sh.includes('district expenditure') ||
+    sh.includes('duties & taxes') ||
+    sh.includes('sundry creditor') ||
+    sh.includes('provisions')
   ) {
     return true;
   }
@@ -39,30 +36,58 @@ export function isExpenseOrLiability(r) {
   return false;
 }
 
-export function isCashRecord(r) {
-  if (!r || isExpenseOrLiability(r)) return false;
-  const sh = (r.sh || r.lGroup || '').trim().toLowerCase();
+export function isCashRecord(r, cashSubHeads = []) {
+  if (!r) return false;
 
-  // Strictly check that Sub Head is Cash in hand / Cash-in-hand / Cash
-  return (
-    sh === 'cash in hand' ||
-    sh === 'cash-in-hand' ||
-    sh === 'cash' ||
-    sh.includes('cash in hand') ||
-    sh.includes('cash-in-hand')
-  );
+  const cat  = (r.cat || '').toLowerCase();
+  const sh   = (r.sh  || r.lGroup   || '').trim().toLowerCase();
+  const mh   = (r.mh  || '').trim().toLowerCase();
+  const lg   = (r.lg  || r.lName    || '').trim().toLowerCase();
+
+  // If explicitly tagged as an expenditure/liability category, never treat as cash
+  if (isExpenseOrLiability(r)) return false;
+
+  // Server-confirmed cash sub-heads (from meta.cashSubHeads built in server.js)
+  if (Array.isArray(cashSubHeads) && cashSubHeads.length > 0 && cashSubHeads.includes(r.sh || r.lGroup)) {
+    return true;
+  }
+
+  // Check sub-head (primary signal)
+  if (
+    sh === 'cash in hand' || sh === 'cash-in-hand' || sh === 'cash' ||
+    sh.includes('cash in hand') || sh.includes('cash-in-hand')
+  ) return true;
+
+  // Check main group (secondary signal — some setups put cash directly under main group)
+  if (
+    mh === 'cash in hand' || mh === 'cash-in-hand' ||
+    mh.includes('cash in hand') || mh.includes('cash-in-hand')
+  ) return true;
+
+  // Check cat + ledger name (tertiary — cat=Current Assets and ledger name is clearly cash)
+  if (
+    (cat === 'current assets' || cat === '') &&
+    (lg === 'cash' || lg === 'cash in hand' || lg === 'petty cash' ||
+     lg.startsWith('cash -') || lg.startsWith('cash-'))
+  ) return true;
+
+  return false;
 }
 
 export function isBankRecord(r, bankLedgers = []) {
   if (!r || isExpenseOrLiability(r)) return false;
   const sh = (r.sh || r.lGroup || '').trim().toLowerCase();
   const lg = r.lg || r.lName;
+  const cat = (r.cat || '').toLowerCase();
 
+  // Server-confirmed bank ledgers (from meta.bankLedgers built in server.js)
   if (Array.isArray(bankLedgers) && bankLedgers.length > 0 && bankLedgers.includes(lg)) {
     return true;
   }
 
-  // Strictly check that Sub Head is Bank Accounts / Bank Account / Bank OD / Bank OCC
+  // Exclude if it also matches as a cash record
+  if (isCashRecord(r)) return false;
+
   return (
     sh === 'bank accounts' ||
     sh === 'bank account' ||
@@ -84,11 +109,11 @@ export function isStockRecord(r) {
   // Exclude explicit Cash & Bank ledgers from stock
   if (isCashRecord(r) || isBankRecord(r)) return false;
 
-  const mh = (r.mh || r.mainGroup || '').toLowerCase();
-  const sh = (r.sh || r.stockGroup || r.lGroup || '').toLowerCase();
-  const lg = (r.lg || r.itemName || r.lName || '').toLowerCase();
-  const as = (r.as || r.assetSubType || '').toLowerCase();
-  const at = (r.at || r.assetType || '').toLowerCase();
+  const mh  = (r.mh  || r.mainGroup  || '').toLowerCase();
+  const sh  = (r.sh  || r.stockGroup || r.lGroup || '').toLowerCase();
+  const lg  = (r.lg  || r.itemName   || r.lName  || '').toLowerCase();
+  const as  = (r.as  || r.assetSubType || '').toLowerCase();
+  const at  = (r.at  || r.assetType  || '').toLowerCase();
   const cat = (r.cat || '').toLowerCase();
 
   const stockKeywords = [
@@ -136,17 +161,17 @@ export function isAssetMatch(record, filterAsset) {
   return isUnitMatch(rAs, filterAsset);
 }
 
-export function filterBalanceData(data = [], type, bankLedgers = []) {
+export function filterBalanceData(data = [], type, bankLedgers = [], cashSubHeads = []) {
   if (!Array.isArray(data)) return [];
-  if (type === 'cash') return data.filter(isCashRecord);
+  if (type === 'cash') return data.filter(r => isCashRecord(r, cashSubHeads));
   if (type === 'bank') return data.filter(r => isBankRecord(r, bankLedgers));
   if (type === 'stock') return data.filter(isStockRecord);
   return [];
 }
 
-export function filterBalanceOB(effOB = [], type, bankLedgers = []) {
+export function filterBalanceOB(effOB = [], type, bankLedgers = [], cashSubHeads = []) {
   if (!Array.isArray(effOB)) return [];
-  if (type === 'cash') return effOB.filter(isCashRecord);
+  if (type === 'cash') return effOB.filter(r => isCashRecord(r, cashSubHeads));
   if (type === 'bank') return effOB.filter(ob => isBankRecord(ob, bankLedgers));
   if (type === 'stock') return effOB.filter(isStockRecord);
   return [];
