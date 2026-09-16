@@ -59,10 +59,18 @@ export default function FinancialCards({ kpis, onOpenDrilldown }) {
           </div>
 
           <div className="stmt-comp" style={{ textAlign: 'left' }}>
+            {/* Alignment Spacer */}
+          </div>
+
+          <div className="stmt-comp" style={{ textAlign: 'right' }}>
             <div className="comp-label">Closing Stock</div>
             <div className="comp-val pos" style={{ color: '#059669', fontSize: '15px', fontWeight: 700, textDecorationColor: 'rgba(5, 150, 105, 0.4)' }} title={fmtINR(kpis.closingStockVal || 0)}>
               {fmtINRShort(kpis.closingStockVal || 0)}
             </div>
+          </div>
+
+          <div className="stmt-comp" style={{ textAlign: 'left' }}>
+            {/* Alignment Spacer */}
           </div>
 
           <div className="stmt-comp" style={{ textAlign: 'right' }}>

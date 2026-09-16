@@ -1067,8 +1067,8 @@ export default function DrilldownModal({
                 </thead>
                 <tbody>
                   {filteredRows.map((r, idx) => (
-                    <tr key={idx} onClick={() => pushState({ type: 'balAccountTxns', balType: 'stock', unit, asset, ledgerName: r.name, itemDetails: r })}>
-                      <td className="acct-name">{r.name} →</td>
+                    <tr key={idx} style={{ cursor: 'default' }}>
+                      <td className="acct-name" style={{ color: '#1e293b', fontWeight: 600 }}>{r.name}</td>
                       <td style={{ textAlign: 'right', color: '#475569' }}>
                         {r.opQty !== 0 ? fmtQty(r.opQty, r.uom) : '-'}
                       </td>
@@ -2278,36 +2278,36 @@ export default function DrilldownModal({
         <div>
           {renderExportToolbar('Net Profit Breakdown', 'ddNetProfitOverview')}
 
-          <div className="dd-summary">
-            <div className="dd-summary-card">
-              <div className="dd-sum-label">REVENUE INCOME</div>
-              <div className="dd-sum-val dd-bal-positive">{fmtINR(kpis.revIncome)}</div>
+          <div className="dd-summary" style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '8px' }}>
+            <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+              <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>REVENUE INCOME</div>
+              <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '13.5px' }}>{fmtINR(kpis.revIncome)}</div>
             </div>
-            <div className="dd-summary-card">
-              <div className="dd-sum-label">CLOSING STOCK</div>
-              <div className="dd-sum-val dd-bal-positive">{fmtINR(kpis.closingStockVal || 0)}</div>
+            <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+              <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CLOSING STOCK</div>
+              <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '13.5px' }}>{fmtINR(kpis.closingStockVal || 0)}</div>
             </div>
-            <div className="dd-summary-card">
-              <div className="dd-sum-label">OPENING STOCK</div>
-              <div className="dd-sum-val dd-bal-negative" style={{ color: '#dc2626' }}>{fmtINR(kpis.openingStockVal || 0)}</div>
+            <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+              <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>OPENING STOCK</div>
+              <div className="dd-sum-val dd-bal-negative" style={{ color: '#dc2626', fontSize: '13.5px' }}>{fmtINR(kpis.openingStockVal || 0)}</div>
             </div>
-            <div className="dd-summary-card">
-              <div className="dd-sum-label">REVENUE EXPENDITURE</div>
-              <div className="dd-sum-val dd-bal-negative">{fmtINR(kpis.revExp)}</div>
+            <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+              <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>REVENUE EXPENDITURE</div>
+              <div className="dd-sum-val dd-bal-negative" style={{ fontSize: '13.5px' }}>{fmtINR(kpis.revExp)}</div>
             </div>
-            <div className="dd-summary-card">
-              <div className="dd-sum-label">DISTRICT EXPENDITURE</div>
-              <div className="dd-sum-val dd-bal-negative">{fmtINR(kpis.distExp)}</div>
+            <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+              <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>DISTRICT EXPENDITURE</div>
+              <div className="dd-sum-val dd-bal-negative" style={{ fontSize: '13.5px' }}>{fmtINR(kpis.distExp)}</div>
             </div>
-            <div className="dd-summary-card">
-              <div className="dd-sum-label">NET PROFIT (BEFORE DIST EXP)</div>
-              <div className={`dd-sum-val ${netProfitBefore >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>
+            <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+              <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>NET PROFIT (DIST EXP)</div>
+              <div className={`dd-sum-val ${netProfitBefore >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
                 {fmtINR(netProfitBefore)}
               </div>
             </div>
-            <div className="dd-summary-card">
-              <div className="dd-sum-label">NET PROFIT (WITH DIST EXP)</div>
-              <div className={`dd-sum-val ${netProfitWith >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>
+            <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+              <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>NET PROFIT</div>
+              <div className={`dd-sum-val ${netProfitWith >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
                 {fmtINR(netProfitWith)}
               </div>
             </div>
