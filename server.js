@@ -831,8 +831,6 @@ async function fetchFromTally(triggerSource = "periodic") {
                     const isDeemedPositive = str(isDeemedPosRaw);
                     const rawAmtStr = str(rawAmtVal);
 
-                    const cat = classifyMainHead(mainGroup, ledgerGroup, ledgerName);
-
                     let dr = 0, cr = 0;
                     const deemedLower = isDeemedPositive.toLowerCase();
                     const rawAmtLower = rawAmtStr.toLowerCase();
@@ -841,42 +839,28 @@ async function fetchFromTally(triggerSource = "periodic") {
                     const isExplicitDr = deemedLower === "yes" || deemedLower === "1" || deemedLower === "true" || rawAmtLower.includes("dr") || entry.DEBIT !== undefined || entry.DR !== undefined || entry.DGPDEBIT !== undefined;
                     const isExplicitCr = deemedLower === "no" || deemedLower === "0" || deemedLower === "false" || rawAmtLower.includes("cr") || entry.CREDIT !== undefined || entry.CR !== undefined || entry.DGPCREDIT !== undefined;
 
-                    if (cat === "Revenue Income") {
-                        // For Income ledgers (Indirect Incomes, Direct Incomes, Sales):
-                        // Income entries belong in CREDIT.
-                        if (hasNegative) {
-                            dr = cleanAmtNum;
-                        } else {
-                            cr = cleanAmtNum;
-                        }
-                    } else if (cat === "Revenue Expenditure" || cat === "District Expenditure") {
-                        // For Expenditure ledgers (Direct Expenses, Indirect Expenses, District Exp):
-                        // Expenditure entries belong in DEBIT.
-                        if (hasNegative) {
-                            cr = cleanAmtNum;
-                        } else {
-                            dr = cleanAmtNum;
-                        }
+                    if (isExplicitDr && hasNegative) {
+                        // Negative Debit -> Flips to Credit
+                        cr = cleanAmtNum;
+                    } else if (isExplicitCr && hasNegative) {
+                        // Negative Credit -> Flips to Debit
+                        dr = cleanAmtNum;
+                    } else if (isExplicitDr) {
+                        // Normal Positive Debit
+                        dr = cleanAmtNum;
+                    } else if (isExplicitCr) {
+                        // Normal Positive Credit
+                        cr = cleanAmtNum;
                     } else {
-                        // For all other accounts (Current Assets, Liabilities, Capital Funds, Cash/Bank):
-                        if (isExplicitDr && hasNegative) {
-                            // Negative Debit -> Flips to Credit
-                            cr = cleanAmtNum;
-                        } else if (isExplicitCr && hasNegative) {
-                            // Negative Credit -> Flips to Debit
-                            dr = cleanAmtNum;
-                        } else if (isExplicitDr) {
-                            dr = cleanAmtNum;
-                        } else if (isExplicitCr) {
+                        // Unlabeled: Negative is Credit, Positive is Debit
+                        if (hasNegative) {
                             cr = cleanAmtNum;
                         } else {
-                            if (hasNegative) {
-                                cr = cleanAmtNum;
-                            } else {
-                                dr = cleanAmtNum;
-                            }
+                            dr = cleanAmtNum;
                         }
                     }
+
+                    const cat = classifyMainHead(mainGroup, ledgerGroup, ledgerName);
 
                     const lgLower = ledgerName.toLowerCase();
                     const shLower = ledgerGroup.trim().toLowerCase();
