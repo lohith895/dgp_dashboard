@@ -2351,7 +2351,9 @@ export default function DrilldownModal({
         }
       });
 
-      const unitNetProfit = unitRevInc - unitRevExp - unitDistExp;
+      // Note: stock adjustment (closing − opening stock) is not attributable at unit/asset
+      // granularity, so this figure is Net Income & Expenditure (not the same as top-level Net Profit).
+      const unitNetIncome = unitRevInc - unitRevExp - unitDistExp;
       const assetList = Object.keys(assetMap).sort();
       const assetRows = assetList.map((a) => {
         const item = assetMap[a];
@@ -2397,9 +2399,12 @@ export default function DrilldownModal({
               <div className="dd-sum-val dd-bal-negative">{fmtINR(unitRevExp + unitDistExp)}</div>
             </div>
             <div className="dd-summary-card">
-              <div className="dd-sum-label">Unit Net Profit / Income</div>
-              <div className={`dd-sum-val ${unitNetProfit >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '24px' }}>
-                {fmtINR(unitNetProfit)}
+              <div className="dd-sum-label">Net Income & Expenditure
+                <span title="Stock adjustment (closing − opening stock) is excluded at unit level; see top-level Net Profit for the full figure."
+                  style={{ marginLeft: '4px', fontSize: '10px', color: '#94a3b8', cursor: 'help' }}>ⓘ</span>
+              </div>
+              <div className={`dd-sum-val ${unitNetIncome >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '24px' }}>
+                {fmtINR(unitNetIncome)}
               </div>
             </div>
           </div>
@@ -2424,7 +2429,7 @@ export default function DrilldownModal({
                   <th onClick={() => handleSort('revIncome', false)} className={getSortClass('revIncome')} style={{ textAlign: 'right' }}>Revenue Income (₹)</th>
                   <th onClick={() => handleSort('revExp', false)} className={getSortClass('revExp')} style={{ textAlign: 'right' }}>Revenue Exp (₹)</th>
                   <th onClick={() => handleSort('distExp', false)} className={getSortClass('distExp')} style={{ textAlign: 'right' }}>Dist Exp (₹)</th>
-                  <th onClick={() => handleSort('net', false)} className={getSortClass('net')} style={{ textAlign: 'right' }}>Net Income / Profit (₹)</th>
+                  <th onClick={() => handleSort('net', false)} className={getSortClass('net')} style={{ textAlign: 'right' }}>Net Income & Exp (₹) ⓘ</th>
                   <th onClick={() => handleSort('count', false)} className={getSortClass('count')} style={{ textAlign: 'center' }}>Txns</th>
                 </tr>
               </thead>
@@ -2521,7 +2526,10 @@ export default function DrilldownModal({
               <div className="dd-sum-val dd-bal-negative">{fmtINR(revExp + distExp)}</div>
             </div>
             <div className="dd-summary-card">
-              <div className="dd-sum-label">Asset Net Profit / Income</div>
+              <div className="dd-sum-label">Net Income & Expenditure
+                <span title="Stock adjustment (closing − opening stock) is excluded at asset level; see top-level Net Profit for the full figure."
+                  style={{ marginLeft: '4px', fontSize: '10px', color: '#94a3b8', cursor: 'help' }}>ⓘ</span>
+              </div>
               <div className={`dd-sum-val ${netVal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>
                 {fmtINR(netVal)}
               </div>

@@ -290,7 +290,12 @@ function TallyDashboard() {
         const sh = (r.sh || '').toLowerCase();
         const mh = (r.mh || '').toLowerCase();
         const lg = (r.lg || '').toLowerCase();
-        const isDist = cat === 'District Expenditure' || sh.includes('district expenditure') || sh.includes('dist expenditure') || sh.includes('dist exp') || sh.includes('dist. exp') || mh.includes('district expenditure') || lg.includes('district expenditure') || lg.includes('dist exp');
+        const allText = `${mh} ${sh} ${lg}`;
+        const isDist = cat === 'District Expenditure' ||
+          allText.includes('district expenditure') || allText.includes('dist expenditure') || allText.includes('dist. expenditure') ||
+          allText.includes('district expenses') || allText.includes('dist expenses') || allText.includes('dist. expenses') ||
+          allText.includes('district exp') || allText.includes('dist exp') || allText.includes('dist. exp') ||
+          allText.includes('district expense') || allText.includes('district level') || allText.includes('dist level');
 
         if (cat === 'Revenue Income') {
           revIncome += (r.cr - r.dr);
@@ -385,7 +390,12 @@ function TallyDashboard() {
       const sh = (r.sh || '').toLowerCase();
       const mh = (r.mh || '').toLowerCase();
       const lg = (r.lg || '').toLowerCase();
-      const isDist = cat === 'District Expenditure' || sh.includes('district') || sh.includes('dist exp') || mh.includes('district') || lg.includes('district expenditure');
+      const allText = `${mh} ${sh} ${lg}`;
+      const isDist = cat === 'District Expenditure' ||
+        allText.includes('district expenditure') || allText.includes('dist expenditure') || allText.includes('dist. expenditure') ||
+        allText.includes('district expenses') || allText.includes('dist expenses') || allText.includes('dist. expenses') ||
+        allText.includes('district exp') || allText.includes('dist exp') || allText.includes('dist. exp') ||
+        allText.includes('district expense') || allText.includes('district level') || allText.includes('dist level');
 
       if (cat === 'Revenue Income') revIncome += (r.cr - r.dr);
       else if (isDist) distExp += (r.dr - r.cr);

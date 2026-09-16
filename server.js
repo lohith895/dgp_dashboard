@@ -1135,15 +1135,15 @@ function classifyMainHead(mh, sh, lg) {
     const m = (mh || "").toLowerCase().replace(/[\r\n]/g, "").trim();
     const s = (sh || "").toLowerCase().replace(/[\r\n]/g, "").trim();
     const l = (lg || "").toLowerCase().replace(/[\r\n]/g, "").trim();
-    const comb = `${m} ${s}`;
+    const all = `${m} ${s} ${l}`;
+    const comb = all; // alias — every comb.includes(...) check uses the same combined lowercase string
 
-    // 1. Check for District Expenditure (sub head / group / ledger contains district exp)
+    // 1. Check for District Expenditure (main head / sub head / group / ledger contains district exp)
     if (
-        s.includes("district expenditure") || s.includes("dist expenditure") || s.includes("district exp") || s.includes("dist exp") || s.includes("dist. exp") ||
-        comb.includes("district expenditure") || comb.includes("dist expenditure") ||
-        comb.includes("district expenses") || comb.includes("dist expenses") ||
-        comb.includes("district exp") || comb.includes("dist exp") ||
-        comb.includes("district expense") || comb.includes("district level")
+        all.includes("district expenditure") || all.includes("dist expenditure") || all.includes("dist. expenditure") ||
+        all.includes("district expenses") || all.includes("dist expenses") || all.includes("dist. expenses") ||
+        all.includes("district exp") || all.includes("dist exp") || all.includes("dist. exp") ||
+        all.includes("district expense") || all.includes("district level") || all.includes("dist level")
     ) {
         return "District Expenditure";
     }
