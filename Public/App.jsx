@@ -152,12 +152,12 @@ function TallyDashboard() {
       // Check if Root Tally is connected in real-time
       if (!status.connected) {
         setLiveConnected(false);
-        setTallyStatusText('Server disconnected.....');
+        setTallyStatusText(status.message || 'Root Tally Offline (Tally Prime shut down)');
         return;
       }
 
       if (status.modTime !== lastModTime || rawData.length === 0) {
-        setTallyStatusText('Updating data...');
+        setTallyStatusText('Updating data from Tally...');
         const liveData = await fetchLiveData();
         if (liveData) {
           const rowsList = Array.isArray(liveData.rows) ? liveData.rows : [];
@@ -180,11 +180,11 @@ function TallyDashboard() {
           }
           setLastUpdated(new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }));
           setLiveConnected(true);
-          setTallyStatusText(`${rowsList.length} transactions loaded`);
+          setTallyStatusText(`${rowsList.length} transactions • Tally Online`);
         }
       } else {
         setLiveConnected(true);
-        setTallyStatusText(`${rawData.length > 0 ? rawData.length : status.totalRows} transactions • Live`);
+        setTallyStatusText(`${rawData.length > 0 ? rawData.length : status.totalRows} transactions • Tally Online`);
       }
     };
 
@@ -335,15 +335,16 @@ function TallyDashboard() {
       const netProfitWithDist = revIncome + closingStockVal - revExp - distExp;
       const netProfit = netProfitWithDist;
 
-      const curAssets = curAssetDr - curAssetCr;
-      const curAssetsWithStock = curAssets + closingStockVal;
+      const curAssetsBase = curAssetDr - curAssetCr;
+      const curAssets = curAssetsBase + closingStockVal;
+      const curAssetsWithStock = curAssets;
       const curLiab = curLiabCr - curLiabDr;
       const capExp = capExpDr - capExpCr;
       const capFunds = capFundCr - capFundDr;
-      const netWorth = capExp + curAssetsWithStock - capFunds;
-      const workingCapital = curAssetsWithStock - curLiab;
+      const netWorth = capExp + curAssets - capFunds;
+      const workingCapital = curAssets - curLiab;
 
-      return { revIncome, closingStockVal, revExp, distExp, netProfitBeforeDist, netProfitWithDist, netProfit, curAssets, curAssetsWithStock, curLiab, capExp, capFunds, netWorth, workingCapital };
+      return { revIncome, closingStockVal, revExp, distExp, netProfitBeforeDist, netProfitWithDist, netProfit, curAssetsBase, curAssets, curAssetsWithStock, curLiab, capExp, capFunds, netWorth, workingCapital };
     },
     [getEffectiveOB, closingStock, filterUnit, filterActivity]
   );

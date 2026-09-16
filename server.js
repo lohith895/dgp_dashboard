@@ -564,6 +564,7 @@ async function fetchFromTally(triggerSource = "periodic") {
         ]);
 
         if (!daybookData && !obData && !csData) {
+            tallyConnected = false;
             throw new Error("Could not connect to Tally server at " + TALLY_URL);
         }
 
@@ -950,6 +951,24 @@ async function fetchFromTally(triggerSource = "periodic") {
 }
 
 
+// Real-time ping to check if Root Tally Prime is active & running
+async function checkTallyConnection() {
+    try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 1500); // 1.5s fast ping timeout
+        const res = await fetch(TALLY_URL, {
+            method: "POST",
+            headers: { "Content-Type": "text/xml" },
+            body: "<ENVELOPE><HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST><TYPE>Data</TYPE><ID>Dummy</ID></HEADER></ENVELOPE>",
+            signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+        return res.ok || res.status === 200;
+    } catch (err) {
+        return false;
+    }
+}
+
 // ===================================================
 // HELPER FUNCTIONS
 // ===================================================
@@ -1169,24 +1188,27 @@ function classifyMainHead(mh, sh, lg) {
 // ===================================================
 
 // Status check — polled by dashboard every 3 seconds
-app.get("/api/status", (req, res) => {
+app.get("/api/status", async (req, res) => {
+    const isLive = await checkTallyConnection();
+    tallyConnected = isLive;
+
     if (!cachedData) {
-        res.json({
-            connected: tallyConnected,
+        return res.json({
+            connected: isLive,
             ready: false,
-            message: tallyConnected ? "Loading data..." : "Tally not connected"
+            message: isLive ? "Loading data from Tally..." : "Root Tally is Offline (Tally Prime shut down)"
         });
-        return;
     }
 
     res.json({
-        connected: tallyConnected,
+        connected: isLive,
         ready: true,
         modTime: cachedData.modTime,
         fileName: cachedData.fileName,
         totalRows: cachedData.rows.length,
         dataSource: "tally",
-        tallyCompany: tallyCompany
+        tallyCompany: tallyCompany,
+        message: isLive ? "Root Tally Online" : "Root Tally Offline (Tally Prime shut down)"
     });
 });
 
