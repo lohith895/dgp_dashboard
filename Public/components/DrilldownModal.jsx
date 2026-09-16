@@ -350,12 +350,14 @@ export default function DrilldownModal({
         (openingBalances || []).forEach((ob) => { if (ob.u && String(ob.u).trim().toUpperCase() !== "CITY POLICE SERVICE STATION") allKnownUnits.add(String(ob.u).trim()); });
 
         allKnownUnits.forEach((uName) => {
-          unitsStockMap[uName] = { qty: 0, val: 0, items: new Set(), uoms: new Set() };
+          unitsStockMap[uName] = { opQty: 0, opVal: 0, qty: 0, val: 0, items: new Set(), uoms: new Set() };
         });
 
         (closingStock || []).forEach((cs) => {
           const uKey = (cs.u || cs.c || 'General').trim();
-          if (!unitsStockMap[uKey]) unitsStockMap[uKey] = { qty: 0, val: 0, items: new Set(), uoms: new Set() };
+          if (!unitsStockMap[uKey]) unitsStockMap[uKey] = { opQty: 0, opVal: 0, qty: 0, val: 0, items: new Set(), uoms: new Set() };
+          unitsStockMap[uKey].opQty += (cs.opQty || 0);
+          unitsStockMap[uKey].opVal += (cs.opVal || 0);
           unitsStockMap[uKey].qty += (cs.qty || 0);
           const stockVal = cs.val !== undefined ? cs.val : (cs.value || 0);
           unitsStockMap[uKey].val += stockVal;
@@ -370,7 +372,7 @@ export default function DrilldownModal({
         const typeOBs = getBalTypeOB('stock');
         relevantData.forEach((r) => {
           const uKey = (r.u || r.c || 'General').trim();
-          if (!unitsStockMap[uKey]) unitsStockMap[uKey] = { qty: 0, val: 0, items: new Set(), uoms: new Set() };
+          if (!unitsStockMap[uKey]) unitsStockMap[uKey] = { opQty: 0, opVal: 0, qty: 0, val: 0, items: new Set(), uoms: new Set() };
           if (unitsStockMap[uKey].val === 0 && (r.dr || r.cr)) {
             unitsStockMap[uKey].val += (r.dr - r.cr);
           }
@@ -378,25 +380,32 @@ export default function DrilldownModal({
         });
         typeOBs.forEach((ob) => {
           const uKey = (ob.u || ob.c || 'General').trim();
-          if (!unitsStockMap[uKey]) unitsStockMap[uKey] = { qty: 0, val: 0, items: new Set(), uoms: new Set() };
-          if (unitsStockMap[uKey].val === 0 && (ob.obDr || ob.obCr)) {
-            unitsStockMap[uKey].val += ((ob.obDr || 0) - (ob.obCr || 0));
+          if (!unitsStockMap[uKey]) unitsStockMap[uKey] = { opQty: 0, opVal: 0, qty: 0, val: 0, items: new Set(), uoms: new Set() };
+          if (unitsStockMap[uKey].opVal === 0 && (ob.obDr || ob.obCr)) {
+            unitsStockMap[uKey].opVal += ((ob.obDr || 0) - (ob.obCr || 0));
           }
           if (ob.lg) unitsStockMap[uKey].items.add(ob.lg);
         });
 
-        let totalVal = 0, totalQty = 0;
+        let totalVal = 0, totalQty = 0, totalOpVal = 0, totalOpQty = 0;
         Object.values(unitsStockMap).forEach((u) => {
           totalVal += u.val;
           totalQty += u.qty;
+          totalOpVal += u.opVal;
+          totalOpQty += u.opQty;
         });
         const totalAvgRate = totalQty > 0 ? (totalVal / totalQty) : 0;
+        const totalOpAvgRate = totalOpQty > 0 ? (totalOpVal / totalOpQty) : 0;
 
         const unitRows = Object.entries(unitsStockMap).map(([uName, u]) => {
+          const opRate = u.opQty > 0 ? (u.opVal / u.opQty) : 0;
           const avgRate = u.qty > 0 ? (u.val / u.qty) : 0;
           const uomStr = Array.from(u.uoms).map(cleanUom).filter(Boolean).join(', ');
           return {
             name: uName,
+            opQty: u.opQty,
+            opRate: opRate,
+            opVal: u.opVal,
             qty: u.qty,
             rate: avgRate,
             val: u.val,
@@ -409,34 +418,34 @@ export default function DrilldownModal({
           unitRows.filter((r) => r.name.toLowerCase().includes(accountSearch.toLowerCase())),
           'val',
           false,
-          ['qty', 'rate', 'val', 'itemCount']
+          ['opQty', 'opRate', 'opVal', 'qty', 'rate', 'val', 'itemCount']
         );
 
         return (
           <div>
             <div className="dd-summary">
               <div className="dd-summary-card">
-                <div className="dd-sum-label">📦 Stock in Hand</div>
-                <div className={`dd-sum-val ${totalVal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '24px' }}>
+                <div className="dd-sum-label">Opening Stock</div>
+                <div className={`dd-sum-val ${totalOpVal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ color: '#475569' }}>
+                  {fmtINR(totalOpVal)}
+                </div>
+              </div>
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">Opening Stock Qty</div>
+                <div className="dd-sum-val" style={{ color: '#475569' }}>
+                  {totalOpQty !== 0 ? fmtQty(totalOpQty) : '-'}
+                </div>
+              </div>
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">Closing Stock Value</div>
+                <div className={`dd-sum-val ${totalVal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '20px' }}>
                   {fmtINR(totalVal)}
                 </div>
               </div>
               <div className="dd-summary-card">
-                <div className="dd-sum-label">Closing Stock Quantity</div>
+                <div className="dd-sum-label">Closing Stock Qty</div>
                 <div className="dd-sum-val" style={{ color: totalQty >= 0 ? '#059669' : '#dc2626' }}>
                   {totalQty !== 0 ? fmtQty(totalQty) : '-'}
-                </div>
-              </div>
-              <div className="dd-summary-card">
-                <div className="dd-sum-label">Closing Stock Rate</div>
-                <div className="dd-sum-val" style={{ color: '#6366f1' }}>
-                  {totalAvgRate > 0 ? fmtINR(totalAvgRate) : '-'}
-                </div>
-              </div>
-              <div className="dd-summary-card">
-                <div className="dd-sum-label">Closing Value</div>
-                <div className={`dd-sum-val ${totalVal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>
-                  {fmtINR(totalVal)}
                 </div>
               </div>
             </div>
@@ -458,8 +467,11 @@ export default function DrilldownModal({
                 <thead>
                   <tr>
                     <th onClick={() => handleSort('name')} className={getSortClass('name')}>Unit Name</th>
-                    <th onClick={() => handleSort('qty', false)} className={getSortClass('qty')} style={{ textAlign: 'right' }}>Closing Stock Quantity</th>
-                    <th onClick={() => handleSort('rate', false)} className={getSortClass('rate')} style={{ textAlign: 'right' }}>Closing Stock Rate (₹)</th>
+                    <th onClick={() => handleSort('opQty', false)} className={getSortClass('opQty')} style={{ textAlign: 'right' }}>Opening Stock Qty</th>
+                    <th onClick={() => handleSort('opRate', false)} className={getSortClass('opRate')} style={{ textAlign: 'right' }}>Opening Rate (₹)</th>
+                    <th onClick={() => handleSort('opVal', false)} className={getSortClass('opVal')} style={{ textAlign: 'right' }}>Opening Value (₹)</th>
+                    <th onClick={() => handleSort('qty', false)} className={getSortClass('qty')} style={{ textAlign: 'right' }}>Closing Stock Qty</th>
+                    <th onClick={() => handleSort('rate', false)} className={getSortClass('rate')} style={{ textAlign: 'right' }}>Closing Rate (₹)</th>
                     <th onClick={() => handleSort('val', false)} className={getSortClass('val')} style={{ textAlign: 'right' }}>Closing Value (₹)</th>
                     <th onClick={() => handleSort('itemCount', false)} className={getSortClass('itemCount')} style={{ textAlign: 'center' }}>Stock Items</th>
                   </tr>
@@ -468,6 +480,15 @@ export default function DrilldownModal({
                   {filteredRows.map((r, idx) => (
                     <tr key={idx} onClick={() => pushState({ type: 'balUnitAssets', balType: 'stock', unit: r.name })}>
                       <td className="acct-name">{r.name} →</td>
+                      <td style={{ textAlign: 'right', fontWeight: 600, color: '#475569' }}>
+                        {fmtQty(r.opQty, r.uom)}
+                      </td>
+                      <td style={{ textAlign: 'right', fontWeight: 600, color: '#6366f1' }}>
+                        {fmtRate(r.opRate)}
+                      </td>
+                      <td style={{ textAlign: 'right', fontWeight: 600 }} className={r.opVal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                        {fmtINR(r.opVal)}
+                      </td>
                       <td style={{ textAlign: 'right', fontWeight: 600, color: r.qty >= 0 ? '#059669' : '#dc2626' }}>
                         {fmtQty(r.qty, r.uom)}
                       </td>
@@ -610,7 +631,9 @@ export default function DrilldownModal({
 
         unitCS.forEach((cs) => {
           const aKey = cs.as || cs.at || cs.sh || 'Stock & Inventory';
-          if (!assetsMap[aKey]) assetsMap[aKey] = { qty: 0, val: 0, items: new Set(), uoms: new Set() };
+          if (!assetsMap[aKey]) assetsMap[aKey] = { opQty: 0, opVal: 0, qty: 0, val: 0, items: new Set(), uoms: new Set() };
+          assetsMap[aKey].opQty += (cs.opQty || 0);
+          assetsMap[aKey].opVal += (cs.opVal || 0);
           assetsMap[aKey].qty += (cs.qty || 0);
           const stockVal = cs.val !== undefined ? cs.val : (cs.value || 0);
           assetsMap[aKey].val += stockVal;
@@ -627,7 +650,7 @@ export default function DrilldownModal({
 
           relevantData.forEach((r) => {
             const aKey = r.as || r.at || 'Stock & Inventory';
-            if (!assetsMap[aKey]) assetsMap[aKey] = { qty: 0, val: 0, items: new Set(), uoms: new Set() };
+            if (!assetsMap[aKey]) assetsMap[aKey] = { opQty: 0, opVal: 0, qty: 0, val: 0, items: new Set(), uoms: new Set() };
             if (assetsMap[aKey].val === 0 && (r.dr || r.cr)) {
               assetsMap[aKey].val += (r.dr - r.cr);
             }
@@ -636,30 +659,37 @@ export default function DrilldownModal({
 
           typeOBs.forEach((ob) => {
             const aKey = ob.as || ob.at || 'Stock & Inventory';
-            if (!assetsMap[aKey]) assetsMap[aKey] = { qty: 0, val: 0, items: new Set(), uoms: new Set() };
-            if (assetsMap[aKey].val === 0 && (ob.obDr || ob.obCr)) {
-              assetsMap[aKey].val += ((ob.obDr || 0) - (ob.obCr || 0));
+            if (!assetsMap[aKey]) assetsMap[aKey] = { opQty: 0, opVal: 0, qty: 0, val: 0, items: new Set(), uoms: new Set() };
+            if (assetsMap[aKey].opVal === 0 && (ob.obDr || ob.obCr)) {
+              assetsMap[aKey].opVal += ((ob.obDr || 0) - (ob.obCr || 0));
             }
             if (ob.lg) assetsMap[aKey].items.add(ob.lg);
           });
         }
 
         if (Object.keys(assetsMap).length === 0) {
-          assetsMap['Stock & Inventory'] = { qty: 0, val: 0, items: new Set(['Stock Account']), uoms: new Set() };
+          assetsMap['Stock & Inventory'] = { opQty: 0, opVal: 0, qty: 0, val: 0, items: new Set(['Stock Account']), uoms: new Set() };
         }
 
-        let totalUnitVal = 0, totalUnitQty = 0;
+        let totalUnitVal = 0, totalUnitQty = 0, totalUnitOpVal = 0, totalUnitOpQty = 0;
         Object.values(assetsMap).forEach((a) => {
           totalUnitVal += a.val;
           totalUnitQty += a.qty;
+          totalUnitOpVal += a.opVal;
+          totalUnitOpQty += a.opQty;
         });
         const unitAvgRate = totalUnitQty > 0 ? (totalUnitVal / totalUnitQty) : 0;
+        const unitOpAvgRate = totalUnitOpQty > 0 ? (totalUnitOpVal / totalUnitOpQty) : 0;
 
         const assetRows = Object.entries(assetsMap).map(([aName, a]) => {
+          const opRate = a.opQty > 0 ? (a.opVal / a.opQty) : 0;
           const avgRate = a.qty > 0 ? (a.val / a.qty) : 0;
           const uomStr = Array.from(a.uoms).map(cleanUom).filter(Boolean).join(', ');
           return {
             name: aName,
+            opQty: a.opQty,
+            opRate: opRate,
+            opVal: a.opVal,
             qty: a.qty,
             rate: avgRate,
             val: a.val,
@@ -672,7 +702,7 @@ export default function DrilldownModal({
           assetRows.filter((r) => r.name.toLowerCase().includes(accountSearch.toLowerCase())),
           'val',
           false,
-          ['qty', 'rate', 'val', 'itemCount']
+          ['opQty', 'opRate', 'opVal', 'qty', 'rate', 'val', 'itemCount']
         );
 
         return (
@@ -683,25 +713,27 @@ export default function DrilldownModal({
 
             <div className="dd-summary">
               <div className="dd-summary-card">
-                <div className="dd-sum-label">Unit</div>
-                <div className="dd-sum-val" style={{ fontSize: '14px', color: '#1e293b' }}>{unit}</div>
+                <div className="dd-sum-label">Opening Stock</div>
+                <div className={`dd-sum-val ${totalUnitOpVal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ color: '#475569' }}>
+                  {fmtINR(totalUnitOpVal)}
+                </div>
               </div>
               <div className="dd-summary-card">
-                <div className="dd-sum-label">Closing Stock Quantity</div>
+                <div className="dd-sum-label">Opening Stock Qty</div>
+                <div className="dd-sum-val" style={{ color: '#475569' }}>
+                  {totalUnitOpQty !== 0 ? fmtQty(totalUnitOpQty) : '-'}
+                </div>
+              </div>
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">Closing Stock Value</div>
+                <div className={`dd-sum-val ${totalUnitVal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '20px' }}>
+                  {fmtINR(totalUnitVal)}
+                </div>
+              </div>
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">Closing Stock Qty</div>
                 <div className="dd-sum-val" style={{ color: totalUnitQty >= 0 ? '#059669' : '#dc2626' }}>
                   {totalUnitQty !== 0 ? fmtQty(totalUnitQty) : '-'}
-                </div>
-              </div>
-              <div className="dd-summary-card">
-                <div className="dd-sum-label">Closing Stock Rate</div>
-                <div className="dd-sum-val" style={{ color: '#6366f1' }}>
-                  {unitAvgRate > 0 ? fmtINR(unitAvgRate) : '-'}
-                </div>
-              </div>
-              <div className="dd-summary-card">
-                <div className="dd-sum-label">Closing Value</div>
-                <div className={`dd-sum-val ${totalUnitVal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>
-                  {fmtINR(totalUnitVal)}
                 </div>
               </div>
             </div>
@@ -723,8 +755,11 @@ export default function DrilldownModal({
                 <thead>
                   <tr>
                     <th onClick={() => handleSort('name')} className={getSortClass('name')}>Asset Name</th>
-                    <th onClick={() => handleSort('qty', false)} className={getSortClass('qty')} style={{ textAlign: 'right' }}>Closing Stock Quantity</th>
-                    <th onClick={() => handleSort('rate', false)} className={getSortClass('rate')} style={{ textAlign: 'right' }}>Closing Stock Rate (₹)</th>
+                    <th onClick={() => handleSort('opQty', false)} className={getSortClass('opQty')} style={{ textAlign: 'right' }}>Opening Stock Qty</th>
+                    <th onClick={() => handleSort('opRate', false)} className={getSortClass('opRate')} style={{ textAlign: 'right' }}>Opening Rate (₹)</th>
+                    <th onClick={() => handleSort('opVal', false)} className={getSortClass('opVal')} style={{ textAlign: 'right' }}>Opening Value (₹)</th>
+                    <th onClick={() => handleSort('qty', false)} className={getSortClass('qty')} style={{ textAlign: 'right' }}>Closing Stock Qty</th>
+                    <th onClick={() => handleSort('rate', false)} className={getSortClass('rate')} style={{ textAlign: 'right' }}>Closing Rate (₹)</th>
                     <th onClick={() => handleSort('val', false)} className={getSortClass('val')} style={{ textAlign: 'right' }}>Closing Value (₹)</th>
                     <th onClick={() => handleSort('itemCount', false)} className={getSortClass('itemCount')} style={{ textAlign: 'center' }}>Stock Items</th>
                   </tr>
@@ -733,6 +768,15 @@ export default function DrilldownModal({
                   {filteredRows.map((r, idx) => (
                     <tr key={idx} onClick={() => pushState({ type: 'balAssetAccounts', balType: 'stock', unit, asset: r.name })}>
                       <td className="acct-name">{r.name} →</td>
+                      <td style={{ textAlign: 'right', fontWeight: 600, color: '#475569' }}>
+                        {fmtQty(r.opQty, r.uom)}
+                      </td>
+                      <td style={{ textAlign: 'right', fontWeight: 600, color: '#6366f1' }}>
+                        {fmtRate(r.opRate)}
+                      </td>
+                      <td style={{ textAlign: 'right', fontWeight: 600 }} className={r.opVal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                        {fmtINR(r.opVal)}
+                      </td>
                       <td style={{ textAlign: 'right', fontWeight: 600, color: r.qty >= 0 ? '#059669' : '#dc2626' }}>
                         {fmtQty(r.qty, r.uom)}
                       </td>
@@ -882,6 +926,9 @@ export default function DrilldownModal({
           if (!itemsMap[lgKey]) {
             itemsMap[lgKey] = {
               name: lgKey,
+              opQty: 0,
+              opRate: cs.opRate || 0,
+              opVal: 0,
               qty: 0,
               rate: cs.rate || 0,
               val: 0,
@@ -891,10 +938,13 @@ export default function DrilldownModal({
               count: 0
             };
           }
+          itemsMap[lgKey].opQty += (cs.opQty || 0);
+          itemsMap[lgKey].opVal += (cs.opVal || 0);
           itemsMap[lgKey].qty += (cs.qty || 0);
           const stockVal = cs.val !== undefined ? cs.val : (cs.value || 0);
           itemsMap[lgKey].val += stockVal;
           if (cs.rate) itemsMap[lgKey].rate = cs.rate;
+          if (cs.opRate) itemsMap[lgKey].opRate = cs.opRate;
           itemsMap[lgKey].count++;
         });
 
@@ -909,7 +959,7 @@ export default function DrilldownModal({
           relevantData.forEach((r) => {
             const lgKey = r.lg || r.sh || 'Stock Item';
             if (!itemsMap[lgKey]) {
-              itemsMap[lgKey] = { name: lgKey, qty: 0, rate: 0, val: 0, uom: '', location: '', group: r.mh || '', count: 0 };
+              itemsMap[lgKey] = { name: lgKey, opQty: 0, opRate: 0, opVal: 0, qty: 0, rate: 0, val: 0, uom: '', location: '', group: r.mh || '', count: 0 };
             }
             if (itemsMap[lgKey].val === 0 && (r.dr || r.cr)) {
               itemsMap[lgKey].val += (r.dr - r.cr);
@@ -920,24 +970,29 @@ export default function DrilldownModal({
           typeOBs.forEach((ob) => {
             const lgKey = ob.lg || ob.sh || 'Stock Item';
             if (!itemsMap[lgKey]) {
-              itemsMap[lgKey] = { name: lgKey, qty: 0, rate: 0, val: 0, uom: '', location: '', group: ob.mh || '', count: 0 };
+              itemsMap[lgKey] = { name: lgKey, opQty: 0, opRate: 0, opVal: 0, qty: 0, rate: 0, val: 0, uom: '', location: '', group: ob.mh || '', count: 0 };
             }
-            if (itemsMap[lgKey].val === 0 && (ob.obDr || ob.obCr)) {
-              itemsMap[lgKey].val += ((ob.obDr || 0) - (ob.obCr || 0));
+            if (itemsMap[lgKey].opVal === 0 && (ob.obDr || ob.obCr)) {
+              itemsMap[lgKey].opVal += ((ob.obDr || 0) - (ob.obCr || 0));
             }
             if (ob.lg) itemsMap[lgKey].count++;
           });
         }
 
         if (Object.keys(itemsMap).length === 0) {
-          itemsMap['Stock-in-Hand'] = { name: 'Stock-in-Hand', qty: 0, rate: 0, val: 0, uom: '', location: '', group: '', count: 0 };
+          itemsMap['Stock-in-Hand'] = { name: 'Stock-in-Hand', opQty: 0, opRate: 0, opVal: 0, qty: 0, rate: 0, val: 0, uom: '', location: '', group: '', count: 0 };
         }
 
-        let totalAssetVal = 0, totalAssetQty = 0;
+        let totalAssetVal = 0, totalAssetQty = 0, totalAssetOpVal = 0, totalAssetOpQty = 0;
         Object.values(itemsMap).forEach((it) => {
           totalAssetVal += it.val;
           totalAssetQty += it.qty;
-          if (it.rate === 0 && it.qty > 0) {
+          totalAssetOpVal += it.opVal;
+          totalAssetOpQty += it.opQty;
+          if ((!it.opRate || it.opRate === 0) && it.opQty > 0) {
+            it.opRate = it.opVal / it.opQty;
+          }
+          if ((!it.rate || it.rate === 0) && it.qty > 0) {
             it.rate = it.val / it.qty;
           }
         });
@@ -948,7 +1003,7 @@ export default function DrilldownModal({
           itemRows.filter((r) => r.name.toLowerCase().includes(accountSearch.toLowerCase())),
           'val',
           false,
-          ['qty', 'rate', 'val', 'count']
+          ['opQty', 'opRate', 'opVal', 'qty', 'rate', 'val', 'count']
         );
 
         return (
@@ -959,25 +1014,27 @@ export default function DrilldownModal({
 
             <div className="dd-summary">
               <div className="dd-summary-card">
-                <div className="dd-sum-label">Asset</div>
-                <div className="dd-sum-val" style={{ fontSize: '14px', color: '#1e293b' }}>{asset}</div>
+                <div className="dd-sum-label">Opening Stock</div>
+                <div className={`dd-sum-val ${totalAssetOpVal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ color: '#475569' }}>
+                  {fmtINR(totalAssetOpVal)}
+                </div>
               </div>
               <div className="dd-summary-card">
-                <div className="dd-sum-label">Closing Stock Quantity</div>
+                <div className="dd-sum-label">Opening Stock Qty</div>
+                <div className="dd-sum-val" style={{ color: '#475569' }}>
+                  {totalAssetOpQty !== 0 ? fmtQty(totalAssetOpQty) : '-'}
+                </div>
+              </div>
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">Closing Stock Value</div>
+                <div className={`dd-sum-val ${totalAssetVal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '20px' }}>
+                  {fmtINR(totalAssetVal)}
+                </div>
+              </div>
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">Closing Stock Qty</div>
                 <div className="dd-sum-val" style={{ color: totalAssetQty >= 0 ? '#059669' : '#dc2626' }}>
                   {totalAssetQty !== 0 ? fmtQty(totalAssetQty) : '-'}
-                </div>
-              </div>
-              <div className="dd-summary-card">
-                <div className="dd-sum-label">Closing Stock Rate</div>
-                <div className="dd-sum-val" style={{ color: '#6366f1' }}>
-                  {assetAvgRate > 0 ? fmtINR(assetAvgRate) : '-'}
-                </div>
-              </div>
-              <div className="dd-summary-card">
-                <div className="dd-sum-label">Closing Value</div>
-                <div className={`dd-sum-val ${totalAssetVal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>
-                  {fmtINR(totalAssetVal)}
                 </div>
               </div>
             </div>
@@ -999,16 +1056,28 @@ export default function DrilldownModal({
                 <thead>
                   <tr>
                     <th onClick={() => handleSort('name')} className={getSortClass('name')}>Stock Item Name</th>
-                    <th onClick={() => handleSort('qty', false)} className={getSortClass('qty')} style={{ textAlign: 'right' }}>Closing Stock Quantity</th>
-                    <th onClick={() => handleSort('rate', false)} className={getSortClass('rate')} style={{ textAlign: 'right' }}>Closing Stock Rate (₹)</th>
+                    <th onClick={() => handleSort('opQty', false)} className={getSortClass('opQty')} style={{ textAlign: 'right' }}>Opening Stock Qty</th>
+                    <th onClick={() => handleSort('opRate', false)} className={getSortClass('opRate')} style={{ textAlign: 'right' }}>Opening Rate (₹)</th>
+                    <th onClick={() => handleSort('opVal', false)} className={getSortClass('opVal')} style={{ textAlign: 'right' }}>Opening Value (₹)</th>
+                    <th onClick={() => handleSort('qty', false)} className={getSortClass('qty')} style={{ textAlign: 'right' }}>Closing Stock Qty</th>
+                    <th onClick={() => handleSort('rate', false)} className={getSortClass('rate')} style={{ textAlign: 'right' }}>Closing Rate (₹)</th>
                     <th onClick={() => handleSort('val', false)} className={getSortClass('val')} style={{ textAlign: 'right' }}>Closing Value (₹)</th>
                     <th onClick={() => handleSort('uom')} className={getSortClass('uom')} style={{ textAlign: 'center' }}>UOM / Group</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredRows.map((r, idx) => (
-                    <tr key={idx} style={{ cursor: 'default' }}>
-                      <td className="acct-name" style={{ color: '#1e293b', fontWeight: 600 }}>{r.name}</td>
+                    <tr key={idx} onClick={() => pushState({ type: 'balAccountTxns', balType: 'stock', unit, asset, ledgerName: r.name, itemDetails: r })}>
+                      <td className="acct-name">{r.name} →</td>
+                      <td style={{ textAlign: 'right', color: '#475569' }}>
+                        {r.opQty !== 0 ? fmtQty(r.opQty, r.uom) : '-'}
+                      </td>
+                      <td style={{ textAlign: 'right', color: '#6366f1' }}>
+                        {fmtRate(r.opRate)}
+                      </td>
+                      <td style={{ textAlign: 'right', fontWeight: 600 }} className={r.opVal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                        {fmtINR(r.opVal)}
+                      </td>
                       <td style={{ textAlign: 'right', fontWeight: 600, color: r.qty >= 0 ? '#059669' : '#dc2626' }}>
                         {fmtQty(r.qty, r.uom)}
                       </td>
@@ -1456,35 +1525,31 @@ export default function DrilldownModal({
               </tr>
             </thead>
             <tbody>
-              {obAmount !== 0 && (
-                <tr style={{ background: '#f0f0ff', fontWeight: 600 }}>
-                  <td>-</td>
-                  <td colSpan="3" style={{ color: '#6366f1' }}>Opening Balance</td>
-                  <td>-</td>
-                  <td style={{ textAlign: 'right' }}>{obAmount > 0 ? fmtINR(obAmount) : '-'}</td>
-                  <td style={{ textAlign: 'right' }}>{obAmount < 0 ? fmtINR(Math.abs(obAmount)) : '-'}</td>
-                  <td style={{ textAlign: 'right', fontWeight: 700, color: runBal >= 0 ? '#059669' : '#dc2626' }}>
-                    {fmtINR(runBal)}
+              {relevantTxns.length === 0 ? (
+                <tr>
+                  <td colSpan="8" style={{ textAlign: 'center', color: '#94a3b8', padding: '24px' }}>
+                    No daybook transactions recorded for this period
                   </td>
                 </tr>
+              ) : (
+                relevantTxns.map((r, i) => {
+                  runBal += r.dr - r.cr;
+                  return (
+                    <tr key={i}>
+                      <td>{formatDate(r.d)}</td>
+                      <td>{r.u}</td>
+                      <td>{r.as || '-'}</td>
+                      <td>{r.vt}</td>
+                      <td style={{ fontSize: '11px', color: '#64748b' }}>{r.mh}</td>
+                      <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
+                      <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 700 }} className={runBal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                        {fmtINR(runBal)}
+                      </td>
+                    </tr>
+                  );
+                })
               )}
-              {relevantTxns.map((r, i) => {
-                runBal += r.dr - r.cr;
-                return (
-                  <tr key={i}>
-                    <td>{formatDate(r.d)}</td>
-                    <td>{r.u}</td>
-                    <td>{r.as || '-'}</td>
-                    <td>{r.vt}</td>
-                    <td style={{ fontSize: '11px', color: '#64748b' }}>{r.mh}</td>
-                    <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
-                    <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700, color: runBal >= 0 ? '#059669' : '#dc2626' }}>
-                      {fmtINR(runBal)}
-                    </td>
-                  </tr>
-                );
-              })}
             </tbody>
           </table>
         </div>
@@ -2013,30 +2078,30 @@ export default function DrilldownModal({
               </tr>
             </thead>
             <tbody>
-              {obAmount !== 0 && (
-                <tr style={{ background: '#eef2ff', fontWeight: 700 }}>
-                  <td colSpan="4" style={{ color: '#6366f1' }}>Opening Balance</td>
-                  <td style={{ textAlign: 'right' }}>{obAmount > 0 ? fmtINR(obAmount) : '-'}</td>
-                  <td style={{ textAlign: 'right' }}>{obAmount < 0 ? fmtINR(Math.abs(obAmount)) : '-'}</td>
-                  <td style={{ textAlign: 'right', color: '#6366f1' }}>{fmtINR(obAmount)}</td>
+              {uData.length === 0 ? (
+                <tr>
+                  <td colSpan="7" style={{ textAlign: 'center', color: '#94a3b8', padding: '24px' }}>
+                    No daybook transactions recorded for this period
+                  </td>
                 </tr>
+              ) : (
+                uData.map((r, i) => {
+                  runBal += r.dr - r.cr;
+                  return (
+                    <tr key={i}>
+                      <td>{formatDate(r.d)}</td>
+                      <td>{r.mh}</td>
+                      <td>{r.sh}</td>
+                      <td>{r.vt}</td>
+                      <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
+                      <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 700 }} className={runBal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                        {fmtINR(runBal)}
+                      </td>
+                    </tr>
+                  );
+                })
               )}
-              {uData.map((r, i) => {
-                runBal += r.dr - r.cr;
-                return (
-                  <tr key={i}>
-                    <td>{formatDate(r.d)}</td>
-                    <td>{r.mh}</td>
-                    <td>{r.sh}</td>
-                    <td>{r.vt}</td>
-                    <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
-                    <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700, color: runBal >= 0 ? '#059669' : '#dc2626' }}>
-                      {fmtINR(runBal)}
-                    </td>
-                  </tr>
-                );
-              })}
             </tbody>
           </table>
         </div>
@@ -2205,9 +2270,9 @@ export default function DrilldownModal({
     };
 
     if (type === 'category' && (category === 'Net Profit' || category === 'Income & Expenditure')) {
-      const kpis = computeKPIs ? computeKPIs(data) : { revIncome: 0, closingStockVal: 0, revExp: 0, distExp: 0, netProfitBeforeDist: 0, netProfitWithDist: 0, netProfit: 0 };
-      const netProfitBefore = kpis.netProfitBeforeDist !== undefined ? kpis.netProfitBeforeDist : (kpis.revIncome + (kpis.closingStockVal || 0) - kpis.revExp);
-      const netProfitWith = kpis.netProfitWithDist !== undefined ? kpis.netProfitWithDist : (kpis.revIncome + (kpis.closingStockVal || 0) - kpis.revExp - kpis.distExp);
+      const kpis = computeKPIs ? computeKPIs(data) : { revIncome: 0, closingStockVal: 0, openingStockVal: 0, revExp: 0, distExp: 0, netProfitBeforeDist: 0, netProfitWithDist: 0, netProfit: 0 };
+      const netProfitBefore = kpis.netProfitBeforeDist !== undefined ? kpis.netProfitBeforeDist : (kpis.revIncome + (kpis.closingStockVal || 0) - (kpis.openingStockVal || 0) - kpis.revExp);
+      const netProfitWith = kpis.netProfitWithDist !== undefined ? kpis.netProfitWithDist : (kpis.revIncome + (kpis.closingStockVal || 0) - (kpis.openingStockVal || 0) - kpis.revExp - kpis.distExp);
 
       return (
         <div>
@@ -2221,6 +2286,10 @@ export default function DrilldownModal({
             <div className="dd-summary-card">
               <div className="dd-sum-label">CLOSING STOCK</div>
               <div className="dd-sum-val dd-bal-positive">{fmtINR(kpis.closingStockVal || 0)}</div>
+            </div>
+            <div className="dd-summary-card">
+              <div className="dd-sum-label">OPENING STOCK</div>
+              <div className="dd-sum-val dd-bal-negative" style={{ color: '#dc2626' }}>{fmtINR(kpis.openingStockVal || 0)}</div>
             </div>
             <div className="dd-summary-card">
               <div className="dd-sum-label">REVENUE EXPENDITURE</div>
@@ -2245,7 +2314,7 @@ export default function DrilldownModal({
           </div>
 
           <p style={{ color: '#64748b', fontSize: '13px', margin: '15px 0' }}>
-            Net Profit = Revenue Income + Closing Stock – Revenue Expenditure – District Expenditure
+            Net Profit = Revenue Income + Closing Stock – Opening Stock – Revenue Expenditure – District Expenditure
           </p>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '15px' }} id="ddNetProfitOverview">

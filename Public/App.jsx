@@ -331,8 +331,34 @@ function TallyDashboard() {
         return acc + (v || 0);
       }, 0);
 
-      const netProfitBeforeDist = revIncome + closingStockVal - revExp;
-      const netProfitWithDist = revIncome + closingStockVal - revExp - distExp;
+      let openingStockVal = (closingStock || []).reduce((acc, cs) => {
+        const uName = (cs.u || cs.unitName || cs.c || '').trim();
+        if (!isUnitMatch(uName, filterUnit)) return acc;
+        if (filterActivity && filterActivity !== 'All') {
+          const act = (cs.as || cs.at || cs.assetType || '').trim().toLowerCase();
+          if (act && act !== filterActivity.trim().toLowerCase()) return acc;
+        }
+        const v = cs.opVal !== undefined ? cs.opVal : ((cs.opQty || 0) * (cs.opRate || 0));
+        return acc + (v || 0);
+      }, 0);
+
+      if (openingStockVal === 0) {
+        const effOB = customOB || getEffectiveOB();
+        openingStockVal = effOB.reduce((acc, ob) => {
+          const uName = (ob.u || ob.unitName || ob.c || '').trim();
+          if (!isUnitMatch(uName, filterUnit)) return acc;
+          const sh = (ob.sh || '').toLowerCase();
+          const mh = (ob.mh || '').toLowerCase();
+          const lg = (ob.lg || '').toLowerCase();
+          if (sh.includes('stock') || mh.includes('stock') || lg.includes('stock')) {
+            return acc + ((ob.obDr || 0) - (ob.obCr || 0));
+          }
+          return acc;
+        }, 0);
+      }
+
+      const netProfitBeforeDist = revIncome + closingStockVal - openingStockVal - revExp;
+      const netProfitWithDist = revIncome + closingStockVal - openingStockVal - revExp - distExp;
       const netProfit = netProfitWithDist;
 
       const curAssetsBase = curAssetDr - curAssetCr;
@@ -344,7 +370,7 @@ function TallyDashboard() {
       const netWorth = capExp + curAssets - capFunds;
       const workingCapital = curAssets - curLiab;
 
-      return { revIncome, closingStockVal, revExp, distExp, netProfitBeforeDist, netProfitWithDist, netProfit, curAssetsBase, curAssets, curAssetsWithStock, curLiab, capExp, capFunds, netWorth, workingCapital };
+      return { revIncome, closingStockVal, openingStockVal, revExp, distExp, netProfitBeforeDist, netProfitWithDist, netProfit, curAssetsBase, curAssets, curAssetsWithStock, curLiab, capExp, capFunds, netWorth, workingCapital };
     },
     [getEffectiveOB, closingStock, filterUnit, filterActivity]
   );
@@ -371,10 +397,16 @@ function TallyDashboard() {
       const v = cs.val !== undefined ? cs.val : (cs.value || 0);
       return acc + (v || 0);
     }, 0);
-    const netProfitBeforeDist = revIncome + csVal - revExp;
-    const netProfitWithDist = revIncome + csVal - revExp - distExp;
+    const opVal = (closingStock || []).reduce((acc, cs) => {
+      const uName = (cs.u || cs.unitName || '').trim().toLowerCase();
+      if (unitName && uName && uName !== unitName.trim().toLowerCase()) return acc;
+      const v = cs.opVal !== undefined ? cs.opVal : ((cs.opQty || 0) * (cs.opRate || 0));
+      return acc + (v || 0);
+    }, 0);
+    const netProfitBeforeDist = revIncome + csVal - opVal - revExp;
+    const netProfitWithDist = revIncome + csVal - opVal - revExp - distExp;
     const netProfit = netProfitWithDist;
-    return { revIncome, closingStockVal: csVal, revExp, distExp, netProfitBeforeDist, netProfitWithDist, netProfit };
+    return { revIncome, closingStockVal: csVal, openingStockVal: opVal, revExp, distExp, netProfitBeforeDist, netProfitWithDist, netProfit };
   }, [closingStock]);
 
   // Filter actions

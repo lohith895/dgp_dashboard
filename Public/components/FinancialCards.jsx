@@ -2,8 +2,8 @@ import React from 'react';
 import { fmtINR, fmtINRShort } from '../utils/formatters';
 
 export default function FinancialCards({ kpis, onOpenDrilldown }) {
-  const netProfitBefore = kpis.netProfitBeforeDist !== undefined ? kpis.netProfitBeforeDist : (kpis.revIncome + (kpis.closingStockVal || 0) - kpis.revExp);
-  const netProfitWith = kpis.netProfitWithDist !== undefined ? kpis.netProfitWithDist : (kpis.revIncome + (kpis.closingStockVal || 0) - kpis.revExp - kpis.distExp);
+  const netProfitBefore = kpis.netProfitBeforeDist !== undefined ? kpis.netProfitBeforeDist : (kpis.revIncome + (kpis.closingStockVal || 0) - (kpis.openingStockVal || 0) - kpis.revExp);
+  const netProfitWith = kpis.netProfitWithDist !== undefined ? kpis.netProfitWithDist : (kpis.revIncome + (kpis.closingStockVal || 0) - (kpis.openingStockVal || 0) - kpis.revExp - kpis.distExp);
   
   const totalIncome = (kpis.revIncome || 0) + (kpis.closingStockVal || 0);
   const profitBeforePct = totalIncome ? ((netProfitBefore / totalIncome) * 100).toFixed(1) + '%' : '—';
@@ -43,31 +43,42 @@ export default function FinancialCards({ kpis, onOpenDrilldown }) {
         title="Click for Net Profit Breakdown"
       >
         <div className="stmt-title">Income &amp; Expenditure</div>
-        <div className="stmt-comp-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px 16px', marginBottom: '14px' }}>
+        <div className="stmt-comp-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 16px', marginBottom: '14px' }}>
           <div className="stmt-comp" style={{ textAlign: 'left' }}>
             <div className="comp-label">Revenue / Income</div>
-            <div className="comp-val pos" style={{ color: '#059669', fontSize: '16px', fontWeight: 700, textDecorationColor: 'rgba(5, 150, 105, 0.4)' }} title={fmtINR(kpis.revIncome)}>
+            <div className="comp-val pos" style={{ color: '#059669', fontSize: '15px', fontWeight: 700, textDecorationColor: 'rgba(5, 150, 105, 0.4)' }} title={fmtINR(kpis.revIncome)}>
               {fmtINRShort(kpis.revIncome)}
             </div>
           </div>
 
           <div className="stmt-comp" style={{ textAlign: 'right' }}>
             <div className="comp-label">Revenue Expenditure</div>
-            <div className="comp-val neg" style={{ color: '#dc2626', fontSize: '16px', fontWeight: 700, textDecorationColor: 'rgba(220, 38, 38, 0.4)' }} title={fmtINR(kpis.revExp)}>
+            <div className="comp-val neg" style={{ color: '#dc2626', fontSize: '15px', fontWeight: 700, textDecorationColor: 'rgba(220, 38, 38, 0.4)' }} title={fmtINR(kpis.revExp)}>
               {fmtINRShort(kpis.revExp)}
             </div>
           </div>
 
           <div className="stmt-comp" style={{ textAlign: 'left' }}>
             <div className="comp-label">Closing Stock</div>
-            <div className="comp-val pos" style={{ color: '#059669', fontSize: '16px', fontWeight: 700, textDecorationColor: 'rgba(5, 150, 105, 0.4)' }} title={fmtINR(kpis.closingStockVal || 0)}>
+            <div className="comp-val pos" style={{ color: '#059669', fontSize: '15px', fontWeight: 700, textDecorationColor: 'rgba(5, 150, 105, 0.4)' }} title={fmtINR(kpis.closingStockVal || 0)}>
               {fmtINRShort(kpis.closingStockVal || 0)}
             </div>
           </div>
 
           <div className="stmt-comp" style={{ textAlign: 'right' }}>
+            <div className="comp-label">Opening Stock</div>
+            <div className="comp-val neg" style={{ color: '#dc2626', fontSize: '15px', fontWeight: 700, textDecorationColor: 'rgba(220, 38, 38, 0.4)' }} title={fmtINR(kpis.openingStockVal || 0)}>
+              {fmtINRShort(kpis.openingStockVal || 0)}
+            </div>
+          </div>
+
+          <div className="stmt-comp" style={{ textAlign: 'left' }}>
+            {/* Alignment Spacer */}
+          </div>
+
+          <div className="stmt-comp" style={{ textAlign: 'right' }}>
             <div className="comp-label">Dist. Expenditure</div>
-            <div className="comp-val neg" style={{ color: '#dc2626', fontSize: '16px', fontWeight: 700, textDecorationColor: 'rgba(220, 38, 38, 0.4)' }} title={fmtINR(kpis.distExp)}>
+            <div className="comp-val neg" style={{ color: '#dc2626', fontSize: '15px', fontWeight: 700, textDecorationColor: 'rgba(220, 38, 38, 0.4)' }} title={fmtINR(kpis.distExp)}>
               {fmtINRShort(kpis.distExp)}
             </div>
           </div>

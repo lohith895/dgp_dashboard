@@ -162,7 +162,13 @@ export default function CashBankBalances({
             <div className="bal-icon">📦</div>
             <div className="bal-title">Stock in Hand</div>
           </div>
-          <div className="bal-closing-section" style={{ marginTop: '12px' }}>
+          <div className="bal-ob-top">
+            <span className="bal-ob-label">Opening Stock:</span>{' '}
+            <span className={`bal-ob-val ${effectiveStockOB >= 0 ? 'pos' : 'neg'}`}>
+              {fmtINR(effectiveStockOB)}
+            </span>
+          </div>
+          <div className="bal-closing-section">
             <div className="bal-closing-heading">Stock Value</div>
             <div className={`bal-closing-val ${effectiveStockValue >= 0 ? 'pos' : 'neg'}`}>
               {fmtINR(effectiveStockValue)}
