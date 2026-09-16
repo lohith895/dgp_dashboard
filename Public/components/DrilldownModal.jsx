@@ -1574,9 +1574,9 @@ export default function DrilldownModal({
         unitMap[u].totalDr += r.dr;
         unitMap[u].totalCr += r.cr;
 
-        if (r.cat === 'Revenue Income') unitMap[u].revIncome += (r.cr - r.dr);
-        else if (r.cat === 'Revenue Expenditure') unitMap[u].revExp += (r.dr - r.cr);
-        else if (r.cat === 'District Expenditure') unitMap[u].distExp += (r.dr - r.cr);
+        if (r.cat === 'Revenue Income') unitMap[u].revIncome += r.cr;
+        else if (r.cat === 'Revenue Expenditure') unitMap[u].revExp += r.dr;
+        else if (r.cat === 'District Expenditure') unitMap[u].distExp += r.dr;
         else if (r.cat === 'Capital Expenditure') unitMap[u].capExp += (r.dr - r.cr);
         else if (r.cat === 'Current Assets') unitMap[u].curAssets += (r.dr - r.cr);
         else if (r.cat === 'Capital Funds') unitMap[u].capFunds += (r.cr - r.dr);
@@ -2340,17 +2340,14 @@ export default function DrilldownModal({
         }
         assetMap[a].count++;
         if (r.cat === 'Revenue Income') {
-          const incVal = r.cr - r.dr;
-          assetMap[a].revIncome += incVal;
-          unitRevInc += incVal;
+          assetMap[a].revIncome += r.cr;
+          unitRevInc += r.cr;
         } else if (r.cat === 'Revenue Expenditure') {
-          const expVal = r.dr - r.cr;
-          assetMap[a].revExp += expVal;
-          unitRevExp += expVal;
+          assetMap[a].revExp += r.dr;
+          unitRevExp += r.dr;
         } else if (r.cat === 'District Expenditure') {
-          const distVal = r.dr - r.cr;
-          assetMap[a].distExp += distVal;
-          unitDistExp += distVal;
+          assetMap[a].distExp += r.dr;
+          unitDistExp += r.dr;
         }
       });
 
@@ -2513,9 +2510,9 @@ export default function DrilldownModal({
       rawAssetTxns.forEach((r) => {
         totalDr += r.dr;
         totalCr += r.cr;
-        if (r.cat === 'Revenue Income') revInc += (r.cr - r.dr);
-        else if (r.cat === 'Revenue Expenditure') revExp += (r.dr - r.cr);
-        else if (r.cat === 'District Expenditure') distExp += (r.dr - r.cr);
+        if (r.cat === 'Revenue Income') revInc += r.cr;
+        else if (r.cat === 'Revenue Expenditure') revExp += r.dr;
+        else if (r.cat === 'District Expenditure') distExp += r.dr;
       });
 
       const aCsVal = (closingStock || []).reduce((acc, cs) => {
@@ -2783,11 +2780,10 @@ export default function DrilldownModal({
       let totalDr = 0, totalCr = 0;
       catData.forEach((r) => { totalDr += r.dr; totalCr += r.cr; });
 
-      const isCreditBased = category === 'Revenue Income' || category === 'Current Liabilities' || category === 'Capital Funds';
-
       let netBalance = totalDr - totalCr;
-      if (isCreditBased) netBalance = totalCr - totalDr;
-      else if (category === 'Revenue Expenditure' || category === 'District Expenditure' || category === 'Capital Expenditure' || category === 'Current Assets') netBalance = totalDr - totalCr;
+      if (category === 'Revenue Income') netBalance = totalCr;
+      else if (category === 'Revenue Expenditure' || category === 'District Expenditure') netBalance = totalDr;
+      else if (category === 'Current Liabilities' || category === 'Capital Funds') netBalance = totalCr - totalDr;
 
       const subHeadNames = Object.keys(subHeadGroups).sort();
       let accountRows = [];
@@ -2795,8 +2791,8 @@ export default function DrilldownModal({
         const ledgers = subHeadGroups[sh];
         Object.keys(ledgers).sort().forEach((lg) => {
           const acc = ledgers[lg];
-          const ob = isCreditBased ? ((acc.obCr || 0) - (acc.obDr || 0)) : ((acc.obDr || 0) - (acc.obCr || 0));
-          const bal = isCreditBased ? (ob + acc.credit - acc.debit) : (ob + acc.debit - acc.credit);
+          const ob = (acc.obDr || 0) - (acc.obCr || 0);
+          const bal = ob + acc.debit - acc.credit;
           accountRows.push({ sh, lg, dr: acc.debit, cr: acc.credit, ob, bal, count: acc.count });
         });
       });

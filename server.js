@@ -842,18 +842,28 @@ async function fetchFromTally(triggerSource = "periodic") {
                     const isExplicitCr = deemedLower === "no" || deemedLower === "0" || deemedLower === "false" || rawAmtLower.includes("cr") || entry.CREDIT !== undefined || entry.CR !== undefined || entry.DGPCREDIT !== undefined;
 
                     if (cat === "Revenue Income") {
-                        // ALL Revenue Income entries belong in CREDIT
-                        cr = cleanAmtNum;
-                        dr = 0;
+                        // For Income ledgers (Indirect Incomes, Direct Incomes, Sales):
+                        // Income entries belong in CREDIT.
+                        if (hasNegative) {
+                            dr = cleanAmtNum;
+                        } else {
+                            cr = cleanAmtNum;
+                        }
                     } else if (cat === "Revenue Expenditure" || cat === "District Expenditure") {
-                        // ALL Expenditure entries belong in DEBIT
-                        dr = cleanAmtNum;
-                        cr = 0;
+                        // For Expenditure ledgers (Direct Expenses, Indirect Expenses, District Exp):
+                        // Expenditure entries belong in DEBIT.
+                        if (hasNegative) {
+                            cr = cleanAmtNum;
+                        } else {
+                            dr = cleanAmtNum;
+                        }
                     } else {
-                        // General Accounts (Current Assets, Liabilities, Capital Funds, Cash/Bank):
+                        // For all other accounts (Current Assets, Liabilities, Capital Funds, Cash/Bank):
                         if (isExplicitDr && hasNegative) {
+                            // Negative Debit -> Flips to Credit
                             cr = cleanAmtNum;
                         } else if (isExplicitCr && hasNegative) {
+                            // Negative Credit -> Flips to Debit
                             dr = cleanAmtNum;
                         } else if (isExplicitDr) {
                             dr = cleanAmtNum;
