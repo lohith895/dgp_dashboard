@@ -290,7 +290,7 @@ function TallyDashboard() {
         const sh = (r.sh || '').toLowerCase();
         const mh = (r.mh || '').toLowerCase();
         const lg = (r.lg || '').toLowerCase();
-        const isDist = cat === 'District Expenditure' || sh.includes('district') || sh.includes('dist exp') || mh.includes('district') || lg.includes('district expenditure');
+        const isDist = cat === 'District Expenditure' || sh.includes('district expenditure') || sh.includes('dist expenditure') || sh.includes('dist exp') || sh.includes('dist. exp') || mh.includes('district expenditure') || lg.includes('district expenditure') || lg.includes('dist exp');
 
         if (cat === 'Revenue Income') {
           revIncome += (r.cr - r.dr);

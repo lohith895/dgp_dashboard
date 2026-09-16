@@ -1139,7 +1139,7 @@ function classifyMainHead(mh, sh, lg) {
 
     // 1. Check for District Expenditure (sub head / group / ledger contains district exp)
     if (
-        s.includes("district") || s.includes("dist exp") || s.includes("dist. exp") ||
+        s.includes("district expenditure") || s.includes("dist expenditure") || s.includes("district exp") || s.includes("dist exp") || s.includes("dist. exp") ||
         comb.includes("district expenditure") || comb.includes("dist expenditure") ||
         comb.includes("district expenses") || comb.includes("dist expenses") ||
         comb.includes("district exp") || comb.includes("dist exp") ||

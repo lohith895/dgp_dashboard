@@ -87,7 +87,7 @@ export default function FinancialCards({ kpis, onOpenDrilldown }) {
         <div className="stmt-result-split" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', paddingTop: '12px', borderTop: '1px dashed #cbd5e1', marginTop: 'auto' }}>
           <div className="stmt-result-item" style={{ textAlign: 'left' }}>
             <div className="res-label" style={{ fontSize: '10px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', lineHeight: '1.2', marginBottom: '4px' }}>
-              Net Profit Before Dist. Expenditure
+              NET PROFIT (DIST EXP)
             </div>
             <div className={getResultClass(netProfitBefore)} style={{ fontSize: '18px', fontWeight: 800 }} title={fmtINR(netProfitBefore)}>
               {fmtINRShort(netProfitBefore)}
@@ -96,7 +96,7 @@ export default function FinancialCards({ kpis, onOpenDrilldown }) {
           </div>
           <div className="stmt-result-item" style={{ textAlign: 'right' }}>
             <div className="res-label" style={{ fontSize: '10px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', lineHeight: '1.2', marginBottom: '4px' }}>
-              Net Profit With Dist. Expenditure
+              NET PROFIT
             </div>
             <div className={getResultClass(netProfitWith)} style={{ fontSize: '18px', fontWeight: 800 }} title={fmtINR(netProfitWith)}>
               {fmtINRShort(netProfitWith)}
