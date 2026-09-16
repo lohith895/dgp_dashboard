@@ -832,20 +832,28 @@ async function fetchFromTally(triggerSource = "periodic") {
                     const rawAmtStr = str(rawAmtVal);
 
                     let dr = 0, cr = 0;
-                    if (isDeemedPositive === "Yes" || isDeemedPositive === "1" || isDeemedPositive.toLowerCase() === "true") {
-                        dr = cleanAmtNum;
-                    } else if (isDeemedPositive === "No" || isDeemedPositive === "0" || isDeemedPositive.toLowerCase() === "false") {
+                    const deemedLower = isDeemedPositive.toLowerCase();
+                    const rawAmtLower = rawAmtStr.toLowerCase();
+                    const hasNegative = rawAmtStr.includes("-") || parseAmount(rawAmtVal) < 0;
+
+                    const isExplicitDr = deemedLower === "yes" || deemedLower === "1" || deemedLower === "true" || rawAmtLower.includes("dr") || entry.DEBIT !== undefined || entry.DR !== undefined || entry.DGPDEBIT !== undefined;
+                    const isExplicitCr = deemedLower === "no" || deemedLower === "0" || deemedLower === "false" || rawAmtLower.includes("cr") || entry.CREDIT !== undefined || entry.CR !== undefined || entry.DGPCREDIT !== undefined;
+
+                    if (isExplicitDr && hasNegative) {
+                        // Negative Debit -> Flips to Credit
                         cr = cleanAmtNum;
-                    } else if (entry.DEBIT !== undefined || entry.DR !== undefined || entry.DGPDEBIT !== undefined) {
-                        const debitVal = parseAmount(entry.DEBIT ?? entry.DR ?? entry.DGPDEBIT);
-                        if (debitVal > 0) dr = debitVal;
-                        else cr = cleanAmtNum;
-                    } else if (entry.CREDIT !== undefined || entry.CR !== undefined || entry.DGPCREDIT !== undefined) {
-                        const creditVal = parseAmount(entry.CREDIT ?? entry.CR ?? entry.DGPCREDIT);
-                        if (creditVal > 0) cr = creditVal;
-                        else dr = cleanAmtNum;
+                    } else if (isExplicitCr && hasNegative) {
+                        // Negative Credit -> Flips to Debit
+                        dr = cleanAmtNum;
+                    } else if (isExplicitDr) {
+                        // Normal Positive Debit
+                        dr = cleanAmtNum;
+                    } else if (isExplicitCr) {
+                        // Normal Positive Credit
+                        cr = cleanAmtNum;
                     } else {
-                        if (rawAmtStr.includes("-") || rawAmtStr.toLowerCase().includes("cr")) {
+                        // Unlabeled: Negative is Credit, Positive is Debit
+                        if (hasNegative) {
                             cr = cleanAmtNum;
                         } else {
                             dr = cleanAmtNum;
