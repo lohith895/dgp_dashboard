@@ -1574,9 +1574,9 @@ export default function DrilldownModal({
         unitMap[u].totalDr += r.dr;
         unitMap[u].totalCr += r.cr;
 
-        if (r.cat === 'Revenue Income') unitMap[u].revIncome += r.cr;
-        else if (r.cat === 'Revenue Expenditure') unitMap[u].revExp += r.dr;
-        else if (r.cat === 'District Expenditure') unitMap[u].distExp += r.dr;
+        if (r.cat === 'Revenue Income') unitMap[u].revIncome += (r.cr - r.dr);
+        else if (r.cat === 'Revenue Expenditure') unitMap[u].revExp += (r.dr - r.cr);
+        else if (r.cat === 'District Expenditure') unitMap[u].distExp += (r.dr - r.cr);
         else if (r.cat === 'Capital Expenditure') unitMap[u].capExp += (r.dr - r.cr);
         else if (r.cat === 'Current Assets') unitMap[u].curAssets += (r.dr - r.cr);
         else if (r.cat === 'Capital Funds') unitMap[u].capFunds += (r.cr - r.dr);
@@ -2340,14 +2340,17 @@ export default function DrilldownModal({
         }
         assetMap[a].count++;
         if (r.cat === 'Revenue Income') {
-          assetMap[a].revIncome += r.cr;
-          unitRevInc += r.cr;
+          const incVal = r.cr - r.dr;
+          assetMap[a].revIncome += incVal;
+          unitRevInc += incVal;
         } else if (r.cat === 'Revenue Expenditure') {
-          assetMap[a].revExp += r.dr;
-          unitRevExp += r.dr;
+          const expVal = r.dr - r.cr;
+          assetMap[a].revExp += expVal;
+          unitRevExp += expVal;
         } else if (r.cat === 'District Expenditure') {
-          assetMap[a].distExp += r.dr;
-          unitDistExp += r.dr;
+          const distVal = r.dr - r.cr;
+          assetMap[a].distExp += distVal;
+          unitDistExp += distVal;
         }
       });
 
@@ -2510,9 +2513,9 @@ export default function DrilldownModal({
       rawAssetTxns.forEach((r) => {
         totalDr += r.dr;
         totalCr += r.cr;
-        if (r.cat === 'Revenue Income') revInc += r.cr;
-        else if (r.cat === 'Revenue Expenditure') revExp += r.dr;
-        else if (r.cat === 'District Expenditure') distExp += r.dr;
+        if (r.cat === 'Revenue Income') revInc += (r.cr - r.dr);
+        else if (r.cat === 'Revenue Expenditure') revExp += (r.dr - r.cr);
+        else if (r.cat === 'District Expenditure') distExp += (r.dr - r.cr);
       });
 
       const aCsVal = (closingStock || []).reduce((acc, cs) => {
