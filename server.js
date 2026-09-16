@@ -626,9 +626,22 @@ async function fetchFromTally(triggerSource = "periodic") {
                 const lName = extractLedgerName(item) || lGroup || "General Ledger";
                 const obRaw = item.OPENINGBALANCE !== undefined ? item.OPENINGBALANCE : item.AMOUNT;
 
-                const { obDr, obCr, amount, isDebit, balanceType } = parseOpeningBalanceValue(obRaw, str(item.ISDEEMEDPOSITIVE || item["@_ISDEEMEDPOSITIVE"]));
+                const cat = classifyMainHead(mGroup, lGroup, lName);
+                let { obDr, obCr, amount, isDebit, balanceType } = parseOpeningBalanceValue(obRaw, str(item.ISDEEMEDPOSITIVE || item["@_ISDEEMEDPOSITIVE"]));
+                const lgLowerOB = lName.toLowerCase();
+                const shLowerOB = lGroup.trim().toLowerCase();
+                const mLowerOB = mGroup.trim().toLowerCase();
+                if (cat === "Revenue Income" || lgLowerOB.includes("payout") || shLowerOB.includes("payout") || mLowerOB.includes("payout") || lgLowerOB.includes("program") || shLowerOB.includes("program")) {
+                    const cleanVal = obDr > 0 ? obDr : (obCr > 0 ? obCr : Math.abs(amount));
+                    if (cleanVal > 0) {
+                        obCr = cleanVal;
+                        obDr = 0;
+                        amount = -cleanVal;
+                        isDebit = false;
+                        balanceType = "Credit";
+                    }
+                }
                 if (obDr > 0 || obCr > 0) {
-                    const cat = classifyMainHead(mGroup, lGroup, lName);
                     const obKey = `${uName}::${cat}::${lGroup}::${lName}`;
                     openingBalancesMap.set(obKey, {
                         u: uName,
@@ -831,6 +844,14 @@ async function fetchFromTally(triggerSource = "periodic") {
                     const isDeemedPositive = str(isDeemedPosRaw);
                     const rawAmtStr = str(rawAmtVal);
 
+                    const cat = classifyMainHead(mainGroup, ledgerGroup, ledgerName);
+                    const lgLower = ledgerName.toLowerCase();
+                    const shLower = ledgerGroup.trim().toLowerCase();
+                    const mLower = mainGroup.trim().toLowerCase();
+                    const vchLower = vchType.trim().toLowerCase();
+
+                    const isProgramPayout = cat === "Revenue Income" || lgLower.includes("payout") || shLower.includes("payout") || mLower.includes("payout") || vchLower.includes("payout") || lgLower.includes("program") || shLower.includes("program");
+
                     let dr = 0, cr = 0;
                     const deemedLower = isDeemedPositive.toLowerCase();
                     const rawAmtLower = rawAmtStr.toLowerCase();
@@ -839,7 +860,11 @@ async function fetchFromTally(triggerSource = "periodic") {
                     const isExplicitDr = deemedLower === "yes" || deemedLower === "1" || deemedLower === "true" || rawAmtLower.includes("dr") || entry.DEBIT !== undefined || entry.DR !== undefined || entry.DGPDEBIT !== undefined;
                     const isExplicitCr = deemedLower === "no" || deemedLower === "0" || deemedLower === "false" || rawAmtLower.includes("cr") || entry.CREDIT !== undefined || entry.CR !== undefined || entry.DGPCREDIT !== undefined;
 
-                    if (isExplicitDr && hasNegative) {
+                    if (isProgramPayout) {
+                        // For Program Payout and Revenue Income, any debit amount is shown in CREDIT
+                        cr = cleanAmtNum;
+                        dr = 0;
+                    } else if (isExplicitDr && hasNegative) {
                         // Negative Debit -> Flips to Credit
                         cr = cleanAmtNum;
                     } else if (isExplicitCr && hasNegative) {
@@ -860,10 +885,6 @@ async function fetchFromTally(triggerSource = "periodic") {
                         }
                     }
 
-                    const cat = classifyMainHead(mainGroup, ledgerGroup, ledgerName);
-
-                    const lgLower = ledgerName.toLowerCase();
-                    const shLower = ledgerGroup.trim().toLowerCase();
                     const isExpenseOrLiab = cat === "Revenue Expenditure" || cat === "District Expenditure" || cat === "Current Liabilities" || cat === "Capital Funds" || lgLower.includes("charge") || lgLower.includes("fee") || lgLower.includes("expense") || lgLower.includes("interest") || lgLower.includes("bill") || lgLower.includes("fund");
                     if (!isExpenseOrLiab && (shLower === "bank accounts" || shLower === "bank account" || shLower.includes("bank account") || shLower.includes("bank accounts") || shLower.includes("bank od") || shLower.includes("bank occ"))) {
                         bankLedgers.add(ledgerName);
@@ -1128,7 +1149,7 @@ function classifyMainHead(mh, sh, lg) {
         return "District Expenditure";
     }
 
-    // 2. Revenue Incomes, Direct Incomes, Indirect Incomes, Sales Accounts -> Revenue Income
+    // 2. Revenue Incomes, Direct Incomes, Indirect Incomes, Sales Accounts, Program Payouts -> Revenue Income
     if (
         m.includes("revenue income") || m.includes("revenue incomes") ||
         m.includes("direct income") || m.includes("direct incomes") ||
@@ -1141,6 +1162,7 @@ function classifyMainHead(mh, sh, lg) {
         comb.includes("sales account") || comb.includes("sales accounts") ||
         comb.includes("sale account") || comb.includes("sale accounts") ||
         comb.includes("revenue receipt") || comb.includes("revenue receipts") ||
+        comb.includes("payout") || comb.includes("program") || l.includes("payout") || l.includes("program") ||
         m === "sales" || m === "sale" || s === "sales" || l.includes("sales income")
     ) {
         return "Revenue Income";
