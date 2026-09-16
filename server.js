@@ -841,31 +841,30 @@ async function fetchFromTally(triggerSource = "periodic") {
                     const isExplicitDr = deemedLower === "yes" || deemedLower === "1" || deemedLower === "true" || rawAmtLower.includes("dr") || entry.DEBIT !== undefined || entry.DR !== undefined || entry.DGPDEBIT !== undefined;
                     const isExplicitCr = deemedLower === "no" || deemedLower === "0" || deemedLower === "false" || rawAmtLower.includes("cr") || entry.CREDIT !== undefined || entry.CR !== undefined || entry.DGPCREDIT !== undefined;
 
-                    if (cat === "Revenue Expenditure" || cat === "District Expenditure") {
-                        // Standard Expenditure in Tally XML has ISDEEMEDPOSITIVE=Yes or negative amount -> DEBIT
-                        if (isExplicitCr || (!isExplicitDr && !hasNegative)) {
-                            cr = cleanAmtNum; // Expense Reversal / Recovery
-                        } else {
-                            dr = cleanAmtNum; // Standard Expenditure
-                        }
-                    } else if (cat === "Revenue Income") {
-                        // Standard Income in Tally XML belongs in CREDIT
-                        if (isExplicitDr && hasNegative) {
-                            // Negative Debit in Tally XML -> Standard Income Credit
-                            cr = cleanAmtNum;
-                        } else if (isExplicitDr && !hasNegative) {
-                            // Positive Debit -> Income Reduction / Debit
-                            dr = cleanAmtNum;
-                        } else {
-                            // Standard Income Credit
-                            cr = cleanAmtNum;
-                        }
+                    if (cat === "Revenue Income") {
+                        // ALL Revenue Income entries belong in CREDIT
+                        cr = cleanAmtNum;
+                        dr = 0;
+                    } else if (cat === "Revenue Expenditure" || cat === "District Expenditure") {
+                        // ALL Expenditure entries belong in DEBIT
+                        dr = cleanAmtNum;
+                        cr = 0;
                     } else {
                         // General Accounts (Current Assets, Liabilities, Capital Funds, Cash/Bank):
-                        if (isExplicitDr || (!isExplicitCr && hasNegative)) {
-                            dr = cleanAmtNum;
-                        } else {
+                        if (isExplicitDr && hasNegative) {
                             cr = cleanAmtNum;
+                        } else if (isExplicitCr && hasNegative) {
+                            dr = cleanAmtNum;
+                        } else if (isExplicitDr) {
+                            dr = cleanAmtNum;
+                        } else if (isExplicitCr) {
+                            cr = cleanAmtNum;
+                        } else {
+                            if (hasNegative) {
+                                cr = cleanAmtNum;
+                            } else {
+                                dr = cleanAmtNum;
+                            }
                         }
                     }
 
