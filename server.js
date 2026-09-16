@@ -332,32 +332,13 @@ function parseOpeningBalanceValue(obRaw, isDeemedPos = null) {
     const lower = strVal.toLowerCase();
     const val = Math.abs(cleanNum);
     const deemedStr = str(isDeemedPos).toLowerCase();
+    const hasNegative = cleanNum < 0 || strVal.includes("-");
 
-    // 1. Explicit DEBIT indicators:
-    // - ISDEEMEDPOSITIVE === "Yes" / "1" / "true"
-    // - String explicitly contains "dr"
-    // - In Tally XML, negative value (e.g. -50000) represents a Debit balance
-    if (
-        deemedStr === "yes" || deemedStr === "1" || deemedStr === "true" ||
-        lower.includes("dr") ||
-        (cleanNum < 0 && deemedStr !== "no" && deemedStr !== "0" && deemedStr !== "false" && !lower.includes("cr"))
-    ) {
-        return {
-            obDr: val,             // Debit is POSITIVE (+)
-            obCr: 0,
-            amount: val,           // Positive amount
-            isDebit: true,
-            balanceType: "Debit"
-        };
-    }
+    const isExplicitDr = lower.includes("dr") || deemedStr === "yes" || deemedStr === "1" || deemedStr === "true";
+    const isExplicitCr = lower.includes("cr") || deemedStr === "no" || deemedStr === "0" || deemedStr === "false";
 
-    // 2. Explicit CREDIT indicators:
-    // - ISDEEMEDPOSITIVE === "No" / "0" / "false"
-    // - String explicitly contains "cr"
-    if (
-        deemedStr === "no" || deemedStr === "0" || deemedStr === "false" ||
-        lower.includes("cr")
-    ) {
+    // Rule A: Negative Debit -> Flips to Credit
+    if (isExplicitDr && hasNegative) {
         return {
             obDr: 0,
             obCr: val,             // Credit
@@ -367,7 +348,50 @@ function parseOpeningBalanceValue(obRaw, isDeemedPos = null) {
         };
     }
 
-    // 3. Default: Debit is POSITIVE (+)
+    // Rule B: Negative Credit -> Flips to Debit
+    if (isExplicitCr && hasNegative) {
+        return {
+            obDr: val,             // Debit
+            obCr: 0,
+            amount: val,           // Debit is POSITIVE (+)
+            isDebit: true,
+            balanceType: "Debit"
+        };
+    }
+
+    // Normal Debit (Positive)
+    if (isExplicitDr) {
+        return {
+            obDr: val,
+            obCr: 0,
+            amount: val,
+            isDebit: true,
+            balanceType: "Debit"
+        };
+    }
+
+    // Normal Credit (Positive)
+    if (isExplicitCr) {
+        return {
+            obDr: 0,
+            obCr: val,
+            amount: -val,
+            isDebit: false,
+            balanceType: "Credit"
+        };
+    }
+
+    // Unlabeled number: Negative is Credit, Positive is Debit
+    if (hasNegative) {
+        return {
+            obDr: 0,
+            obCr: val,
+            amount: -val,
+            isDebit: false,
+            balanceType: "Credit"
+        };
+    }
+
     return {
         obDr: val,
         obCr: 0,
@@ -392,22 +416,21 @@ function parseSignedAmount(val, isDeemedPos = null) {
     const lower = strVal.toLowerCase();
 
     let num = parseFloat(strVal.replace(/[^0-9.\-]/g, "")) || 0;
+    const hasNeg = strVal.includes("-") || num < 0;
 
     if (strVal.startsWith("(") && strVal.endsWith(")")) {
         num = -Math.abs(num);
     }
     if (lower.includes("cr") && !lower.includes("dr")) {
-        num = -Math.abs(num);
-    }
-    if (lower.includes("dr") && !lower.includes("cr")) {
-        num = Math.abs(num);
-    }
-    if (isDeemedPos !== null && isDeemedPos !== undefined) {
+        num = hasNeg ? Math.abs(num) : -Math.abs(num);
+    } else if (lower.includes("dr") && !lower.includes("cr")) {
+        num = hasNeg ? -Math.abs(num) : Math.abs(num);
+    } else if (isDeemedPos !== null && isDeemedPos !== undefined) {
         const d = String(isDeemedPos).toLowerCase().trim();
         if (d === "no" || d === "false" || d === "0") {
-            num = -Math.abs(num);
+            num = hasNeg ? Math.abs(num) : -Math.abs(num);
         } else if (d === "yes" || d === "true" || d === "1") {
-            num = Math.abs(num);
+            num = hasNeg ? -Math.abs(num) : Math.abs(num);
         }
     }
     return num;
