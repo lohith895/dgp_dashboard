@@ -126,10 +126,13 @@ export function isUnitMatch(recordUnit, filterUnit) {
 }
 
 export function isAssetMatch(record, filterAsset) {
-  if (!filterAsset || filterAsset === 'All' || filterAsset === 'General') return true;
+  if (!filterAsset || filterAsset === 'All') return true;
   if (!record) return false;
-  const rAs = (record.as || record.at || record.u || '').trim();
+  const rAs = (record.as || record.at || record.u || record.c || '').trim();
   if (!rAs) return false;
+  if (filterAsset.toLowerCase() === 'general' && rAs.toLowerCase() !== 'general') {
+    return false;
+  }
   return isUnitMatch(rAs, filterAsset);
 }
 
