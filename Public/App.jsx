@@ -331,7 +331,7 @@ function TallyDashboard() {
         return acc + (v || 0);
       }, 0);
 
-      let openingStockVal = (closingStock || []).reduce((acc, cs) => {
+      const csOpVal = (closingStock || []).reduce((acc, cs) => {
         const uName = (cs.u || cs.unitName || cs.c || '').trim();
         if (!isUnitMatch(uName, filterUnit)) return acc;
         if (filterActivity && filterActivity !== 'All') {
@@ -342,20 +342,21 @@ function TallyDashboard() {
         return acc + (v || 0);
       }, 0);
 
-      if (openingStockVal === 0) {
-        const effOB = customOB || getEffectiveOB();
-        openingStockVal = effOB.reduce((acc, ob) => {
-          const uName = (ob.u || ob.unitName || ob.c || '').trim();
-          if (!isUnitMatch(uName, filterUnit)) return acc;
-          const sh = (ob.sh || '').toLowerCase();
-          const mh = (ob.mh || '').toLowerCase();
-          const lg = (ob.lg || '').toLowerCase();
-          if (sh.includes('stock') || mh.includes('stock') || lg.includes('stock')) {
-            return acc + ((ob.obDr || 0) - (ob.obCr || 0));
-          }
-          return acc;
-        }, 0);
-      }
+      const effOB = customOB || getEffectiveOB();
+      const obOpVal = effOB.reduce((acc, ob) => {
+        const uName = (ob.u || ob.unitName || ob.c || '').trim();
+        if (!isUnitMatch(uName, filterUnit)) return acc;
+        const sh = (ob.sh || '').toLowerCase();
+        const mh = (ob.mh || '').toLowerCase();
+        const lg = (ob.lg || '').toLowerCase();
+        const cat = (ob.cat || '').toLowerCase();
+        if (sh.includes('stock') || mh.includes('stock') || lg.includes('stock') || cat.includes('stock')) {
+          return acc + ((ob.obDr || 0) - (ob.obCr || 0));
+        }
+        return acc;
+      }, 0);
+
+      const openingStockVal = csOpVal > 0 ? csOpVal : obOpVal;
 
       const netProfitBeforeDist = revIncome + closingStockVal - openingStockVal - revExp;
       const netProfitWithDist = revIncome + closingStockVal - openingStockVal - revExp - distExp;
@@ -391,23 +392,42 @@ function TallyDashboard() {
       else if (isDist) distExp += (r.dr - r.cr);
       else if (cat === 'Revenue Expenditure') revExp += (r.dr - r.cr);
     });
+
     const csVal = (closingStock || []).reduce((acc, cs) => {
-      const uName = (cs.u || cs.unitName || '').trim().toLowerCase();
+      const uName = (cs.u || cs.unitName || cs.c || '').trim().toLowerCase();
       if (unitName && uName && uName !== unitName.trim().toLowerCase()) return acc;
       const v = cs.val !== undefined ? cs.val : (cs.value || 0);
       return acc + (v || 0);
     }, 0);
-    const opVal = (closingStock || []).reduce((acc, cs) => {
-      const uName = (cs.u || cs.unitName || '').trim().toLowerCase();
+
+    const csOpVal = (closingStock || []).reduce((acc, cs) => {
+      const uName = (cs.u || cs.unitName || cs.c || '').trim().toLowerCase();
       if (unitName && uName && uName !== unitName.trim().toLowerCase()) return acc;
       const v = cs.opVal !== undefined ? cs.opVal : ((cs.opQty || 0) * (cs.opRate || 0));
       return acc + (v || 0);
     }, 0);
+
+    let obOpVal = 0;
+    const effOB = getEffectiveOB();
+    effOB.forEach((ob) => {
+      const uName = (ob.u || ob.unitName || ob.c || '').trim().toLowerCase();
+      if (unitName && uName && uName !== unitName.trim().toLowerCase()) return;
+      const sh = (ob.sh || '').toLowerCase();
+      const mh = (ob.mh || '').toLowerCase();
+      const lg = (ob.lg || '').toLowerCase();
+      const cat = (ob.cat || '').toLowerCase();
+      if (sh.includes('stock') || mh.includes('stock') || lg.includes('stock') || cat.includes('stock')) {
+        obOpVal += ((ob.obDr || 0) - (ob.obCr || 0));
+      }
+    });
+
+    const opVal = csOpVal > 0 ? csOpVal : obOpVal;
+
     const netProfitBeforeDist = revIncome + csVal - opVal - revExp;
     const netProfitWithDist = revIncome + csVal - opVal - revExp - distExp;
     const netProfit = netProfitWithDist;
     return { revIncome, closingStockVal: csVal, openingStockVal: opVal, revExp, distExp, netProfitBeforeDist, netProfitWithDist, netProfit };
-  }, [closingStock]);
+  }, [closingStock, getEffectiveOB]);
 
   // Filter actions
   const handleResetFilters = () => {

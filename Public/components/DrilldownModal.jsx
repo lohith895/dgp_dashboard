@@ -2351,11 +2351,56 @@ export default function DrilldownModal({
         }
       });
 
-      const unitNetProfit = unitRevInc - unitRevExp - unitDistExp;
+      const unitCsVal = (closingStock || []).reduce((acc, cs) => {
+        const uName = (cs.u || cs.unitName || cs.c || '').trim().toLowerCase();
+        if (selectedUnit && uName && uName !== selectedUnit.trim().toLowerCase()) return acc;
+        const v = cs.val !== undefined ? cs.val : (cs.value || 0);
+        return acc + (v || 0);
+      }, 0);
+
+      const unitCsOpVal = (closingStock || []).reduce((acc, cs) => {
+        const uName = (cs.u || cs.unitName || cs.c || '').trim().toLowerCase();
+        if (selectedUnit && uName && uName !== selectedUnit.trim().toLowerCase()) return acc;
+        const v = cs.opVal !== undefined ? cs.opVal : ((cs.opQty || 0) * (cs.opRate || 0));
+        return acc + (v || 0);
+      }, 0);
+
+      let unitObOpVal = 0;
+      const effOBUnit = getEffectiveOB ? getEffectiveOB() : [];
+      effOBUnit.forEach((ob) => {
+        const uName = (ob.u || ob.unitName || ob.c || '').trim().toLowerCase();
+        if (selectedUnit && uName && uName !== selectedUnit.trim().toLowerCase()) return;
+        const sh = (ob.sh || '').toLowerCase();
+        const mh = (ob.mh || '').toLowerCase();
+        const lg = (ob.lg || '').toLowerCase();
+        const cat = (ob.cat || '').toLowerCase();
+        if (sh.includes('stock') || mh.includes('stock') || lg.includes('stock') || cat.includes('stock')) {
+          unitObOpVal += ((ob.obDr || 0) - (ob.obCr || 0));
+        }
+      });
+      const unitOpVal = unitCsOpVal > 0 ? unitCsOpVal : unitObOpVal;
+
+      const unitNetProfit = unitRevInc + unitCsVal - unitOpVal - unitRevExp - unitDistExp;
       const assetList = Object.keys(assetMap).sort();
       const assetRows = assetList.map((a) => {
         const item = assetMap[a];
-        const net = item.revIncome - item.revExp - item.distExp;
+        const aCsVal = (closingStock || []).reduce((acc, cs) => {
+          const uName = (cs.u || cs.unitName || cs.c || '').trim().toLowerCase();
+          const actName = (cs.as || cs.at || cs.assetType || '').trim().toLowerCase();
+          if (selectedUnit && uName && uName !== selectedUnit.trim().toLowerCase()) return acc;
+          if (a && actName && actName !== a.trim().toLowerCase()) return acc;
+          const v = cs.val !== undefined ? cs.val : (cs.value || 0);
+          return acc + (v || 0);
+        }, 0);
+        const aCsOpVal = (closingStock || []).reduce((acc, cs) => {
+          const uName = (cs.u || cs.unitName || cs.c || '').trim().toLowerCase();
+          const actName = (cs.as || cs.at || cs.assetType || '').trim().toLowerCase();
+          if (selectedUnit && uName && uName !== selectedUnit.trim().toLowerCase()) return acc;
+          if (a && actName && actName !== a.trim().toLowerCase()) return acc;
+          const v = cs.opVal !== undefined ? cs.opVal : ((cs.opQty || 0) * (cs.opRate || 0));
+          return acc + (v || 0);
+        }, 0);
+        const net = item.revIncome + aCsVal - aCsOpVal - item.revExp - item.distExp;
         return { asset: a, revIncome: item.revIncome, revExp: item.revExp, distExp: item.distExp, net, count: item.count };
       });
 
@@ -2469,7 +2514,26 @@ export default function DrilldownModal({
         else if (r.cat === 'Revenue Expenditure') revExp += r.dr;
         else if (r.cat === 'District Expenditure') distExp += r.dr;
       });
-      const netVal = revInc - revExp - distExp;
+
+      const aCsVal = (closingStock || []).reduce((acc, cs) => {
+        const uName = (cs.u || cs.unitName || cs.c || '').trim().toLowerCase();
+        const actName = (cs.as || cs.at || cs.assetType || '').trim().toLowerCase();
+        if (selectedUnit && uName && uName !== selectedUnit.trim().toLowerCase()) return acc;
+        if (selectedAsset && actName && actName !== selectedAsset.trim().toLowerCase()) return acc;
+        const v = cs.val !== undefined ? cs.val : (cs.value || 0);
+        return acc + (v || 0);
+      }, 0);
+
+      const aCsOpVal = (closingStock || []).reduce((acc, cs) => {
+        const uName = (cs.u || cs.unitName || cs.c || '').trim().toLowerCase();
+        const actName = (cs.as || cs.at || cs.assetType || '').trim().toLowerCase();
+        if (selectedUnit && uName && uName !== selectedUnit.trim().toLowerCase()) return acc;
+        if (selectedAsset && actName && actName !== selectedAsset.trim().toLowerCase()) return acc;
+        const v = cs.opVal !== undefined ? cs.opVal : ((cs.opQty || 0) * (cs.opRate || 0));
+        return acc + (v || 0);
+      }, 0);
+
+      const netVal = revInc + aCsVal - aCsOpVal - revExp - distExp;
       let runBal = 0;
 
       const filteredTxns = applySort(
@@ -2716,10 +2780,11 @@ export default function DrilldownModal({
       let totalDr = 0, totalCr = 0;
       catData.forEach((r) => { totalDr += r.dr; totalCr += r.cr; });
 
+      const isCreditBased = category === 'Revenue Income' || category === 'Current Liabilities' || category === 'Capital Funds';
+
       let netBalance = totalDr - totalCr;
-      if (category === 'Revenue Income') netBalance = totalCr;
-      else if (category === 'Revenue Expenditure' || category === 'District Expenditure') netBalance = totalDr;
-      else if (category === 'Current Liabilities' || category === 'Capital Funds') netBalance = totalCr - totalDr;
+      if (isCreditBased) netBalance = totalCr - totalDr;
+      else if (category === 'Revenue Expenditure' || category === 'District Expenditure' || category === 'Capital Expenditure' || category === 'Current Assets') netBalance = totalDr - totalCr;
 
       const subHeadNames = Object.keys(subHeadGroups).sort();
       let accountRows = [];
@@ -2727,8 +2792,8 @@ export default function DrilldownModal({
         const ledgers = subHeadGroups[sh];
         Object.keys(ledgers).sort().forEach((lg) => {
           const acc = ledgers[lg];
-          const ob = (acc.obDr || 0) - (acc.obCr || 0);
-          const bal = ob + acc.debit - acc.credit;
+          const ob = isCreditBased ? ((acc.obCr || 0) - (acc.obDr || 0)) : ((acc.obDr || 0) - (acc.obCr || 0));
+          const bal = isCreditBased ? (ob + acc.credit - acc.debit) : (ob + acc.debit - acc.credit);
           accountRows.push({ sh, lg, dr: acc.debit, cr: acc.credit, ob, bal, count: acc.count });
         });
       });
