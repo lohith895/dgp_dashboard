@@ -830,25 +830,59 @@ async function fetchFromTally(triggerSource = "periodic") {
                     const isDeemedPositive = str(isDeemedPosRaw);
 
                     const cat = classifyMainHead(mainGroup, ledgerGroup, ledgerName);
-
                     const lgLower = ledgerName.toLowerCase();
                     const shLower = ledgerGroup.trim().toLowerCase();
                     const vtLower = (vchType || "").toLowerCase();
+
+                    const parsedAmt = parseAmount(rawAmtVal);
+                    const rawAmtStr = str(rawAmtVal);
+                    const cleanAmt = Math.abs(parsedAmt);
+                    const hasNegative = rawAmtStr.includes("-") || parsedAmt < 0;
                     const isRoundOff = lgLower.includes("round") || shLower.includes("round");
 
-                    // Debit / Credit (same logic as dgp.js)
+                    // Debit / Credit calculation
                     let dr = 0, cr = 0;
-                    if (cat === "Revenue Income" && (vtLower.includes("purchase") || vtLower.includes("payment"))) {
-                        cr = Math.abs(parseAmount(rawAmtVal));
-                    } else if ((cat === "Revenue Expenditure" || cat === "District Expenditure" || isRoundOff) && (vtLower.includes("sales") || vtLower.includes("sale") || vtLower.includes("receipt"))) {
-                        dr = Math.abs(parseAmount(rawAmtVal));
-                    } else if (isDeemedPositive === "Yes") {
-                        dr = Math.abs(parseAmount(rawAmtVal));
-                    } else {
-                        cr = Math.abs(parseAmount(rawAmtVal));
-                    }
 
-                    const isExpenseOrLiab = cat === "Revenue Expenditure" || cat === "District Expenditure" || cat === "Current Liabilities" || cat === "Capital Funds" || lgLower.includes("charge") || lgLower.includes("fee") || lgLower.includes("expense") || lgLower.includes("interest") || lgLower.includes("bill") || lgLower.includes("fund");
+                    if (isRoundOff) {
+                        // Round Off (Indirect Expenses) behavior across voucher types:
+                        const isCreditNote = vtLower.includes("credit note") || vtLower.includes("creditnote") || vtLower.includes("credit_note") || vtLower.includes("credit-note") || vtLower.includes("cr note") || vtLower.includes("cr. note") || vtLower.includes("sales return") || vtLower.includes("return inward");
+                        const isDebitNote = vtLower.includes("debit note") || vtLower.includes("debitnote") || vtLower.includes("debit_note") || vtLower.includes("debit-note") || vtLower.includes("dr note") || vtLower.includes("dr. note") || vtLower.includes("purchase return") || vtLower.includes("return outward");
+
+                        if (isCreditNote) {
+                            // Credit Note (in Tally: Negative -> Dr, Positive -> Cr):
+                            if (hasNegative) dr = cleanAmt;
+                            else cr = cleanAmt;
+                        } else if (isDebitNote) {
+                            // Debit Note (in Tally: Negative -> Cr, Positive -> Dr):
+                            if (hasNegative) cr = cleanAmt;
+                            else dr = cleanAmt;
+                        } else if (vtLower.includes("purchase")) {
+                            // Purchase (in Tally: Negative -> Dr, Positive -> Cr):
+                            if (hasNegative) dr = cleanAmt;
+                            else cr = cleanAmt;
+                        } else if (vtLower.includes("sale") || vtLower.includes("sales")) {
+                            // Sales (in Tally: Negative -> Dr, Positive -> Cr):
+                            if (hasNegative) dr = cleanAmt;
+                            else cr = cleanAmt;
+                        } else {
+                            // Journal and other vouchers: rely on deemed positive & negative sign
+                            if (hasNegative) {
+                                if (isDeemedPositive === "Yes") dr = cleanAmt;
+                                else cr = cleanAmt;
+                            } else {
+                                if (isDeemedPositive === "Yes") dr = cleanAmt;
+                                else cr = cleanAmt;
+                            }
+                        }
+                    } else if (cat === "Revenue Income" && (vtLower.includes("purchase") || vtLower.includes("payment"))) {
+                        // Revenue Income line in Purchase/Payment vouchers belongs to Credit
+                        cr = cleanAmt;
+                    } else if (isDeemedPositive === "Yes") {
+                        dr = cleanAmt;
+                    } else {
+                        cr = cleanAmt;
+                    }
+                    const isExpenseOrLiab = cat === "Revenue Expenditure" || cat === "District Expenditure" || cat === "Indirect Expenses" || cat === "Operational Expenses" || cat === "Current Liabilities" || cat === "Capital Funds" || lgLower.includes("charge") || lgLower.includes("fee") || lgLower.includes("expense") || lgLower.includes("interest") || lgLower.includes("bill") || lgLower.includes("fund");
                     if (!isExpenseOrLiab && (shLower === "bank accounts" || shLower === "bank account" || shLower.includes("bank account") || shLower.includes("bank accounts") || shLower.includes("bank od") || shLower.includes("bank occ"))) {
                         bankLedgers.add(ledgerName);
                     }
@@ -1130,8 +1164,11 @@ function classifyMainHead(mh, sh, lg) {
         return "Revenue Income";
     }
 
-    // 3. Revenue Expenses, Direct Expenses, Indirect Expenses (not District Expenses) -> Revenue Expenditure
+    // 3. Revenue Expenses, Direct Expenses, Indirect Expenses (not District Expenses), Round Off -> Revenue Expenditure
     if (
+        l.includes("round off") || l.includes("round-off") || l.includes("roundoff") || l.includes("rounding off") || l === "round" ||
+        s.includes("round off") || s.includes("round-off") || s.includes("roundoff") || s.includes("rounding off") || s === "round" ||
+        comb.includes("round off") || comb.includes("round-off") || comb.includes("roundoff") ||
         m.includes("revenue expenditure") || m.includes("revenue exp") ||
         m.includes("revenue expense") || m.includes("revenue expenses") ||
         m.includes("direct expense") || m.includes("direct expenses") || m.includes("direct exp") ||
