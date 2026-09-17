@@ -831,19 +831,23 @@ async function fetchFromTally(triggerSource = "periodic") {
 
                     const cat = classifyMainHead(mainGroup, ledgerGroup, ledgerName);
 
+                    const lgLower = ledgerName.toLowerCase();
+                    const shLower = ledgerGroup.trim().toLowerCase();
+                    const vtLower = (vchType || "").toLowerCase();
+                    const isRoundOff = lgLower.includes("round") || shLower.includes("round");
+
                     // Debit / Credit (same logic as dgp.js)
                     let dr = 0, cr = 0;
-                    const vtLower = (vchType || "").toLowerCase();
                     if (cat === "Revenue Income" && (vtLower.includes("purchase") || vtLower.includes("payment"))) {
                         cr = Math.abs(parseAmount(rawAmtVal));
+                    } else if ((cat === "Revenue Expenditure" || cat === "District Expenditure" || isRoundOff) && (vtLower.includes("sales") || vtLower.includes("sale") || vtLower.includes("receipt"))) {
+                        dr = Math.abs(parseAmount(rawAmtVal));
                     } else if (isDeemedPositive === "Yes") {
                         dr = Math.abs(parseAmount(rawAmtVal));
                     } else {
                         cr = Math.abs(parseAmount(rawAmtVal));
                     }
 
-                    const lgLower = ledgerName.toLowerCase();
-                    const shLower = ledgerGroup.trim().toLowerCase();
                     const isExpenseOrLiab = cat === "Revenue Expenditure" || cat === "District Expenditure" || cat === "Current Liabilities" || cat === "Capital Funds" || lgLower.includes("charge") || lgLower.includes("fee") || lgLower.includes("expense") || lgLower.includes("interest") || lgLower.includes("bill") || lgLower.includes("fund");
                     if (!isExpenseOrLiab && (shLower === "bank accounts" || shLower === "bank account" || shLower.includes("bank account") || shLower.includes("bank accounts") || shLower.includes("bank od") || shLower.includes("bank occ"))) {
                         bankLedgers.add(ledgerName);
