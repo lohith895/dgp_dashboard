@@ -841,31 +841,40 @@ async function fetchFromTally(triggerSource = "periodic") {
                     const isExplicitDr = deemedLower === "yes" || deemedLower === "1" || deemedLower === "true" || rawAmtLower.includes("dr") || entry.DEBIT !== undefined || entry.DR !== undefined || entry.DGPDEBIT !== undefined;
                     const isExplicitCr = deemedLower === "no" || deemedLower === "0" || deemedLower === "false" || rawAmtLower.includes("cr") || entry.CREDIT !== undefined || entry.CR !== undefined || entry.DGPCREDIT !== undefined;
 
-                    if (cat === "Revenue Expenditure" || cat === "District Expenditure") {
-                        // Standard Expenditure in Tally XML has ISDEEMEDPOSITIVE=Yes or negative amount -> DEBIT
-                        if (isExplicitCr || (!isExplicitDr && !hasNegative)) {
-                            cr = cleanAmtNum; // Expense Reversal / Recovery
-                        } else {
-                            dr = cleanAmtNum; // Standard Expenditure
-                        }
-                    } else if (cat === "Revenue Income") {
-                        // Standard Income in Tally XML belongs in CREDIT
-                        if (isExplicitDr && hasNegative) {
-                            // Negative Debit in Tally XML -> Standard Income Credit
-                            cr = cleanAmtNum;
-                        } else if (isExplicitDr && !hasNegative) {
-                            // Positive Debit -> Income Reduction / Debit
+                    if (cat === "Revenue Income") {
+                        // For Income ledgers (Indirect Incomes, Direct Incomes, Sales):
+                        // Income entries belong in CREDIT.
+                        if (hasNegative) {
                             dr = cleanAmtNum;
                         } else {
-                            // Standard Income Credit
                             cr = cleanAmtNum;
+                        }
+                    } else if (cat === "Revenue Expenditure" || cat === "District Expenditure") {
+                        // For Expenditure ledgers (Direct Expenses, Indirect Expenses, District Exp):
+                        // Expenditure entries belong in DEBIT.
+                        if (hasNegative) {
+                            cr = cleanAmtNum;
+                        } else {
+                            dr = cleanAmtNum;
                         }
                     } else {
-                        // General Accounts (Current Assets, Liabilities, Capital Funds, Cash/Bank):
-                        if (isExplicitDr || (!isExplicitCr && hasNegative)) {
-                            dr = cleanAmtNum;
-                        } else {
+                        // For all other accounts (Current Assets, Liabilities, Capital Funds, Cash/Bank):
+                        if (isExplicitDr && hasNegative) {
+                            // Negative Debit -> Flips to Credit
                             cr = cleanAmtNum;
+                        } else if (isExplicitCr && hasNegative) {
+                            // Negative Credit -> Flips to Debit
+                            dr = cleanAmtNum;
+                        } else if (isExplicitDr) {
+                            dr = cleanAmtNum;
+                        } else if (isExplicitCr) {
+                            cr = cleanAmtNum;
+                        } else {
+                            if (hasNegative) {
+                                cr = cleanAmtNum;
+                            } else {
+                                dr = cleanAmtNum;
+                            }
                         }
                     }
 
