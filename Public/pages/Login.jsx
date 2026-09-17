@@ -6,6 +6,7 @@ export default function Login() {
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [showPassword, setShowPassword] = useState(false);
 
     const [error, setError] = useState("");
     const [submitting, setSubmitting] = useState(false);
@@ -22,6 +23,10 @@ export default function Login() {
     const [regPhone, setRegPhone] = useState("");
     const [regPassword, setRegPassword] = useState("");
     const [regConfirmPassword, setRegConfirmPassword] = useState("");
+    const [showRegPassword, setShowRegPassword] = useState(false);
+    const [showRegConfirmPassword, setShowRegConfirmPassword] = useState(false);
+    const [showNewPassword, setShowNewPassword] = useState(false);
+    const [showConfirmNewPassword, setShowConfirmNewPassword] = useState(false);
     const [regError, setRegError] = useState("");
     const [regSubmitting, setRegSubmitting] = useState(false);
 
@@ -368,22 +373,55 @@ export default function Login() {
                         Password
                     </label>
 
-                    <input
-                        id="password"
-                        type="password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="Enter your password"
-                        autoComplete="current-password"
-                        style={{
-                            width: "100%",
-                            boxSizing: "border-box",
-                            padding: "12px",
-                            border: "1px solid #d0d5dd",
-                            borderRadius: "8px",
-                            fontSize: "15px"
-                        }}
-                    />
+                    <div style={{ position: "relative", width: "100%" }}>
+                        <input
+                            id="password"
+                            type={showPassword ? "text" : "password"}
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            placeholder="Enter your password"
+                            autoComplete="current-password"
+                            style={{
+                                width: "100%",
+                                boxSizing: "border-box",
+                                padding: "12px 42px 12px 12px",
+                                border: "1px solid #d0d5dd",
+                                borderRadius: "8px",
+                                fontSize: "15px"
+                            }}
+                        />
+                        <button
+                            type="button"
+                            onClick={() => setShowPassword(!showPassword)}
+                            aria-label={showPassword ? "Hide password" : "Show password"}
+                            style={{
+                                position: "absolute",
+                                right: "12px",
+                                top: "50%",
+                                transform: "translateY(-50%)",
+                                background: "none",
+                                border: "none",
+                                padding: "4px",
+                                cursor: "pointer",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                color: "#6b7280"
+                            }}
+                        >
+                            {showPassword ? (
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                                    <line x1="1" y1="1" x2="23" y2="23" />
+                                </svg>
+                            ) : (
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                                    <circle cx="12" cy="12" r="3" />
+                                </svg>
+                            )}
+                        </button>
+                    </div>
 
                     {/* Forgot Password & Register options directly down to password text box */}
                     <div
@@ -592,40 +630,104 @@ export default function Login() {
                                 <label style={{ display: "block", marginBottom: "5px", fontWeight: 600, fontSize: "13px" }}>
                                     New Password * <span style={{ color: "#6b7280", fontWeight: 400 }}>(minimum 8 characters)</span>
                                 </label>
-                                <input
-                                    type="password"
-                                    placeholder="Enter new password (min 8 chars)"
-                                    value={newPassword}
-                                    onChange={(e) => setNewPassword(e.target.value)}
-                                    style={{
-                                        width: "100%",
-                                        boxSizing: "border-box",
-                                        padding: "11px 12px",
-                                        border: "1px solid #d0d5dd",
-                                        borderRadius: "8px",
-                                        marginBottom: "14px",
-                                        fontSize: "14px"
-                                    }}
-                                />
+                                <div style={{ position: "relative", width: "100%", marginBottom: "14px" }}>
+                                    <input
+                                        type={showNewPassword ? "text" : "password"}
+                                        placeholder="Enter new password (min 8 chars)"
+                                        value={newPassword}
+                                        onChange={(e) => setNewPassword(e.target.value)}
+                                        style={{
+                                            width: "100%",
+                                            boxSizing: "border-box",
+                                            padding: "11px 40px 11px 12px",
+                                            border: "1px solid #d0d5dd",
+                                            borderRadius: "8px",
+                                            fontSize: "14px"
+                                        }}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowNewPassword(!showNewPassword)}
+                                        aria-label={showNewPassword ? "Hide password" : "Show password"}
+                                        style={{
+                                            position: "absolute",
+                                            right: "12px",
+                                            top: "50%",
+                                            transform: "translateY(-50%)",
+                                            background: "none",
+                                            border: "none",
+                                            padding: "4px",
+                                            cursor: "pointer",
+                                            display: "flex",
+                                            alignItems: "center",
+                                            justifyContent: "center",
+                                            color: "#6b7280"
+                                        }}
+                                    >
+                                        {showNewPassword ? (
+                                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                                                <line x1="1" y1="1" x2="23" y2="23" />
+                                            </svg>
+                                        ) : (
+                                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                                                <circle cx="12" cy="12" r="3" />
+                                            </svg>
+                                        )}
+                                    </button>
+                                </div>
 
                                 <label style={{ display: "block", marginBottom: "5px", fontWeight: 600, fontSize: "13px" }}>
                                     Confirm New Password *
                                 </label>
-                                <input
-                                    type="password"
-                                    placeholder="Re-enter new password"
-                                    value={confirmNewPassword}
-                                    onChange={(e) => setConfirmNewPassword(e.target.value)}
-                                    style={{
-                                        width: "100%",
-                                        boxSizing: "border-box",
-                                        padding: "11px 12px",
-                                        border: "1px solid #d0d5dd",
-                                        borderRadius: "8px",
-                                        marginBottom: "16px",
-                                        fontSize: "14px"
-                                    }}
-                                />
+                                <div style={{ position: "relative", width: "100%", marginBottom: "16px" }}>
+                                    <input
+                                        type={showConfirmNewPassword ? "text" : "password"}
+                                        placeholder="Re-enter new password"
+                                        value={confirmNewPassword}
+                                        onChange={(e) => setConfirmNewPassword(e.target.value)}
+                                        style={{
+                                            width: "100%",
+                                            boxSizing: "border-box",
+                                            padding: "11px 40px 11px 12px",
+                                            border: "1px solid #d0d5dd",
+                                            borderRadius: "8px",
+                                            fontSize: "14px"
+                                        }}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowConfirmNewPassword(!showConfirmNewPassword)}
+                                        aria-label={showConfirmNewPassword ? "Hide password" : "Show password"}
+                                        style={{
+                                            position: "absolute",
+                                            right: "12px",
+                                            top: "50%",
+                                            transform: "translateY(-50%)",
+                                            background: "none",
+                                            border: "none",
+                                            padding: "4px",
+                                            cursor: "pointer",
+                                            display: "flex",
+                                            alignItems: "center",
+                                            justifyContent: "center",
+                                            color: "#6b7280"
+                                        }}
+                                    >
+                                        {showConfirmNewPassword ? (
+                                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                                                <line x1="1" y1="1" x2="23" y2="23" />
+                                            </svg>
+                                        ) : (
+                                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                                                <circle cx="12" cy="12" r="3" />
+                                            </svg>
+                                        )}
+                                    </button>
+                                </div>
 
                                 {forgotError && (
                                     <div style={{ marginBottom: "14px", padding: "10px 12px", borderRadius: "8px", background: "#fff1f0", border: "1px solid #fca5a5", color: "#b42318", fontSize: "13px" }}>
@@ -872,40 +974,104 @@ export default function Login() {
                                 <label style={{ display: "block", marginBottom: "5px", fontWeight: 600, fontSize: "13px" }}>
                                     Password * <span style={{ color: "#6b7280", fontWeight: 400 }}>(minimum 8 characters)</span>
                                 </label>
-                                <input
-                                    type="password"
-                                    placeholder="Minimum 8 characters"
-                                    value={regPassword}
-                                    onChange={(e) => setRegPassword(e.target.value)}
-                                    style={{
-                                        width: "100%",
-                                        boxSizing: "border-box",
-                                        padding: "10px 12px",
-                                        border: "1px solid #d0d5dd",
-                                        borderRadius: "8px",
-                                        marginBottom: "12px",
-                                        fontSize: "14px"
-                                    }}
-                                />
+                                <div style={{ position: "relative", width: "100%", marginBottom: "12px" }}>
+                                    <input
+                                        type={showRegPassword ? "text" : "password"}
+                                        placeholder="Minimum 8 characters"
+                                        value={regPassword}
+                                        onChange={(e) => setRegPassword(e.target.value)}
+                                        style={{
+                                            width: "100%",
+                                            boxSizing: "border-box",
+                                            padding: "10px 40px 10px 12px",
+                                            border: "1px solid #d0d5dd",
+                                            borderRadius: "8px",
+                                            fontSize: "14px"
+                                        }}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowRegPassword(!showRegPassword)}
+                                        aria-label={showRegPassword ? "Hide password" : "Show password"}
+                                        style={{
+                                            position: "absolute",
+                                            right: "12px",
+                                            top: "50%",
+                                            transform: "translateY(-50%)",
+                                            background: "none",
+                                            border: "none",
+                                            padding: "4px",
+                                            cursor: "pointer",
+                                            display: "flex",
+                                            alignItems: "center",
+                                            justifyContent: "center",
+                                            color: "#6b7280"
+                                        }}
+                                    >
+                                        {showRegPassword ? (
+                                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                                                <line x1="1" y1="1" x2="23" y2="23" />
+                                            </svg>
+                                        ) : (
+                                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                                                <circle cx="12" cy="12" r="3" />
+                                            </svg>
+                                        )}
+                                    </button>
+                                </div>
 
                                 <label style={{ display: "block", marginBottom: "5px", fontWeight: 600, fontSize: "13px" }}>
                                     Confirm Password *
                                 </label>
-                                <input
-                                    type="password"
-                                    placeholder="Re-enter password"
-                                    value={regConfirmPassword}
-                                    onChange={(e) => setRegConfirmPassword(e.target.value)}
-                                    style={{
-                                        width: "100%",
-                                        boxSizing: "border-box",
-                                        padding: "10px 12px",
-                                        border: "1px solid #d0d5dd",
-                                        borderRadius: "8px",
-                                        marginBottom: "16px",
-                                        fontSize: "14px"
-                                    }}
-                                />
+                                <div style={{ position: "relative", width: "100%", marginBottom: "16px" }}>
+                                    <input
+                                        type={showRegConfirmPassword ? "text" : "password"}
+                                        placeholder="Re-enter password"
+                                        value={regConfirmPassword}
+                                        onChange={(e) => setRegConfirmPassword(e.target.value)}
+                                        style={{
+                                            width: "100%",
+                                            boxSizing: "border-box",
+                                            padding: "10px 40px 10px 12px",
+                                            border: "1px solid #d0d5dd",
+                                            borderRadius: "8px",
+                                            fontSize: "14px"
+                                        }}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowRegConfirmPassword(!showRegConfirmPassword)}
+                                        aria-label={showRegConfirmPassword ? "Hide password" : "Show password"}
+                                        style={{
+                                            position: "absolute",
+                                            right: "12px",
+                                            top: "50%",
+                                            transform: "translateY(-50%)",
+                                            background: "none",
+                                            border: "none",
+                                            padding: "4px",
+                                            cursor: "pointer",
+                                            display: "flex",
+                                            alignItems: "center",
+                                            justifyContent: "center",
+                                            color: "#6b7280"
+                                        }}
+                                    >
+                                        {showRegConfirmPassword ? (
+                                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                                                <line x1="1" y1="1" x2="23" y2="23" />
+                                            </svg>
+                                        ) : (
+                                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                                                <circle cx="12" cy="12" r="3" />
+                                            </svg>
+                                        )}
+                                    </button>
+                                </div>
 
                                 {regError && (
                                     <div
