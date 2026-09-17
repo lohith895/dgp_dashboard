@@ -320,9 +320,51 @@ export default function DrilldownModal({
   // Helper: compute Unit KPIs
   const computeUnitKPIs = (unitData, unitName, assetName) => {
     const effOB = getEffectiveOB ? getEffectiveOB() : [];
-    let filteredOB = unitName ? effOB.filter((ob) => ob.u === unitName) : effOB;
+    let filteredOB = unitName ? effOB.filter((ob) => (ob.u || ob.c || '').trim() === unitName.trim()) : effOB;
     if (assetName) filteredOB = filteredOB.filter((ob) => !ob.as || (ob.as || 'General') === assetName);
-    return computeKPIs ? computeKPIs(unitData, true, filteredOB) : { revIncome: 0, revExp: 0, distExp: 0, netProfit: 0, curAssets: 0, curLiab: 0, capExp: 0, capFunds: 0, netWorth: 0, workingCapital: 0 };
+    const k = computeKPIs ? computeKPIs(unitData, true, filteredOB) : { revIncome: 0, revExp: 0, distExp: 0, netProfit: 0, curAssets: 0, curLiab: 0, capExp: 0, capFunds: 0, netWorth: 0, workingCapital: 0 };
+
+    if (unitName || assetName) {
+      const uStock = (closingStock || []).filter((cs) => {
+        const u = (cs.u || cs.unitName || cs.c || '').trim();
+        if (unitName && !isUnitMatch(u, unitName)) return false;
+        if (assetName && assetName !== 'All') {
+          const act = (cs.as || cs.at || cs.assetType || '').trim().toLowerCase();
+          if (act && act !== assetName.trim().toLowerCase()) return false;
+        }
+        return true;
+      });
+
+      const csVal = uStock.reduce((acc, cs) => acc + (cs.val !== undefined ? cs.val : (cs.value || 0)), 0);
+      let opVal = uStock.reduce((acc, cs) => acc + (cs.opVal !== undefined ? cs.opVal : ((cs.opQty || 0) * (cs.opRate || 0))), 0);
+      if (opVal === 0) {
+        opVal = filteredOB.reduce((acc, ob) => {
+          const sh = (ob.sh || '').toLowerCase();
+          const mh = (ob.mh || '').toLowerCase();
+          const lg = (ob.lg || '').toLowerCase();
+          if (sh.includes('stock') || mh.includes('stock') || lg.includes('stock')) {
+            return acc + ((ob.obDr || 0) - (ob.obCr || 0));
+          }
+          return acc;
+        }, 0);
+      }
+
+      const revInc = k.revIncome || 0;
+      const rExp = k.revExp || 0;
+      const dExp = k.distExp || 0;
+      const npBefore = revInc + csVal - opVal - rExp;
+      const npWith = revInc + csVal - opVal - rExp - dExp;
+
+      return {
+        ...k,
+        closingStockVal: csVal,
+        openingStockVal: opVal,
+        netProfitBeforeDist: npBefore,
+        netProfitWithDist: npWith,
+        netProfit: npWith
+      };
+    }
+    return k;
   };
 
   // =========================================================================
@@ -1587,7 +1629,7 @@ export default function DrilldownModal({
 
       const unitList = Object.keys(unitMap).sort();
 
-      let totals = { revIncome: 0, revExp: 0, distExp: 0, netProfit: 0, capExp: 0, curAssets: 0, capFunds: 0, netWorth: 0, curLiab: 0, workingCapital: 0 };
+      let totals = { revIncome: 0, revExp: 0, distExp: 0, netProfit: 0, capExp: 0, curAssets: 0, capFunds: 0, netWorth: 0, curLiab: 0, workingCapital: 0, closingStockVal: 0, openingStockVal: 0, netProfitBeforeDist: 0, netProfitWithDist: 0 };
       const unitKPIs = [];
 
       unitList.forEach((u) => {
@@ -1602,62 +1644,118 @@ export default function DrilldownModal({
 
       return (
         <div>
-          <div className="dd-summary">
-            <div className="dd-summary-card">
-              <div className="dd-sum-label">Total Units</div>
-              <div className="dd-sum-val" style={{ color: '#1e293b' }}>{unitList.length}</div>
+          <div className="dd-summary" style={(rType === 'profit' || rType === 'fuel' || rType === 'fuelStation') ? { display: 'grid', gridTemplateColumns: 'repeat(8, 1fr)', gap: '8px' } : rType === 'networth' ? { display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: '8px' } : rType === 'working' ? { display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '8px' } : {}}>
+            <div className="dd-summary-card" style={(rType === 'networth' || rType === 'working') ? { padding: '10px 6px' } : {}}>
+              <div className="dd-sum-label" style={(rType === 'networth' || rType === 'working') ? { fontSize: '9.5px' } : {}}>Total Units</div>
+              <div className="dd-sum-val" style={{ color: '#1e293b', fontSize: (rType === 'networth' || rType === 'working') ? '14px' : undefined }}>{unitList.length}</div>
             </div>
             {(rType === 'profit' || rType === 'fuel' || rType === 'fuelStation') && (
               <>
-                <div className="dd-summary-card">
-                  <div className="dd-sum-label">Revenue Income</div>
-                  <div className="dd-sum-val dd-bal-positive">{fmtINR(totals.revIncome)}</div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>REVENUE INCOME</div>
+                  <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '13.5px' }}>{fmtINR(totals.revIncome)}</div>
                 </div>
-                <div className="dd-summary-card">
-                  <div className="dd-sum-label">Total Expenditure</div>
-                  <div className="dd-sum-val dd-bal-negative">{fmtINR(totals.revExp + totals.distExp)}</div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CLOSING STOCK</div>
+                  <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '13.5px' }}>{fmtINR(totals.closingStockVal)}</div>
                 </div>
-                <div className="dd-summary-card">
-                  <div className="dd-sum-label">Net Profit / Loss</div>
-                  <div className={`dd-sum-val ${totals.netProfit >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>{fmtINR(totals.netProfit)}</div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>OPENING STOCK</div>
+                  <div className="dd-sum-val" style={{ color: '#dc2626', fontSize: '13.5px' }}>{fmtINR(totals.openingStockVal)}</div>
+                </div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>REVENUE EXPENDITURE</div>
+                  <div className="dd-sum-val dd-bal-negative" style={{ fontSize: '13.5px' }}>{fmtINR(totals.revExp)}</div>
+                </div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>DISTRICT EXPENDITURE</div>
+                  <div className="dd-sum-val dd-bal-negative" style={{ fontSize: '13.5px' }}>{fmtINR(totals.distExp)}</div>
+                </div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>NET PROFIT (DIST EXP)</div>
+                  <div className={`dd-sum-val ${totals.netProfitBeforeDist >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
+                    {fmtINR(totals.netProfitBeforeDist)}
+                  </div>
+                </div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>NET PROFIT</div>
+                  <div className={`dd-sum-val ${totals.netProfitWithDist >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
+                    {fmtINR(totals.netProfitWithDist)}
+                  </div>
                 </div>
               </>
             )}
             {rType === 'networth' && (
               <>
-                <div className="dd-summary-card">
-                  <div className="dd-sum-label">Fixed Assets (Cap Exp)</div>
-                  <div className="dd-sum-val" style={{ color: '#8b5cf6' }}>{fmtINR(totals.capExp)}</div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CAPITAL EXPENDITURE (FIXED ASSETS)</div>
+                  <div className="dd-sum-val" style={{ color: '#8b5cf6', fontSize: '13.5px' }}>{fmtINR(totals.capExp)}</div>
                 </div>
-                <div className="dd-summary-card">
-                  <div className="dd-sum-label">Current Assets</div>
-                  <div className="dd-sum-val dd-bal-positive">{fmtINR(totals.curAssets)}</div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CURRENT ASSETS</div>
+                  <div className={`dd-sum-val ${totals.curAssets >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
+                    {fmtINR(totals.curAssets)}
+                  </div>
                 </div>
-                <div className="dd-summary-card">
-                  <div className="dd-sum-label">Total Net Worth</div>
-                  <div className={`dd-sum-val ${totals.netWorth >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>{fmtINR(totals.netWorth)}</div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CLOSING STOCK</div>
+                  <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '13.5px' }}>{fmtINR(totals.closingStockVal || 0)}</div>
+                </div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>LIABILITIES (CAPITAL FUNDS)</div>
+                  <div className="dd-sum-val" style={{ color: '#d97706', fontSize: '13.5px' }}>{fmtINR(totals.capFunds)}</div>
+                </div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>TOTAL NET WORTH</div>
+                  <div className={`dd-sum-val ${totals.netWorth >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px', color: '#7c3aed' }}>
+                    {fmtINR(totals.netWorth)}
+                  </div>
                 </div>
               </>
             )}
             {rType === 'working' && (
               <>
-                <div className="dd-summary-card">
-                  <div className="dd-sum-label">Current Assets</div>
-                  <div className="dd-sum-val dd-bal-positive">{fmtINR(totals.curAssets)}</div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CURRENT ASSETS</div>
+                  <div className={`dd-sum-val ${totals.curAssets >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
+                    {fmtINR(totals.curAssets)}
+                  </div>
                 </div>
-                <div className="dd-summary-card">
-                  <div className="dd-sum-label">Current Liabilities</div>
-                  <div className="dd-sum-val dd-bal-negative">{fmtINR(totals.curLiab)}</div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CLOSING STOCK</div>
+                  <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '13.5px' }}>{fmtINR(totals.closingStockVal || 0)}</div>
                 </div>
-                <div className="dd-summary-card">
-                  <div className="dd-sum-label">Working Capital</div>
-                  <div className={`dd-sum-val ${totals.workingCapital >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>{fmtINR(totals.workingCapital)}</div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CURRENT LIABILITIES</div>
+                  <div className="dd-sum-val dd-bal-negative" style={{ fontSize: '13.5px' }}>{fmtINR(totals.curLiab)}</div>
+                </div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>WORKING CAPITAL</div>
+                  <div className={`dd-sum-val ${totals.workingCapital >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
+                    {fmtINR(totals.workingCapital)}
+                  </div>
                 </div>
               </>
             )}
           </div>
 
           {renderExportToolbar(`Unit Wise ${rType} Report`, 'ddUnitReportTable')}
+
+          {(rType === 'profit' || rType === 'fuel' || rType === 'fuelStation') && (
+            <p style={{ color: '#64748b', fontSize: '13px', margin: '10px 0 4px 0' }}>
+              Net Profit = Revenue Income + Closing Stock – Opening Stock – Revenue Expenditure – District Expenditure
+            </p>
+          )}
+          {rType === 'networth' && (
+            <p style={{ color: '#64748b', fontSize: '13px', margin: '10px 0 4px 0' }}>
+              Net Worth = Capital Expenditure (Fixed Assets) + Current Assets + Closing Stock – Liabilities
+            </p>
+          )}
+          {rType === 'working' && (
+            <p style={{ color: '#64748b', fontSize: '13px', margin: '10px 0 4px 0' }}>
+              Working Capital = Current Assets + Closing Stock – Current Liabilities
+            </p>
+          )}
 
           <input
             type="text"
@@ -1675,8 +1773,11 @@ export default function DrilldownModal({
                   {(rType === 'profit' || rType === 'fuel' || rType === 'fuelStation') && (
                     <>
                       <th onClick={() => handleSort('revIncome', false)} className={getSortClass('revIncome')} style={{ textAlign: 'right' }}>Revenue Income (₹)</th>
+                      <th onClick={() => handleSort('closingStockVal', false)} className={getSortClass('closingStockVal')} style={{ textAlign: 'right' }}>Closing Stock (₹)</th>
+                      <th onClick={() => handleSort('openingStockVal', false)} className={getSortClass('openingStockVal')} style={{ textAlign: 'right' }}>Opening Stock (₹)</th>
                       <th onClick={() => handleSort('revExp', false)} className={getSortClass('revExp')} style={{ textAlign: 'right' }}>Revenue Exp (₹)</th>
                       <th onClick={() => handleSort('distExp', false)} className={getSortClass('distExp')} style={{ textAlign: 'right' }}>Dist Exp (₹)</th>
+                      <th onClick={() => handleSort('netProfitBeforeDist', false)} className={getSortClass('netProfitBeforeDist')} style={{ textAlign: 'right' }}>Net Profit (Dist Exp) (₹)</th>
                       <th onClick={() => handleSort('netProfit', false)} className={getSortClass('netProfit')} style={{ textAlign: 'right' }}>Net Profit (₹)</th>
                       <th onClick={() => handleSort('pct', false)} className={getSortClass('pct')} style={{ textAlign: 'right' }}>% Share</th>
                     </>
@@ -1685,6 +1786,7 @@ export default function DrilldownModal({
                     <>
                       <th onClick={() => handleSort('capExp', false)} className={getSortClass('capExp')} style={{ textAlign: 'right' }}>Fixed Assets (₹)</th>
                       <th onClick={() => handleSort('curAssets', false)} className={getSortClass('curAssets')} style={{ textAlign: 'right' }}>Current Assets (₹)</th>
+                      <th onClick={() => handleSort('closingStockVal', false)} className={getSortClass('closingStockVal')} style={{ textAlign: 'right' }}>Closing Stock (₹)</th>
                       <th onClick={() => handleSort('capFunds', false)} className={getSortClass('capFunds')} style={{ textAlign: 'right' }}>Liabilities (₹)</th>
                       <th onClick={() => handleSort('netWorth', false)} className={getSortClass('netWorth')} style={{ textAlign: 'right' }}>Net Worth (₹)</th>
                       <th onClick={() => handleSort('pct', false)} className={getSortClass('pct')} style={{ textAlign: 'right' }}>% Share</th>
@@ -1693,6 +1795,7 @@ export default function DrilldownModal({
                   {rType === 'working' && (
                     <>
                       <th onClick={() => handleSort('curAssets', false)} className={getSortClass('curAssets')} style={{ textAlign: 'right' }}>Current Assets (₹)</th>
+                      <th onClick={() => handleSort('closingStockVal', false)} className={getSortClass('closingStockVal')} style={{ textAlign: 'right' }}>Closing Stock (₹)</th>
                       <th onClick={() => handleSort('curLiab', false)} className={getSortClass('curLiab')} style={{ textAlign: 'right' }}>Current Liabilities (₹)</th>
                       <th onClick={() => handleSort('workingCapital', false)} className={getSortClass('workingCapital')} style={{ textAlign: 'right' }}>Working Capital (₹)</th>
                       <th onClick={() => handleSort('pct', false)} className={getSortClass('pct')} style={{ textAlign: 'right' }}>% Share</th>
@@ -1711,8 +1814,11 @@ export default function DrilldownModal({
                     return {
                       unit: item.unit,
                       revIncome: k.revIncome,
+                      closingStockVal: k.closingStockVal || 0,
+                      openingStockVal: k.openingStockVal || 0,
                       revExp: k.revExp,
                       distExp: k.distExp,
+                      netProfitBeforeDist: k.netProfitBeforeDist || 0,
                       netProfit: k.netProfit,
                       capExp: k.capExp,
                       curAssets: k.curAssets,
@@ -1725,15 +1831,20 @@ export default function DrilldownModal({
                   }),
                   (rType === 'profit' || rType === 'fuel' || rType === 'fuelStation') ? 'netProfit' : rType === 'networth' ? 'netWorth' : 'workingCapital',
                   false,
-                  ['revIncome', 'revExp', 'distExp', 'netProfit', 'capExp', 'curAssets', 'capFunds', 'netWorth', 'curLiab', 'workingCapital', 'pct']
+                  ['revIncome', 'closingStockVal', 'openingStockVal', 'revExp', 'distExp', 'netProfitBeforeDist', 'netProfit', 'capExp', 'curAssets', 'capFunds', 'netWorth', 'curLiab', 'workingCapital', 'pct']
                 ).map((item, idx) => (
-                  <tr key={idx} onClick={() => pushState({ type: 'unitAssets', reportType: rType, unit: item.unit })}>
+                  <tr key={idx} onClick={() => pushState({ type: 'unitAssets', reportType: rType, unit: item.unit })} style={{ cursor: 'pointer' }}>
                     <td className="acct-name">{item.unit} →</td>
                     {(rType === 'profit' || rType === 'fuel' || rType === 'fuelStation') && (
                       <>
                         <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(item.revIncome)}</td>
+                        <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(item.closingStockVal)}</td>
+                        <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{fmtINR(item.openingStockVal)}</td>
                         <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{fmtINR(item.revExp)}</td>
                         <td style={{ textAlign: 'right', color: '#e11d48', fontWeight: 600 }}>{fmtINR(item.distExp)}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 700 }} className={item.netProfitBeforeDist >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                          {fmtINR(item.netProfitBeforeDist)}
+                        </td>
                         <td style={{ textAlign: 'right', fontWeight: 700 }} className={item.netProfit >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
                           {fmtINR(item.netProfit)}
                         </td>
@@ -1743,6 +1854,7 @@ export default function DrilldownModal({
                       <>
                         <td style={{ textAlign: 'right', color: '#8b5cf6', fontWeight: 600 }}>{fmtINR(item.capExp)}</td>
                         <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(item.curAssets)}</td>
+                        <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(item.closingStockVal)}</td>
                         <td style={{ textAlign: 'right', color: '#d97706', fontWeight: 600 }}>{fmtINR(item.capFunds)}</td>
                         <td style={{ textAlign: 'right', fontWeight: 700 }} className={item.netWorth >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
                           {fmtINR(item.netWorth)}
@@ -1752,6 +1864,7 @@ export default function DrilldownModal({
                     {rType === 'working' && (
                       <>
                         <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(item.curAssets)}</td>
+                        <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(item.closingStockVal)}</td>
                         <td style={{ textAlign: 'right', color: '#d97706', fontWeight: 600 }}>{fmtINR(item.curLiab)}</td>
                         <td style={{ textAlign: 'right', fontWeight: 700 }} className={item.workingCapital >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
                           {fmtINR(item.workingCapital)}
@@ -1772,20 +1885,48 @@ export default function DrilldownModal({
 
     // Level 2: Unit → Assets Breakdown
     if (type === 'unitAssets') {
-      const uData = data.filter((r) => r.u === unit);
-      const assets = [...new Set(uData.map((r) => r.as || r.at || 'General'))].sort();
+      const uData = data.filter((r) => (r.u || r.c || 'General').trim() === unit);
+      const effOB = getEffectiveOB ? getEffectiveOB() : [];
+      const uOB = effOB.filter((ob) => (ob.u || ob.c || 'General').trim() === unit);
+      const uCS = (closingStock || []).filter((cs) => isUnitMatch(cs.u || cs.unitName || cs.c || '', unit));
 
-      let assetTotals = { revIncome: 0, revExp: 0, distExp: 0, netProfit: 0, capExp: 0, curAssets: 0, capFunds: 0, netWorth: 0, curLiab: 0, workingCapital: 0 };
+      const allAssetsSet = new Set();
+      uData.forEach((r) => allAssetsSet.add(r.as || r.at || 'General'));
+      uOB.forEach((ob) => { if (ob.as) allAssetsSet.add(ob.as); });
+      uCS.forEach((cs) => { if (cs.as || cs.at || cs.assetType) allAssetsSet.add(cs.as || cs.at || cs.assetType); });
+      if (allAssetsSet.size === 0) allAssetsSet.add('General');
+      const assets = Array.from(allAssetsSet).sort();
+
+      let assetTotals = {
+        revIncome: 0,
+        closingStockVal: 0,
+        openingStockVal: 0,
+        revExp: 0,
+        distExp: 0,
+        netProfitBeforeDist: 0,
+        netProfitWithDist: 0,
+        netProfit: 0,
+        capExp: 0,
+        curAssets: 0,
+        capFunds: 0,
+        netWorth: 0,
+        curLiab: 0,
+        workingCapital: 0
+      };
       const assetKPIs = [];
 
       assets.forEach((a) => {
         const ad = uData.filter((r) => (r.as || r.at || 'General') === a);
         const k = computeUnitKPIs(ad, unit, a);
-        Object.keys(assetTotals).forEach((key) => { assetTotals[key] += k[key] || 0; });
+        Object.keys(assetTotals).forEach((key) => {
+          assetTotals[key] += k[key] || 0;
+        });
         assetKPIs.push({ asset: a, kpi: k });
       });
 
-      const filteredAssets = assetKPIs.filter((item) => item.asset.toLowerCase().includes(accountSearch.toLowerCase()));
+      const filteredAssets = assetKPIs.filter((item) =>
+        item.asset.toLowerCase().includes(accountSearch.toLowerCase())
+      );
       const rType = reportType || 'profit';
 
       return (
@@ -1794,16 +1935,167 @@ export default function DrilldownModal({
             ← Back to All Units
           </button>
 
-          <div className="dd-summary">
-            <div className="dd-summary-card">
-              <div className="dd-sum-label">Unit</div>
-              <div className="dd-sum-val" style={{ fontSize: '14px', color: '#1e293b' }}>{unit}</div>
+          {(rType === 'profit' || rType === 'fuel' || rType === 'fuelStation') ? (
+            <>
+              <div
+                className="dd-summary"
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(8, 1fr)',
+                  gap: '8px'
+                }}
+              >
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>TOTAL ASSETS</div>
+                  <div className="dd-sum-val" style={{ fontSize: '14px', color: '#1e293b' }}>{assets.length}</div>
+                </div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>REVENUE INCOME</div>
+                  <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '13.5px' }}>
+                    {fmtINR(assetTotals.revIncome)}
+                  </div>
+                </div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CLOSING STOCK</div>
+                  <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '13.5px' }}>
+                    {fmtINR(assetTotals.closingStockVal)}
+                  </div>
+                </div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>OPENING STOCK</div>
+                  <div className="dd-sum-val dd-bal-negative" style={{ color: '#dc2626', fontSize: '13.5px' }}>
+                    {fmtINR(assetTotals.openingStockVal)}
+                  </div>
+                </div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>REVENUE EXPENDITURE</div>
+                  <div className="dd-sum-val dd-bal-negative" style={{ fontSize: '13.5px' }}>
+                    {fmtINR(assetTotals.revExp)}
+                  </div>
+                </div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>DISTRICT EXPENDITURE</div>
+                  <div className="dd-sum-val dd-bal-negative" style={{ fontSize: '13.5px' }}>
+                    {fmtINR(assetTotals.distExp)}
+                  </div>
+                </div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>NET PROFIT (DIST EXP)</div>
+                  <div
+                    className={`dd-sum-val ${assetTotals.netProfitBeforeDist >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}
+                    style={{ fontSize: '13.5px' }}
+                  >
+                    {fmtINR(assetTotals.netProfitBeforeDist)}
+                  </div>
+                </div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>NET PROFIT</div>
+                  <div
+                    className={`dd-sum-val ${assetTotals.netProfit >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}
+                    style={{ fontSize: '13.5px' }}
+                  >
+                    {fmtINR(assetTotals.netProfit)}
+                  </div>
+                </div>
+              </div>
+              <p style={{ color: '#64748b', fontSize: '13px', margin: '15px 0' }}>
+                Net Profit = Revenue Income + Closing Stock – Opening Stock – Revenue Expenditure – District Expenditure
+              </p>
+            </>
+          ) : rType === 'networth' ? (
+            <>
+              <div
+                className="dd-summary"
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(6, 1fr)',
+                  gap: '8px'
+                }}
+              >
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>TOTAL ASSETS</div>
+                  <div className="dd-sum-val" style={{ fontSize: '14px', color: '#1e293b' }}>{assets.length}</div>
+                </div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CAPITAL EXPENDITURE (FIXED ASSETS)</div>
+                  <div className="dd-sum-val" style={{ color: '#8b5cf6', fontSize: '13.5px' }}>{fmtINR(assetTotals.capExp)}</div>
+                </div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CURRENT ASSETS</div>
+                  <div className={`dd-sum-val ${assetTotals.curAssets >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
+                    {fmtINR(assetTotals.curAssets)}
+                  </div>
+                </div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CLOSING STOCK</div>
+                  <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '13.5px' }}>{fmtINR(assetTotals.closingStockVal || 0)}</div>
+                </div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>LIABILITIES (CAPITAL FUNDS)</div>
+                  <div className="dd-sum-val" style={{ color: '#d97706', fontSize: '13.5px' }}>{fmtINR(assetTotals.capFunds)}</div>
+                </div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>TOTAL NET WORTH</div>
+                  <div className={`dd-sum-val ${assetTotals.netWorth >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px', color: '#7c3aed' }}>
+                    {fmtINR(assetTotals.netWorth)}
+                  </div>
+                </div>
+              </div>
+              <p style={{ color: '#64748b', fontSize: '13px', margin: '15px 0' }}>
+                Net Worth = Capital Expenditure (Fixed Assets) + Current Assets + Closing Stock – Liabilities
+              </p>
+            </>
+          ) : rType === 'working' ? (
+            <>
+              <div
+                className="dd-summary"
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(5, 1fr)',
+                  gap: '8px'
+                }}
+              >
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>TOTAL ASSETS</div>
+                  <div className="dd-sum-val" style={{ fontSize: '14px', color: '#1e293b' }}>{assets.length}</div>
+                </div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CURRENT ASSETS</div>
+                  <div className={`dd-sum-val ${assetTotals.curAssets >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
+                    {fmtINR(assetTotals.curAssets)}
+                  </div>
+                </div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CLOSING STOCK</div>
+                  <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '13.5px' }}>{fmtINR(assetTotals.closingStockVal || 0)}</div>
+                </div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CURRENT LIABILITIES</div>
+                  <div className="dd-sum-val dd-bal-negative" style={{ fontSize: '13.5px' }}>{fmtINR(assetTotals.curLiab)}</div>
+                </div>
+                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>WORKING CAPITAL</div>
+                  <div className={`dd-sum-val ${assetTotals.workingCapital >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
+                    {fmtINR(assetTotals.workingCapital)}
+                  </div>
+                </div>
+              </div>
+              <p style={{ color: '#64748b', fontSize: '13px', margin: '15px 0' }}>
+                Working Capital = Current Assets + Closing Stock – Current Liabilities
+              </p>
+            </>
+          ) : (
+            <div className="dd-summary">
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">Unit</div>
+                <div className="dd-sum-val" style={{ fontSize: '14px', color: '#1e293b' }}>{unit}</div>
+              </div>
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">Total Assets</div>
+                <div className="dd-sum-val" style={{ color: '#3b82f6' }}>{assets.length}</div>
+              </div>
             </div>
-            <div className="dd-summary-card">
-              <div className="dd-sum-label">Total Assets</div>
-              <div className="dd-sum-val" style={{ color: '#3b82f6' }}>{assets.length}</div>
-            </div>
-          </div>
+          )}
 
           {renderExportToolbar(`${unit} - ${rType} by Asset`, 'ddUnitAssetReportTable')}
 
@@ -1815,104 +2107,275 @@ export default function DrilldownModal({
             onChange={(e) => setAccountSearch(e.target.value)}
           />
 
-          <table className="dd-account-table" id="ddUnitAssetReportTable">
-            <thead>
-              <tr>
-                <th onClick={() => handleSort('asset')} className={getSortClass('asset')}>Asset Name</th>
-                {(rType === 'profit' || rType === 'fuel' || rType === 'fuelStation') && (
-                  <>
-                    <th onClick={() => handleSort('revIncome', false)} className={getSortClass('revIncome')} style={{ textAlign: 'right' }}>Revenue Income (₹)</th>
-                    <th onClick={() => handleSort('revExp', false)} className={getSortClass('revExp')} style={{ textAlign: 'right' }}>Revenue Exp (₹)</th>
-                    <th onClick={() => handleSort('distExp', false)} className={getSortClass('distExp')} style={{ textAlign: 'right' }}>Dist Exp (₹)</th>
-                    <th onClick={() => handleSort('netProfit', false)} className={getSortClass('netProfit')} style={{ textAlign: 'right' }}>Net Profit (₹)</th>
-                    <th onClick={() => handleSort('pct', false)} className={getSortClass('pct')} style={{ textAlign: 'right' }}>% Share</th>
-                  </>
-                )}
-                {rType === 'networth' && (
-                  <>
-                    <th onClick={() => handleSort('capExp', false)} className={getSortClass('capExp')} style={{ textAlign: 'right' }}>Fixed Assets (₹)</th>
-                    <th onClick={() => handleSort('curAssets', false)} className={getSortClass('curAssets')} style={{ textAlign: 'right' }}>Current Assets (₹)</th>
-                    <th onClick={() => handleSort('capFunds', false)} className={getSortClass('capFunds')} style={{ textAlign: 'right' }}>Liabilities (₹)</th>
-                    <th onClick={() => handleSort('netWorth', false)} className={getSortClass('netWorth')} style={{ textAlign: 'right' }}>Net Worth (₹)</th>
-                    <th onClick={() => handleSort('pct', false)} className={getSortClass('pct')} style={{ textAlign: 'right' }}>% Share</th>
-                  </>
-                )}
-                {rType === 'working' && (
-                  <>
-                    <th onClick={() => handleSort('curAssets', false)} className={getSortClass('curAssets')} style={{ textAlign: 'right' }}>Current Assets (₹)</th>
-                    <th onClick={() => handleSort('curLiab', false)} className={getSortClass('curLiab')} style={{ textAlign: 'right' }}>Current Liabilities (₹)</th>
-                    <th onClick={() => handleSort('workingCapital', false)} className={getSortClass('workingCapital')} style={{ textAlign: 'right' }}>Working Capital (₹)</th>
-                    <th onClick={() => handleSort('pct', false)} className={getSortClass('pct')} style={{ textAlign: 'right' }}>% Share</th>
-                  </>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {applySort(
-                filteredAssets.map((item) => {
-                  const k = item.kpi;
-                  let pctVal = null;
-                  if (rType === 'profit' || rType === 'fuel' || rType === 'fuelStation') pctVal = assetTotals.netProfit !== 0 ? (k.netProfit / assetTotals.netProfit) * 100 : null;
-                  else if (rType === 'networth') pctVal = assetTotals.netWorth !== 0 ? (k.netWorth / assetTotals.netWorth) * 100 : null;
-                  else pctVal = assetTotals.workingCapital !== 0 ? (k.workingCapital / assetTotals.workingCapital) * 100 : null;
-
-                  return {
-                    asset: item.asset,
-                    revIncome: k.revIncome,
-                    revExp: k.revExp,
-                    distExp: k.distExp,
-                    netProfit: k.netProfit,
-                    capExp: k.capExp,
-                    curAssets: k.curAssets,
-                    capFunds: k.capFunds,
-                    netWorth: k.netWorth,
-                    curLiab: k.curLiab,
-                    workingCapital: k.workingCapital,
-                    pct: pctVal
-                  };
-                }),
-                (rType === 'profit' || rType === 'fuel' || rType === 'fuelStation') ? 'netProfit' : rType === 'networth' ? 'netWorth' : 'workingCapital',
-                false,
-                ['revIncome', 'revExp', 'distExp', 'netProfit', 'capExp', 'curAssets', 'capFunds', 'netWorth', 'curLiab', 'workingCapital', 'pct']
-              ).map((item, idx) => (
-                <tr key={idx} onClick={() => pushState({ type: 'unitAccounts', reportType: rType, unit, asset: item.asset })}>
-                  <td className="acct-name">{item.asset} →</td>
+          <div style={{ overflowX: 'auto' }}>
+            <table className="dd-account-table" id="ddUnitAssetReportTable">
+              <thead>
+                <tr>
+                  <th onClick={() => handleSort('asset')} className={getSortClass('asset')}>Asset Name</th>
                   {(rType === 'profit' || rType === 'fuel' || rType === 'fuelStation') && (
                     <>
-                      <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(item.revIncome)}</td>
-                      <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{fmtINR(item.revExp)}</td>
-                      <td style={{ textAlign: 'right', color: '#e11d48', fontWeight: 600 }}>{fmtINR(item.distExp)}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 700 }} className={item.netProfit >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                        {fmtINR(item.netProfit)}
-                      </td>
+                      <th onClick={() => handleSort('revIncome', false)} className={getSortClass('revIncome')} style={{ textAlign: 'right' }}>Revenue Income (₹)</th>
+                      <th onClick={() => handleSort('closingStockVal', false)} className={getSortClass('closingStockVal')} style={{ textAlign: 'right' }}>Closing Stock (₹)</th>
+                      <th onClick={() => handleSort('openingStockVal', false)} className={getSortClass('openingStockVal')} style={{ textAlign: 'right' }}>Opening Stock (₹)</th>
+                      <th onClick={() => handleSort('revExp', false)} className={getSortClass('revExp')} style={{ textAlign: 'right' }}>Revenue Exp (₹)</th>
+                      <th onClick={() => handleSort('distExp', false)} className={getSortClass('distExp')} style={{ textAlign: 'right' }}>Dist Exp (₹)</th>
+                      <th onClick={() => handleSort('netProfitBeforeDist', false)} className={getSortClass('netProfitBeforeDist')} style={{ textAlign: 'right' }}>Net Profit (Dist Exp) (₹)</th>
+                      <th onClick={() => handleSort('netProfit', false)} className={getSortClass('netProfit')} style={{ textAlign: 'right' }}>Net Profit (₹)</th>
                     </>
                   )}
                   {rType === 'networth' && (
                     <>
-                      <td style={{ textAlign: 'right', color: '#8b5cf6', fontWeight: 600 }}>{fmtINR(item.capExp)}</td>
-                      <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(item.curAssets)}</td>
-                      <td style={{ textAlign: 'right', color: '#d97706', fontWeight: 600 }}>{fmtINR(item.capFunds)}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 700 }} className={item.netWorth >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                        {fmtINR(item.netWorth)}
-                      </td>
+                      <th onClick={() => handleSort('capExp', false)} className={getSortClass('capExp')} style={{ textAlign: 'right' }}>Fixed Assets (₹)</th>
+                      <th onClick={() => handleSort('curAssets', false)} className={getSortClass('curAssets')} style={{ textAlign: 'right' }}>Current Assets (₹)</th>
+                      <th onClick={() => handleSort('closingStockVal', false)} className={getSortClass('closingStockVal')} style={{ textAlign: 'right' }}>Closing Stock (₹)</th>
+                      <th onClick={() => handleSort('capFunds', false)} className={getSortClass('capFunds')} style={{ textAlign: 'right' }}>Liabilities (₹)</th>
+                      <th onClick={() => handleSort('netWorth', false)} className={getSortClass('netWorth')} style={{ textAlign: 'right' }}>Net Worth (₹)</th>
                     </>
                   )}
                   {rType === 'working' && (
                     <>
-                      <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(item.curAssets)}</td>
-                      <td style={{ textAlign: 'right', color: '#d97706', fontWeight: 600 }}>{fmtINR(item.curLiab)}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 700 }} className={item.workingCapital >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                        {fmtINR(item.workingCapital)}
-                      </td>
+                      <th onClick={() => handleSort('curAssets', false)} className={getSortClass('curAssets')} style={{ textAlign: 'right' }}>Current Assets (₹)</th>
+                      <th onClick={() => handleSort('closingStockVal', false)} className={getSortClass('closingStockVal')} style={{ textAlign: 'right' }}>Closing Stock (₹)</th>
+                      <th onClick={() => handleSort('curLiab', false)} className={getSortClass('curLiab')} style={{ textAlign: 'right' }}>Current Liabilities (₹)</th>
+                      <th onClick={() => handleSort('workingCapital', false)} className={getSortClass('workingCapital')} style={{ textAlign: 'right' }}>Working Capital (₹)</th>
                     </>
                   )}
-                  <td style={{ textAlign: 'right', color: '#6366f1', fontWeight: 600 }}>
-                    {item.pct !== null ? item.pct.toFixed(1) + '%' : '—'}
-                  </td>
+                  <th onClick={() => handleSort('pct', false)} className={getSortClass('pct')} style={{ textAlign: 'right' }}>% Share</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {applySort(
+                  filteredAssets.map((item) => {
+                    const k = item.kpi;
+                    let pctVal = null;
+                    if (rType === 'profit' || rType === 'fuel' || rType === 'fuelStation') pctVal = assetTotals.netProfit !== 0 ? (k.netProfit / assetTotals.netProfit) * 100 : null;
+                    else if (rType === 'networth') pctVal = assetTotals.netWorth !== 0 ? (k.netWorth / assetTotals.netWorth) * 100 : null;
+                    else pctVal = assetTotals.workingCapital !== 0 ? (k.workingCapital / assetTotals.workingCapital) * 100 : null;
+
+                    return {
+                      asset: item.asset,
+                      revIncome: k.revIncome,
+                      closingStockVal: k.closingStockVal || 0,
+                      openingStockVal: k.openingStockVal || 0,
+                      revExp: k.revExp,
+                      distExp: k.distExp,
+                      netProfitBeforeDist: k.netProfitBeforeDist || 0,
+                      netProfit: k.netProfit,
+                      capExp: k.capExp,
+                      curAssets: k.curAssets,
+                      capFunds: k.capFunds,
+                      netWorth: k.netWorth,
+                      curLiab: k.curLiab,
+                      workingCapital: k.workingCapital,
+                      pct: pctVal
+                    };
+                  }),
+                  (rType === 'profit' || rType === 'fuel' || rType === 'fuelStation') ? 'netProfit' : rType === 'networth' ? 'netWorth' : 'workingCapital',
+                  false,
+                  ['revIncome', 'closingStockVal', 'openingStockVal', 'revExp', 'distExp', 'netProfitBeforeDist', 'netProfit', 'capExp', 'curAssets', 'capFunds', 'netWorth', 'curLiab', 'workingCapital', 'pct']
+                ).map((item, idx) => (
+                  <tr key={idx} onClick={() => pushState({ type: 'unitAccounts', reportType: rType, unit, asset: item.asset })} style={{ cursor: 'pointer' }}>
+                    <td className="acct-name">{item.asset} →</td>
+                    {(rType === 'profit' || rType === 'fuel' || rType === 'fuelStation') && (
+                      <>
+                        <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(item.revIncome)}</td>
+                        <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(item.closingStockVal)}</td>
+                        <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{fmtINR(item.openingStockVal)}</td>
+                        <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{fmtINR(item.revExp)}</td>
+                        <td style={{ textAlign: 'right', color: '#e11d48', fontWeight: 600 }}>{fmtINR(item.distExp)}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 700 }} className={item.netProfitBeforeDist >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                          {fmtINR(item.netProfitBeforeDist)}
+                        </td>
+                        <td style={{ textAlign: 'right', fontWeight: 700 }} className={item.netProfit >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                          {fmtINR(item.netProfit)}
+                        </td>
+                      </>
+                    )}
+                    {rType === 'networth' && (
+                      <>
+                        <td style={{ textAlign: 'right', color: '#8b5cf6', fontWeight: 600 }}>{fmtINR(item.capExp)}</td>
+                        <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(item.curAssets)}</td>
+                        <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(item.closingStockVal)}</td>
+                        <td style={{ textAlign: 'right', color: '#d97706', fontWeight: 600 }}>{fmtINR(item.capFunds)}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 700 }} className={item.netWorth >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                          {fmtINR(item.netWorth)}
+                        </td>
+                      </>
+                    )}
+                    {rType === 'working' && (
+                      <>
+                        <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(item.curAssets)}</td>
+                        <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(item.closingStockVal)}</td>
+                        <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{fmtINR(item.curLiab)}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 700 }} className={item.workingCapital >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                          {fmtINR(item.workingCapital)}
+                        </td>
+                      </>
+                    )}
+                    <td style={{ textAlign: 'right', color: '#6366f1', fontWeight: 600 }}>
+                      {item.pct !== null ? item.pct.toFixed(1) + '%' : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      );
+    }
+
+    // Level 2B: Unit → Net Profit Breakdown (for Profit report type)
+    if (type === 'unitNetProfitBreakdown') {
+      const rType = reportType || 'profit';
+      const unitData = data.filter((r) => (r.u || r.c || 'General').trim() === unit);
+      const kpis = computeUnitKPIs(unitData, unit);
+      const netProfitBefore = kpis.netProfitBeforeDist !== undefined
+        ? kpis.netProfitBeforeDist
+        : (kpis.revIncome + (kpis.closingStockVal || 0) - (kpis.openingStockVal || 0) - kpis.revExp);
+      const netProfitWith = kpis.netProfitWithDist !== undefined
+        ? kpis.netProfitWithDist
+        : (kpis.revIncome + (kpis.closingStockVal || 0) - (kpis.openingStockVal || 0) - kpis.revExp - kpis.distExp);
+
+      // Unit-scoped mini account table helper
+      const renderUnitMiniTable = (catName, isCreditBased, headingTitle, headingColor, categoryPushName) => {
+        const matchCat = (item) => {
+          if (!item) return false;
+          const c = (item.cat || '').toLowerCase().trim();
+          const mh = (item.mh || '').toLowerCase().trim();
+          const sh = (item.sh || '').toLowerCase().trim();
+          const lg = (item.lg || '').toLowerCase().trim();
+          const comb = `${c} ${mh} ${sh} ${lg}`;
+          const target = catName.toLowerCase().trim();
+          if (c === target) return true;
+          if (target.includes('district') || target.includes('dist exp')) {
+            return c.includes('district') || c.includes('dist exp') || comb.includes('district expenditure') || comb.includes('dist expenditure');
+          }
+          if (target === 'revenue income' || target.includes('income')) {
+            return c === 'revenue income' || c.includes('sales') || c.includes('income') || comb.includes('revenue income') || comb.includes('direct income') || comb.includes('indirect income');
+          }
+          if (target === 'revenue expenditure' || target.includes('revenue exp')) {
+            if (c.includes('district') || comb.includes('district')) return false;
+            return c === 'revenue expenditure' || c.includes('expense') || comb.includes('revenue expenditure') || comb.includes('indirect expense') || comb.includes('direct expense') || comb.includes('bank charge') || comb.includes('charge');
+          }
+          return false;
+        };
+
+        const catData = unitData.filter(matchCat);
+        const effOB = getEffectiveOB ? getEffectiveOB() : [];
+        const catOB = effOB.filter((ob) => (ob.u || '').trim() === unit).filter(matchCat);
+
+        const groups = {};
+        catData.forEach((r) => {
+          const key = r.lg || r.sh || 'General Ledger';
+          if (!groups[key]) groups[key] = { name: key, dr: 0, cr: 0, sh: r.sh || 'General', lg: r.lg || key, cat: r.cat };
+          groups[key].dr += r.dr || 0;
+          groups[key].cr += r.cr || 0;
+        });
+        catOB.forEach((ob) => {
+          const key = ob.lg || ob.sh || 'General Ledger';
+          if (!groups[key]) groups[key] = { name: key, dr: 0, cr: 0, sh: ob.sh || 'General', lg: ob.lg || key, cat: ob.cat };
+          groups[key].dr += ob.obDr || 0;
+          groups[key].cr += ob.obCr || 0;
+        });
+
+        let rows = Object.values(groups)
+          .map((vals) => ({ ...vals, bal: isCreditBased ? vals.cr - vals.dr : vals.dr - vals.cr }))
+          .filter((r) => Math.abs(r.bal) > 0.0001 || r.dr > 0 || r.cr > 0)
+          .sort((a, b) => Math.abs(b.bal) - Math.abs(a.bal));
+
+        const totalBal = rows.reduce((s, r) => s + r.bal, 0);
+
+        return (
+          <div style={{ background: '#fff', borderRadius: '8px', padding: '12px', boxShadow: '0 2px 6px rgba(0,0,0,0.06)' }}>
+            <h3
+              style={{ fontSize: '14px', fontWeight: 700, color: headingColor, marginBottom: '10px', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+              onClick={() => pushState({ type: 'category', category: categoryPushName || catName })}
+            >
+              <span>{headingTitle} →</span>
+              <span style={{ fontSize: '12px', fontWeight: 700, color: headingColor }}>{fmtINR(totalBal)}</span>
+            </h3>
+            <div style={{ overflowX: 'auto', maxHeight: '350px' }}>
+              <table className="dd-account-table" style={{ fontSize: '12px', width: '100%' }}>
+                <thead>
+                  <tr>
+                    <th>ACCOUNT</th>
+                    <th style={{ textAlign: 'right' }}>AMOUNT (₹)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.length === 0 ? (
+                    <tr><td colSpan="2" style={{ textAlign: 'center', color: '#94a3b8', padding: '12px' }}>No accounts</td></tr>
+                  ) : (
+                    rows.map((r, i) => (
+                      <tr
+                        key={i}
+                        style={{ cursor: 'pointer' }}
+                        onClick={() => pushState({ type: 'transactions', category: r.cat || categoryPushName || catName, subHead: r.sh, ledger: r.lg })}
+                      >
+                        <td className="acct-name" style={{ maxWidth: '180px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.name}>{r.name} →</td>
+                        <td style={{ textAlign: 'right', fontWeight: 600 }} className={r.bal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>{fmtINR(r.bal)}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      };
+
+      return (
+        <div>
+          <button className="dd-back-btn" onClick={() => pushState({ type: 'unitReport', reportType: rType })}>
+            ← Back to All Units
+          </button>
+
+          {renderExportToolbar(`${unit} - Net Profit Breakdown`, 'ddUnitNetProfitTable')}
+
+          <div className="dd-summary" style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '8px' }} id="ddUnitNetProfitTable">
+            <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+              <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>REVENUE INCOME</div>
+              <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '13.5px' }}>{fmtINR(kpis.revIncome)}</div>
+            </div>
+            <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+              <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CLOSING STOCK</div>
+              <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '13.5px' }}>{fmtINR(kpis.closingStockVal || 0)}</div>
+            </div>
+            <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+              <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>OPENING STOCK</div>
+              <div className="dd-sum-val dd-bal-negative" style={{ color: '#dc2626', fontSize: '13.5px' }}>{fmtINR(kpis.openingStockVal || 0)}</div>
+            </div>
+            <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+              <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>REVENUE EXPENDITURE</div>
+              <div className="dd-sum-val dd-bal-negative" style={{ fontSize: '13.5px' }}>{fmtINR(kpis.revExp)}</div>
+            </div>
+            <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+              <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>DISTRICT EXPENDITURE</div>
+              <div className="dd-sum-val dd-bal-negative" style={{ fontSize: '13.5px' }}>{fmtINR(kpis.distExp)}</div>
+            </div>
+            <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+              <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>NET PROFIT (DIST EXP)</div>
+              <div className={`dd-sum-val ${netProfitBefore >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
+                {fmtINR(netProfitBefore)}
+              </div>
+            </div>
+            <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+              <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>NET PROFIT</div>
+              <div className={`dd-sum-val ${netProfitWith >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
+                {fmtINR(netProfitWith)}
+              </div>
+            </div>
+          </div>
+
+          <p style={{ color: '#64748b', fontSize: '13px', margin: '15px 0' }}>
+            Net Profit = Revenue Income + Closing Stock – Opening Stock – Revenue Expenditure – District Expenditure
+          </p>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '15px' }}>
+            {renderUnitMiniTable('Revenue Income', true, 'Revenue Income', '#059669', 'Revenue Income')}
+            {renderUnitMiniTable('Revenue Expenditure', false, 'Revenue Expenditure', '#dc2626', 'Revenue Expenditure')}
+            {renderUnitMiniTable('District Expenditure', false, 'Dist Expenditure', '#dc2626', 'District Expenditure')}
+          </div>
         </div>
       );
     }
@@ -2727,8 +3190,8 @@ export default function DrilldownModal({
       catData.forEach((r) => { totalDr += r.dr; totalCr += r.cr; });
 
       let netBalance = totalDr - totalCr;
-      if (category === 'Revenue Income') netBalance = totalCr;
-      else if (category === 'Revenue Expenditure' || category === 'District Expenditure') netBalance = totalDr;
+      if (category === 'Revenue Income') netBalance = totalCr - totalDr;
+      else if (category === 'Revenue Expenditure' || category === 'District Expenditure') netBalance = totalDr - totalCr;
       else if (category === 'Current Liabilities' || category === 'Capital Funds') netBalance = totalCr - totalDr;
 
       const subHeadNames = Object.keys(subHeadGroups).sort();
@@ -2738,7 +3201,9 @@ export default function DrilldownModal({
         Object.keys(ledgers).sort().forEach((lg) => {
           const acc = ledgers[lg];
           const ob = (acc.obDr || 0) - (acc.obCr || 0);
-          const bal = ob + acc.debit - acc.credit;
+          const bal = (category === 'Revenue Income' || category === 'Current Liabilities' || category === 'Capital Funds')
+            ? (acc.credit - acc.debit - ob)
+            : (ob + acc.debit - acc.credit);
           accountRows.push({ sh, lg, dr: acc.debit, cr: acc.credit, ob, bal, count: acc.count });
         });
       });
@@ -4517,17 +4982,37 @@ export default function DrilldownModal({
 
     if (type === 'unitReport') {
       const titles = { profit: 'Unit Wise Profit Report', networth: 'Unit Wise Net Worth Report', working: 'Unit Wise Working Capital Report', fuel: 'Unit Wise Fuel Station Report', fuelStation: 'Unit Wise Fuel Station Report' };
-      return <><span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> → <strong>{titles[reportType] || 'Unit Wise Fuel Station Report'}</strong></>;
+      return <><span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> → <strong>{titles[reportType] || 'Unit Wise Profit Report'}</strong></>;
     }
     if (type === 'unitAssets') {
-      const titles = { profit: 'Profit', networth: 'Net Worth', working: 'Working Capital', fuel: 'Fuel Stations', fuelStation: 'Fuel Stations' };
-      return <><span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> → <span onClick={() => pushState({ type: 'unitReport', reportType })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Unit Reports ({titles[reportType] || 'Fuel Stations'})</span> → <strong>{unit}</strong></>;
+      const titles = { profit: 'Unit Wise Profit Report', networth: 'Unit Wise Net Worth Report', working: 'Unit Wise Working Capital Report', fuel: 'Unit Wise Fuel Station Report', fuelStation: 'Unit Wise Fuel Station Report' };
+      return <><span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> → <span onClick={() => pushState({ type: 'unitReport', reportType })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>{titles[reportType] || 'Unit Wise Profit Report'}</span> → <strong>{unit}</strong></>;
+    }
+    if (type === 'unitNetProfitBreakdown') {
+      return <><span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> → <span onClick={() => pushState({ type: 'unitReport', reportType })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Unit Wise Profit Report</span> → <strong>{unit} — Net Profit</strong></>;
     }
     if (type === 'unitAccounts') {
-      return <><span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> → <span onClick={() => pushState({ type: 'unitAssets', reportType, unit })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>{unit}</span> → <strong>{asset}</strong></>;
+      const titles = { profit: 'Unit Wise Profit Report', networth: 'Unit Wise Net Worth Report', working: 'Unit Wise Working Capital Report', fuel: 'Unit Wise Fuel Station Report', fuelStation: 'Unit Wise Fuel Station Report' };
+      return (
+        <>
+          <span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> →{' '}
+          <span onClick={() => pushState({ type: 'unitReport', reportType })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>{titles[reportType] || 'Unit Wise Profit Report'}</span> →{' '}
+          <span onClick={() => pushState({ type: 'unitAssets', reportType, unit })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>{unit}</span> →{' '}
+          <strong>{asset}</strong>
+        </>
+      );
     }
     if (type === 'unitLedger') {
-      return <><span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> → <span onClick={() => pushState({ type: 'unitAccounts', reportType, unit, asset })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>{asset}</span> → <strong>{account}</strong></>;
+      const titles = { profit: 'Unit Wise Profit Report', networth: 'Unit Wise Net Worth Report', working: 'Unit Wise Working Capital Report', fuel: 'Unit Wise Fuel Station Report', fuelStation: 'Unit Wise Fuel Station Report' };
+      return (
+        <>
+          <span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> →{' '}
+          <span onClick={() => pushState({ type: 'unitReport', reportType })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>{titles[reportType] || 'Unit Wise Profit Report'}</span> →{' '}
+          <span onClick={() => pushState({ type: 'unitAssets', reportType, unit })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>{unit}</span> →{' '}
+          <span onClick={() => pushState({ type: 'unitAccounts', reportType, unit, asset })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>{asset}</span> →{' '}
+          <strong>{account}</strong>
+        </>
+      );
     }
 
     if (type === 'incExpUnitAssets') {

@@ -826,56 +826,20 @@ async function fetchFromTally(triggerSource = "periodic") {
                     const narration = str(entry.NARRATION || entry.NARRATIONS);
 
                     const rawAmtVal = entry.AMOUNT ?? entry["@_AMOUNT"] ?? entry.DGPAMOUNT ?? entry["@_DGPAMOUNT"] ?? entry.BILLEDQTY ?? entry.VOUCHERAMOUNT ?? entry.LEDGERAMOUNT ?? entry.TOTALAMOUNT ?? entry.NETAMOUNT ?? entry.VALUE ?? entry.BALANCE ?? "";
-                    const cleanAmtNum = Math.abs(parseAmount(rawAmtVal));
                     const isDeemedPosRaw = entry.ISDEEMEDPOSITIVE ?? entry["@_ISDEEMEDPOSITIVE"] ?? entry.ISDEEMEDPOS ?? entry["@_ISDEEMEDPOS"];
                     const isDeemedPositive = str(isDeemedPosRaw);
-                    const rawAmtStr = str(rawAmtVal);
 
                     const cat = classifyMainHead(mainGroup, ledgerGroup, ledgerName);
 
+                    // Debit / Credit (same logic as dgp.js)
                     let dr = 0, cr = 0;
-                    const deemedLower = isDeemedPositive.toLowerCase();
-                    const rawAmtLower = rawAmtStr.toLowerCase();
-                    const hasNegative = rawAmtStr.includes("-") || parseAmount(rawAmtVal) < 0;
-
-                    const isExplicitDr = deemedLower === "yes" || deemedLower === "1" || deemedLower === "true" || rawAmtLower.includes("dr") || entry.DEBIT !== undefined || entry.DR !== undefined || entry.DGPDEBIT !== undefined;
-                    const isExplicitCr = deemedLower === "no" || deemedLower === "0" || deemedLower === "false" || rawAmtLower.includes("cr") || entry.CREDIT !== undefined || entry.CR !== undefined || entry.DGPCREDIT !== undefined;
-
-                    if (cat === "Revenue Income") {
-                        // For Income ledgers (Indirect Incomes, Direct Incomes, Sales):
-                        // Income entries belong in CREDIT.
-                        if (hasNegative) {
-                            dr = cleanAmtNum;
-                        } else {
-                            cr = cleanAmtNum;
-                        }
-                    } else if (cat === "Revenue Expenditure" || cat === "District Expenditure") {
-                        // For Expenditure ledgers (Direct Expenses, Indirect Expenses, District Exp):
-                        // Expenditure entries belong in DEBIT.
-                        if (hasNegative) {
-                            cr = cleanAmtNum;
-                        } else {
-                            dr = cleanAmtNum;
-                        }
+                    const vtLower = (vchType || "").toLowerCase();
+                    if (cat === "Revenue Income" && (vtLower.includes("purchase") || vtLower.includes("payment"))) {
+                        cr = Math.abs(parseAmount(rawAmtVal));
+                    } else if (isDeemedPositive === "Yes") {
+                        dr = Math.abs(parseAmount(rawAmtVal));
                     } else {
-                        // For all other accounts (Current Assets, Liabilities, Capital Funds, Cash/Bank):
-                        if (isExplicitDr && hasNegative) {
-                            // Negative Debit -> Flips to Credit
-                            cr = cleanAmtNum;
-                        } else if (isExplicitCr && hasNegative) {
-                            // Negative Credit -> Flips to Debit
-                            dr = cleanAmtNum;
-                        } else if (isExplicitDr) {
-                            dr = cleanAmtNum;
-                        } else if (isExplicitCr) {
-                            cr = cleanAmtNum;
-                        } else {
-                            if (hasNegative) {
-                                cr = cleanAmtNum;
-                            } else {
-                                dr = cleanAmtNum;
-                            }
-                        }
+                        cr = Math.abs(parseAmount(rawAmtVal));
                     }
 
                     const lgLower = ledgerName.toLowerCase();
