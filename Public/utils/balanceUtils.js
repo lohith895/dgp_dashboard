@@ -77,7 +77,9 @@ export function isCashRecord(r, cashSubHeads = []) {
 export function isBankRecord(r, bankLedgers = []) {
   if (!r || isExpenseOrLiability(r)) return false;
   const sh = (r.sh || r.lGroup || '').trim().toLowerCase();
-  const lg = r.lg || r.lName;
+  const lg = (r.lg || r.lName || '').trim();
+  const lgLower = lg.toLowerCase();
+  const mh = (r.mh || r.mainGroup || '').trim().toLowerCase();
   const cat = (r.cat || '').toLowerCase();
 
   // Server-confirmed bank ledgers (from meta.bankLedgers built in server.js)
@@ -94,7 +96,25 @@ export function isBankRecord(r, bankLedgers = []) {
     sh.includes('bank account') ||
     sh.includes('bank accounts') ||
     sh.includes('bank od') ||
-    sh.includes('bank occ')
+    sh.includes('bank occ') ||
+    sh.includes('bank') ||
+    sh.includes('bnak') ||
+    mh === 'bank accounts' ||
+    mh.includes('bank') ||
+    lgLower.includes('bank') ||
+    lgLower.includes('bnak') ||
+    lgLower.startsWith('sbi ') ||
+    lgLower.startsWith('hdfc ') ||
+    lgLower.startsWith('icici ') ||
+    lgLower.startsWith('axis ') ||
+    lgLower.startsWith('canara ') ||
+    lgLower.startsWith('pnb ') ||
+    lgLower.startsWith('bob ') ||
+    lgLower.startsWith('kotak ') ||
+    lgLower.startsWith('union bank') ||
+    lgLower.includes(' a/c') ||
+    lgLower.includes(' ac ') ||
+    lgLower.endsWith(' a/c')
   );
 }
 

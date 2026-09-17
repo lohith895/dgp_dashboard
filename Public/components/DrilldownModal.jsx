@@ -596,14 +596,14 @@ export default function DrilldownModal({
           <div className="dd-summary">
             <div className="dd-summary-card">
               <div className="dd-sum-label">{icons[balType]} {title}</div>
-              <div className={`dd-sum-val ${netBal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '24px' }}>
-                {fmtINR(netBal)}
+              <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '24px' }}>
+                {fmtINR(Math.abs(netBal))}
               </div>
             </div>
             {totalOB !== 0 && (
               <div className="dd-summary-card">
                 <div className="dd-sum-label">Opening Balance</div>
-                <div className="dd-sum-val" style={{ color: '#6366f1' }}>{fmtINR(totalOB)}</div>
+                <div className="dd-sum-val" style={{ color: '#6366f1' }}>{fmtINR(Math.abs(totalOB))}</div>
               </div>
             )}
             <div className="dd-summary-card">
@@ -644,13 +644,13 @@ export default function DrilldownModal({
                 {filteredRows.map((r, idx) => (
                   <tr key={idx} onClick={() => pushState({ type: 'balUnitAssets', balType, unit: r.name })}>
                     <td className="acct-name">{r.name} →</td>
-                    <td style={{ textAlign: 'right' }} className={r.ob >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                      {fmtINR(r.ob || 0)}
+                    <td style={{ textAlign: 'right' }} className="dd-bal-positive">
+                      {fmtINR(Math.abs(r.ob || 0))}
                     </td>
                     <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
                     <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700 }} className={r.bal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                      {fmtINR(r.bal)}
+                    <td style={{ textAlign: 'right', fontWeight: 700 }} className="dd-bal-positive">
+                      {fmtINR(Math.abs(r.bal))}
                     </td>
                     <td style={{ textAlign: 'center' }}>{r.acctCount}</td>
                   </tr>
@@ -899,8 +899,8 @@ export default function DrilldownModal({
             </div>
             <div className="dd-summary-card">
               <div className="dd-sum-label">Closing Balance</div>
-              <div className={`dd-sum-val ${netBal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>
-                {fmtINR(netBal)}
+              <div className="dd-sum-val dd-bal-positive">
+                {fmtINR(Math.abs(netBal))}
               </div>
             </div>
           </div>
@@ -931,13 +931,13 @@ export default function DrilldownModal({
                 {filteredRows.map((r, idx) => (
                   <tr key={idx} onClick={() => pushState({ type: 'balAssetAccounts', balType, unit, asset: r.name })}>
                     <td className="acct-name">{r.name} →</td>
-                    <td style={{ textAlign: 'right' }} className={r.ob >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                      {fmtINR(r.ob || 0)}
+                    <td style={{ textAlign: 'right' }} className="dd-bal-positive">
+                      {fmtINR(Math.abs(r.ob || 0))}
                     </td>
                     <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
                     <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700 }} className={r.bal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                      {fmtINR(r.bal)}
+                    <td style={{ textAlign: 'right', fontWeight: 700 }} className="dd-bal-positive">
+                      {fmtINR(Math.abs(r.bal))}
                     </td>
                     <td style={{ textAlign: 'center' }}>{r.acctCount}</td>
                   </tr>
@@ -1207,8 +1207,8 @@ export default function DrilldownModal({
             </div>
             <div className="dd-summary-card">
               <div className="dd-sum-label">Closing Balance</div>
-              <div className={`dd-sum-val ${netBal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>
-                {fmtINR(netBal)}
+              <div className="dd-sum-val dd-bal-positive">
+                {fmtINR(Math.abs(netBal))}
               </div>
             </div>
           </div>
@@ -1239,13 +1239,13 @@ export default function DrilldownModal({
                 {filteredRows.map((r, idx) => (
                   <tr key={idx} onClick={() => pushState({ type: 'balAccountTxns', balType, unit, asset, ledgerName: r.name })}>
                     <td className="acct-name">{r.name} →</td>
-                    <td style={{ textAlign: 'right' }} className={r.ob >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                      {fmtINR(r.ob || 0)}
+                    <td style={{ textAlign: 'right' }} className="dd-bal-positive">
+                      {fmtINR(Math.abs(r.ob || 0))}
                     </td>
                     <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
                     <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700 }} className={r.bal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                      {fmtINR(r.bal)}
+                    <td style={{ textAlign: 'right', fontWeight: 700 }} className="dd-bal-positive">
+                      {fmtINR(Math.abs(r.bal))}
                     </td>
                     <td style={{ textAlign: 'center' }}>{r.count}</td>
                   </tr>
@@ -1547,8 +1547,8 @@ export default function DrilldownModal({
             </div>
             <div className="dd-summary-card">
               <div className="dd-sum-label">Closing Balance</div>
-              <div className={`dd-sum-val ${closingBalance >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>
-                {fmtINR(closingBalance)}
+              <div className="dd-sum-val dd-bal-positive">
+                {fmtINR(Math.abs(closingBalance))}
               </div>
             </div>
           </div>
@@ -1587,8 +1587,8 @@ export default function DrilldownModal({
                       <td style={{ fontSize: '11px', color: '#64748b' }}>{r.mh}</td>
                       <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
                       <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 700 }} className={runBal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                        {fmtINR(runBal)}
+                      <td style={{ textAlign: 'right', fontWeight: 700 }} className="dd-bal-positive">
+                        {fmtINR(Math.abs(runBal))}
                       </td>
                     </tr>
                   );
@@ -2409,8 +2409,9 @@ export default function DrilldownModal({
       });
 
       const rows = Object.entries(groups).map(([name, v]) => {
-        const ob = v.obDr - v.obCr;
-        return { name, dr: v.dr, cr: v.cr, ob, sh: v.sh, cat: v.cat, bal: ob + v.dr - v.cr };
+        const isLiab = v.cat === 'Current Liabilities' || v.cat === 'Capital Funds' || (v.cat || '').toLowerCase().includes('liab') || (v.cat || '').toLowerCase().includes('capital');
+        const ob = isLiab ? (v.obCr - v.obDr) : (v.obDr - v.obCr);
+        return { name, dr: v.dr, cr: v.cr, ob, sh: v.sh, cat: v.cat, bal: isLiab ? (ob + v.cr - v.dr) : (ob + v.dr - v.cr) };
       });
 
       const filteredRows = applySort(
@@ -3196,13 +3197,14 @@ export default function DrilldownModal({
 
       const subHeadNames = Object.keys(subHeadGroups).sort();
       let accountRows = [];
+      const isLiab = category === 'Revenue Income' || category === 'Current Liabilities' || category === 'Capital Funds';
       subHeadNames.forEach((sh) => {
         const ledgers = subHeadGroups[sh];
         Object.keys(ledgers).sort().forEach((lg) => {
           const acc = ledgers[lg];
-          const ob = (acc.obDr || 0) - (acc.obCr || 0);
-          const bal = (category === 'Revenue Income' || category === 'Current Liabilities' || category === 'Capital Funds')
-            ? (acc.credit - acc.debit - ob)
+          const ob = isLiab ? ((acc.obCr || 0) - (acc.obDr || 0)) : ((acc.obDr || 0) - (acc.obCr || 0));
+          const bal = isLiab
+            ? (ob + acc.credit - acc.debit)
             : (ob + acc.debit - acc.credit);
           accountRows.push({ sh, lg, dr: acc.debit, cr: acc.credit, ob, bal, count: acc.count });
         });
@@ -3302,17 +3304,18 @@ export default function DrilldownModal({
       const rawTxns = data.filter((r) => r.cat === category && (r.sh === subHead || !subHead || subHead === 'General') && (r.lg === ledger || r.sh === ledger));
       const txns = applySort(rawTxns, 'd', true, ['dr', 'cr'], ['d']);
 
+      const isLiab = category === 'Revenue Income' || category === 'Current Liabilities' || category === 'Capital Funds';
       let obAmount = 0;
       const effOBTxn = getEffectiveOB ? getEffectiveOB() : [];
       effOBTxn.forEach((ob) => {
         if (ob.cat === category && (ob.sh === subHead || !subHead || subHead === 'General') && (ob.lg === ledger || ob.sh === ledger)) {
-          obAmount += (ob.obDr || 0) - (ob.obCr || 0);
+          obAmount += isLiab ? ((ob.obCr || 0) - (ob.obDr || 0)) : ((ob.obDr || 0) - (ob.obCr || 0));
         }
       });
 
       let totalDr = 0, totalCr = 0;
       rawTxns.forEach((r) => { totalDr += r.dr; totalCr += r.cr; });
-      const closingBalance = obAmount + totalDr - totalCr;
+      const closingBalance = isLiab ? (obAmount + totalCr - totalDr) : (obAmount + totalDr - totalCr);
       let runBal = obAmount;
 
       return (
@@ -3399,7 +3402,7 @@ export default function DrilldownModal({
                 </tr>
               )}
               {txns.map((r, i) => {
-                runBal += r.dr - r.cr;
+                runBal += isLiab ? (r.cr - r.dr) : (r.dr - r.cr);
                 return (
                   <tr key={i}>
                     <td>{formatDate(r.d)}</td>

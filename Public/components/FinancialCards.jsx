@@ -113,25 +113,81 @@ export default function FinancialCards({ kpis, onOpenDrilldown }) {
         title="Click for Net Worth Breakdown"
       >
         <div className="stmt-title">Net Worth</div>
-        <div className="stmt-components">
-          <div className="stmt-comp">
-            <div className="comp-label">Fixed Assets (Cap Exp)</div>
-            <div className={getValueClass(kpis.capExp)} title={fmtINR(kpis.capExp)}>
+        <div
+          className="stmt-comp-grid"
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            gap: '12px 16px',
+            marginBottom: '14px'
+          }}
+        >
+          {/* Top Left: Capital Fund (purple) */}
+          <div className="stmt-comp" style={{ textAlign: 'left' }}>
+            <div className="comp-label">Capital Fund</div>
+            <div
+              className="comp-val"
+              style={{
+                color: '#8b5cf6',
+                fontSize: '15px',
+                fontWeight: 700,
+                textDecorationColor: 'rgba(139, 92, 246, 0.4)'
+              }}
+              title={fmtINR(kpis.capFunds)}
+            >
+              {fmtINRShort(kpis.capFunds)}
+            </div>
+          </div>
+
+          {/* Top Right: Fixed Assets (green if pos, red if neg) */}
+          <div className="stmt-comp" style={{ textAlign: 'right' }}>
+            <div className="comp-label">Fixed Assets</div>
+            <div
+              className={`comp-val ${kpis.capExp >= 0 ? 'pos' : 'neg'}`}
+              style={{
+                color: kpis.capExp >= 0 ? '#059669' : '#dc2626',
+                fontSize: '15px',
+                fontWeight: 700,
+                textDecorationColor:
+                  kpis.capExp >= 0 ? 'rgba(5, 150, 105, 0.4)' : 'rgba(220, 38, 38, 0.4)'
+              }}
+              title={fmtINR(kpis.capExp)}
+            >
               {fmtINRShort(kpis.capExp)}
             </div>
           </div>
 
-          <div className="stmt-comp">
-            <div className="comp-label">Current Assets</div>
-            <div className={getValueClass(curAssetsVal)} title={fmtINR(curAssetsVal)}>
-              {fmtINRShort(curAssetsVal)}
+          {/* Bottom Left: Other Liabilities (green) */}
+          <div className="stmt-comp" style={{ textAlign: 'left' }}>
+            <div className="comp-label">Other Liabilities</div>
+            <div
+              className="comp-val pos"
+              style={{
+                color: '#059669',
+                fontSize: '15px',
+                fontWeight: 700,
+                textDecorationColor: 'rgba(5, 150, 105, 0.4)'
+              }}
+              title={fmtINR(kpis.curLiab)}
+            >
+              {fmtINRShort(kpis.curLiab)}
             </div>
           </div>
 
-          <div className="stmt-comp">
-            <div className="comp-label">Liabilities</div>
-            <div className={getValueClass(kpis.capFunds)} title={fmtINR(kpis.capFunds)}>
-              {fmtINRShort(kpis.capFunds)}
+          {/* Bottom Right: Current Assets (Current Assets + Closing Stock Value, green) */}
+          <div className="stmt-comp" style={{ textAlign: 'right' }}>
+            <div className="comp-label">Current Assets</div>
+            <div
+              className="comp-val pos"
+              style={{
+                color: '#059669',
+                fontSize: '15px',
+                fontWeight: 700,
+                textDecorationColor: 'rgba(5, 150, 105, 0.4)'
+              }}
+              title={fmtINR(curAssetsVal)}
+            >
+              {fmtINRShort(curAssetsVal)}
             </div>
           </div>
         </div>

@@ -251,28 +251,30 @@ function TallyDashboard() {
     const preMap = {};
     preDateTxns.forEach((r) => {
       const u = r.u || '';
+      const c = r.c || '';
       const cat = r.cat || '';
       const sh = r.sh || 'General';
       const lg = r.lg || 'General Ledger';
-      const key = `${u}|${cat}|${sh}|${lg}`;
-      if (!preMap[key]) preMap[key] = { dr: 0, cr: 0, u: r.u, cat: r.cat, mh: r.mh || 'Current Assets', sh, lg, as: r.as || '' };
+      const as = r.as || '';
+      const key = `${u}|${c}|${as}|${cat}|${sh}|${lg}`;
+      if (!preMap[key]) preMap[key] = { dr: 0, cr: 0, u: r.u, c: r.c, cat: r.cat, mh: r.mh || 'Current Assets', sh, lg, as: r.as || '' };
       preMap[key].dr += r.dr;
       preMap[key].cr += r.cr;
     });
 
     const obMap = {};
     effOB.forEach((ob, i) => {
-      const key = `${ob.u || ''}|${ob.cat || ''}|${ob.sh || 'General'}|${ob.lg || 'General Ledger'}`;
+      const key = `${ob.u || ''}|${ob.c || ''}|${ob.as || ''}|${ob.cat || ''}|${ob.sh || 'General'}|${ob.lg || 'General Ledger'}`;
       obMap[key] = i;
     });
 
     Object.values(preMap).forEach((pre) => {
-      const key = `${pre.u || ''}|${pre.cat || ''}|${pre.sh || 'General'}|${pre.lg || 'General Ledger'}`;
+      const key = `${pre.u || ''}|${pre.c || ''}|${pre.as || ''}|${pre.cat || ''}|${pre.sh || 'General'}|${pre.lg || 'General Ledger'}`;
       if (obMap[key] !== undefined) {
         effOB[obMap[key]].obDr += pre.dr;
         effOB[obMap[key]].obCr += pre.cr;
       } else {
-        effOB.push({ u: pre.u, as: pre.as, mh: pre.mh || 'Current Assets', sh: pre.sh || 'General', lg: pre.lg || 'General Ledger', obDr: pre.dr, obCr: pre.cr, cat: pre.cat });
+        effOB.push({ u: pre.u, c: pre.c, as: pre.as, mh: pre.mh || 'Current Assets', sh: pre.sh || 'General', lg: pre.lg || 'General Ledger', obDr: pre.dr, obCr: pre.cr, cat: pre.cat });
       }
     });
 

@@ -311,93 +311,117 @@ function extractCompanyName(item) {
 
 /** 
  * Parse Opening Balance:
- * - Debit  = POSITIVE (+) -> obDr > 0, obCr = 0, amount = +val
- * - Credit = NEGATIVE (-) -> obDr = 0, obCr > 0, amount = -val
+ * - Assets (Fixed Asset, Current Asset): Debit is Positive (+), Credit is Negative (-)
+ * - Liabilities (Capital Liability, Long-term Liability, Current Liability): Credit is Positive (+), Debit is Negative (-)
+ * - General rule: Debit is Debit (obDr), Credit is Credit (obCr)
  */
-function parseOpeningBalanceValue(obRaw, isDeemedPos = null) {
+function parseOpeningBalanceValue(obRaw, isDeemedPos = null, categoryOrHead = null) {
     if (obRaw === undefined || obRaw === null || obRaw === "") {
-        return { obDr: 0, obCr: 0, amount: 0, isDebit: true, balanceType: "Debit" };
+        return { obDr: 0, obCr: 0, amount: 0, isDebit: true, balanceType: "Debit", headType: "Other", isAsset: false, isLiability: false };
     }
 
-    const strVal = str(obRaw);
-    if (!strVal) {
-        return { obDr: 0, obCr: 0, amount: 0, isDebit: true, balanceType: "Debit" };
+    let obDr = 0;
+    let obCr = 0;
+
+    // Handle object inputs with explicit Dr/Cr or debit/credit properties
+    if (typeof obRaw === "object" && obRaw !== null && obRaw["#text"] === undefined) {
+        if (obRaw.obDr !== undefined || obRaw.obCr !== undefined) {
+            obDr = parseAmount(obRaw.obDr || 0);
+            obCr = parseAmount(obRaw.obCr || 0);
+        } else if (obRaw.dr !== undefined || obRaw.cr !== undefined) {
+            obDr = parseAmount(obRaw.dr || 0);
+            obCr = parseAmount(obRaw.cr || 0);
+        } else if (obRaw.debit !== undefined || obRaw.credit !== undefined) {
+            obDr = parseAmount(obRaw.debit || 0);
+            obCr = parseAmount(obRaw.credit || 0);
+        }
     }
 
-    const cleanNum = parseAmount(strVal);
-    if (cleanNum === 0) {
-        return { obDr: 0, obCr: 0, amount: 0, isDebit: true, balanceType: "Debit" };
+    if (obDr === 0 && obCr === 0) {
+        const strVal = str(obRaw);
+        if (!strVal) {
+            return { obDr: 0, obCr: 0, amount: 0, isDebit: true, balanceType: "Debit", headType: "Other", isAsset: false, isLiability: false };
+        }
+
+        const cleanNum = parseAmount(strVal);
+        if (cleanNum === 0) {
+            return { obDr: 0, obCr: 0, amount: 0, isDebit: true, balanceType: "Debit", headType: "Other", isAsset: false, isLiability: false };
+        }
+
+        const lower = strVal.toLowerCase();
+        const val = Math.abs(cleanNum);
+        const deemedStr = str(isDeemedPos).toLowerCase().trim();
+        const hasNegative = cleanNum < 0 || strVal.includes("-");
+
+        const hasExplicitDr = lower.includes("dr");
+        const hasExplicitCr = lower.includes("cr");
+
+        // 1. Explicit text labels: "Dr" is Debit, "Cr" is Credit
+        if (hasExplicitDr && !hasExplicitCr) {
+            obDr = val;             // Debit is Debit
+            obCr = 0;
+        } else if (hasExplicitCr && !hasExplicitDr) {
+            obDr = 0;
+            obCr = val;             // Credit is Credit
+        } else if (deemedStr === "yes" || deemedStr === "1" || deemedStr === "true") {
+            // 2. Explicit deemed positive / negative flag: Yes is Debit, No is Credit
+            obDr = val;             // Debit is Debit
+            obCr = 0;
+        } else if (deemedStr === "no" || deemedStr === "0" || deemedStr === "false") {
+            obDr = 0;
+            obCr = val;             // Credit is Credit
+        } else if (hasNegative) {
+            // 3. Tally raw XML numeric format:
+            // Tally XML exports Debit as negative (e.g. -11299) and Credit as positive (e.g. 73277)
+            obDr = val;             // Debit is Debit
+            obCr = 0;
+        } else {
+            obDr = 0;
+            obCr = val;             // Credit is Credit
+        }
     }
 
-    const lower = strVal.toLowerCase();
-    const val = Math.abs(cleanNum);
-    const deemedStr = str(isDeemedPos).toLowerCase();
-    const hasNegative = cleanNum < 0 || strVal.includes("-");
+    const isDebit = obDr >= obCr;
+    const balanceType = isDebit ? "Debit" : "Credit";
 
-    const isExplicitDr = lower.includes("dr") || deemedStr === "yes" || deemedStr === "1" || deemedStr === "true";
-    const isExplicitCr = lower.includes("cr") || deemedStr === "no" || deemedStr === "0" || deemedStr === "false";
+    // Determine Asset vs Liability classification for Opening Balance
+    const hStr = str(categoryOrHead).toLowerCase();
+    const isLiability = hStr.includes("liability") || hStr.includes("liabilities") ||
+                        hStr.includes("capital") || hStr.includes("loan") ||
+                        hStr === "capital funds" || hStr === "current liabilities" ||
+                        hStr === "long-term liabilities" || hStr === "long term liabilities";
+    const isAsset = !isLiability && (
+        hStr.includes("asset") || hStr.includes("debtor") ||
+        hStr.includes("bank") || hStr.includes("cash") ||
+        hStr.includes("stock") || hStr === "current assets" ||
+        hStr === "capital expenditure" || hStr === "fixed assets" ||
+        hStr === "fixed asset"
+    );
 
-    // Rule A: Negative Debit -> Flips to Credit
-    if (isExplicitDr && hasNegative) {
-        return {
-            obDr: 0,
-            obCr: val,             // Credit
-            amount: -val,          // Credit is NEGATIVE (-)
-            isDebit: false,
-            balanceType: "Credit"
-        };
-    }
-
-    // Rule B: Negative Credit -> Flips to Debit
-    if (isExplicitCr && hasNegative) {
-        return {
-            obDr: val,             // Debit
-            obCr: 0,
-            amount: val,           // Debit is POSITIVE (+)
-            isDebit: true,
-            balanceType: "Debit"
-        };
-    }
-
-    // Normal Debit (Positive)
-    if (isExplicitDr) {
-        return {
-            obDr: val,
-            obCr: 0,
-            amount: val,
-            isDebit: true,
-            balanceType: "Debit"
-        };
-    }
-
-    // Normal Credit (Positive)
-    if (isExplicitCr) {
-        return {
-            obDr: 0,
-            obCr: val,
-            amount: -val,
-            isDebit: false,
-            balanceType: "Credit"
-        };
-    }
-
-    // Unlabeled number: Negative is Credit, Positive is Debit
-    if (hasNegative) {
-        return {
-            obDr: 0,
-            obCr: val,
-            amount: -val,
-            isDebit: false,
-            balanceType: "Credit"
-        };
+    // Opening balance signed amount logic:
+    // Assets (Fixed Asset, Current Asset): Debit is positive (+), Credit is negative (-)
+    // Liabilities (Capital Liability, Long-term Liability, Current Liability): Credit is positive (+), Debit is negative (-)
+    let signedAmount = obDr - obCr;
+    let headType = "Other";
+    if (isLiability) {
+        signedAmount = obCr - obDr; // Credit is positive (+), Debit is negative (-)
+        headType = "Liability";
+    } else if (isAsset) {
+        signedAmount = obDr - obCr; // Debit is positive (+), Credit is negative (-)
+        headType = "Asset";
+    } else {
+        signedAmount = isDebit ? obDr : -obCr;
     }
 
     return {
-        obDr: val,
-        obCr: 0,
-        amount: val,
-        isDebit: true,
-        balanceType: "Debit"
+        obDr,
+        obCr,
+        amount: signedAmount,
+        isDebit,
+        balanceType,
+        headType,
+        isAsset,
+        isLiability
     };
 }
 
@@ -624,12 +648,16 @@ async function fetchFromTally(triggerSource = "periodic") {
                 const mGroup = extractMainGroup(item, "");
                 const lGroup = extractLedgerGroup(item, "General");
                 const lName = extractLedgerName(item) || lGroup || "General Ledger";
-                const obRaw = item.OPENINGBALANCE !== undefined ? item.OPENINGBALANCE : item.AMOUNT;
+                const obRaw = item.OPENINGBALANCE !== undefined ? item.OPENINGBALANCE : (item.AMOUNT !== undefined ? item.AMOUNT : (item.OPENINGBAL !== undefined ? item.OPENINGBAL : (item.OPBALANCE !== undefined ? item.OPBALANCE : (item.OPENING !== undefined ? item.OPENING : item.OB))));
 
-                const { obDr, obCr, amount, isDebit, balanceType } = parseOpeningBalanceValue(obRaw, str(item.ISDEEMEDPOSITIVE || item["@_ISDEEMEDPOSITIVE"]));
+                const cat = classifyMainHead(mGroup, lGroup, lName);
+                const { obDr, obCr, amount, isDebit, balanceType, headType, isAsset, isLiability } = parseOpeningBalanceValue(
+                    obRaw,
+                    str(item.ISDEEMEDPOSITIVE || item["@_ISDEEMEDPOSITIVE"]),
+                    cat || mGroup || lGroup
+                );
                 if (obDr > 0 || obCr > 0) {
-                    const cat = classifyMainHead(mGroup, lGroup, lName);
-                    const obKey = `${uName}::${cat}::${lGroup}::${lName}`;
+                    const obKey = `${uName}::${cName}::${aSubType}::${cat}::${lGroup}::${lName}`;
                     openingBalancesMap.set(obKey, {
                         u: uName,
                         c: cName,
@@ -642,9 +670,12 @@ async function fetchFromTally(triggerSource = "periodic") {
                         l: aLoc,
                         obDr: obDr,
                         obCr: obCr,
-                        amount: amount,              // Positive for Debit (+), Negative for Credit (-)
+                        amount: amount,              // Assets: Debit (+), Credit (-); Liabilities: Credit (+), Debit (-)
                         isDebit: isDebit,
-                        balanceType: balanceType     // "Debit" or "Credit"
+                        balanceType: balanceType,    // "Debit" or "Credit"
+                        headType: headType,          // "Asset" or "Liability"
+                        isAsset: isAsset,
+                        isLiability: isLiability
                     });
                     if (uName && uName.toUpperCase() !== "CITY POLICE SERVICE STATION") {
                         units.add(uName);
@@ -652,7 +683,30 @@ async function fetchFromTally(triggerSource = "periodic") {
                     const lgLower = lName.toLowerCase();
                     const shLower = lGroup.trim().toLowerCase();
                     const isExpenseOrLiab = cat === "Revenue Expenditure" || cat === "District Expenditure" || cat === "Current Liabilities" || cat === "Capital Funds" || lgLower.includes("charge") || lgLower.includes("fee") || lgLower.includes("expense") || lgLower.includes("interest") || lgLower.includes("bill") || lgLower.includes("fund");
-                    if (!isExpenseOrLiab && (shLower === "bank accounts" || shLower === "bank account" || shLower.includes("bank account") || shLower.includes("bank accounts") || shLower.includes("bank od") || shLower.includes("bank occ"))) {
+                    if (!isExpenseOrLiab && (
+                        shLower === "bank accounts" ||
+                        shLower === "bank account" ||
+                        shLower.includes("bank account") ||
+                        shLower.includes("bank accounts") ||
+                        shLower.includes("bank od") ||
+                        shLower.includes("bank occ") ||
+                        shLower.includes("bank") ||
+                        shLower.includes("bnak") ||
+                        lgLower.includes("bank") ||
+                        lgLower.includes("bnak") ||
+                        lgLower.startsWith("sbi ") ||
+                        lgLower.startsWith("hdfc ") ||
+                        lgLower.startsWith("icici ") ||
+                        lgLower.startsWith("axis ") ||
+                        lgLower.startsWith("canara ") ||
+                        lgLower.startsWith("pnb ") ||
+                        lgLower.startsWith("bob ") ||
+                        lgLower.startsWith("kotak ") ||
+                        lgLower.startsWith("union bank") ||
+                        lgLower.includes(" a/c") ||
+                        lgLower.includes(" ac ") ||
+                        lgLower.endsWith(" a/c")
+                    )) {
                         bankLedgers.add(lName);
                     }
                     if (!isExpenseOrLiab && (shLower === "cash in hand" || shLower === "cash-in-hand" || shLower === "cash" || shLower.includes("cash in hand") || shLower.includes("cash-in-hand"))) {
@@ -883,7 +937,30 @@ async function fetchFromTally(triggerSource = "periodic") {
                         cr = cleanAmt;
                     }
                     const isExpenseOrLiab = cat === "Revenue Expenditure" || cat === "District Expenditure" || cat === "Indirect Expenses" || cat === "Operational Expenses" || cat === "Current Liabilities" || cat === "Capital Funds" || lgLower.includes("charge") || lgLower.includes("fee") || lgLower.includes("expense") || lgLower.includes("interest") || lgLower.includes("bill") || lgLower.includes("fund");
-                    if (!isExpenseOrLiab && (shLower === "bank accounts" || shLower === "bank account" || shLower.includes("bank account") || shLower.includes("bank accounts") || shLower.includes("bank od") || shLower.includes("bank occ"))) {
+                    if (!isExpenseOrLiab && (
+                        shLower === "bank accounts" ||
+                        shLower === "bank account" ||
+                        shLower.includes("bank account") ||
+                        shLower.includes("bank accounts") ||
+                        shLower.includes("bank od") ||
+                        shLower.includes("bank occ") ||
+                        shLower.includes("bank") ||
+                        shLower.includes("bnak") ||
+                        lgLower.includes("bank") ||
+                        lgLower.includes("bnak") ||
+                        lgLower.startsWith("sbi ") ||
+                        lgLower.startsWith("hdfc ") ||
+                        lgLower.startsWith("icici ") ||
+                        lgLower.startsWith("axis ") ||
+                        lgLower.startsWith("canara ") ||
+                        lgLower.startsWith("pnb ") ||
+                        lgLower.startsWith("bob ") ||
+                        lgLower.startsWith("kotak ") ||
+                        lgLower.startsWith("union bank") ||
+                        lgLower.includes(" a/c") ||
+                        lgLower.includes(" ac ") ||
+                        lgLower.endsWith(" a/c")
+                    )) {
                         bankLedgers.add(ledgerName);
                     }
                     if (!isExpenseOrLiab && (shLower === "cash in hand" || shLower === "cash-in-hand" || shLower === "cash" || shLower.includes("cash in hand") || shLower.includes("cash-in-hand"))) {
@@ -902,12 +979,13 @@ async function fetchFromTally(triggerSource = "periodic") {
 
                     // Fallback OB extraction from daybook if dedicated OB collection was empty
                     if (openingBalancesMap.size === 0 && (isOpeningVoucher || entry.OPENINGBALANCE !== undefined)) {
-                        const { obDr: parsedObDr, obCr: parsedObCr, amount: parsedAmount, isDebit: parsedIsDebit, balanceType: parsedBalType } = parseOpeningBalanceValue(
+                        const { obDr: parsedObDr, obCr: parsedObCr, amount: parsedAmount, isDebit: parsedIsDebit, balanceType: parsedBalType, headType: parsedHeadType, isAsset: parsedIsAsset, isLiability: parsedIsLiab } = parseOpeningBalanceValue(
                             entry.OPENINGBALANCE || (isOpeningVoucher ? (dr > 0 ? dr : -cr) : 0),
-                            isDeemedPositive
+                            isDeemedPositive,
+                            cat || mainGroup || ledgerGroup
                         );
                         if (parsedObDr > 0 || parsedObCr > 0) {
-                            const obKey = `${unitName}::${cat}::${ledgerGroup}::${ledgerName}`;
+                            const obKey = `${unitName}::${companyName}::${assetSubType}::${cat}::${ledgerGroup}::${ledgerName}`;
                             openingBalancesMap.set(obKey, {
                                 u: unitName,
                                 c: companyName,
@@ -918,9 +996,12 @@ async function fetchFromTally(triggerSource = "periodic") {
                                 as: assetSubType,
                                 obDr: parsedObDr,
                                 obCr: parsedObCr,
-                                amount: parsedAmount,        // Positive for Debit (+), Negative for Credit (-)
+                                amount: parsedAmount,        // Assets: Debit (+), Credit (-); Liabilities: Credit (+), Debit (-)
                                 isDebit: parsedIsDebit,
-                                balanceType: parsedBalType   // "Debit" or "Credit"
+                                balanceType: parsedBalType,  // "Debit" or "Credit"
+                                headType: parsedHeadType,    // "Asset" or "Liability"
+                                isAsset: parsedIsAsset,
+                                isLiability: parsedIsLiab
                             });
                         }
                     }
@@ -1029,7 +1110,7 @@ function cleanXmlEntities(s) {
         .replace(/&amp;#\d+;?/gi, "")
         .replace(/&#\d+;?/gi, "")
         .replace(/[\x00-\x1F\x7F]/g, "")
-        .replace(/^[,\s•\-]+|[,\s•\-]+$/g, "")
+        .replace(/^[,\s•]+|[,\s•]+$/g, "")
         .trim();
 }
 
