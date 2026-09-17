@@ -626,21 +626,9 @@ async function fetchFromTally(triggerSource = "periodic") {
                 const lName = extractLedgerName(item) || lGroup || "General Ledger";
                 const obRaw = item.OPENINGBALANCE !== undefined ? item.OPENINGBALANCE : item.AMOUNT;
 
-                const cat = classifyMainHead(mGroup, lGroup, lName);
-                let { obDr, obCr, amount, isDebit, balanceType } = parseOpeningBalanceValue(obRaw, str(item.ISDEEMEDPOSITIVE || item["@_ISDEEMEDPOSITIVE"]));
-                const lgLowerOB = lName.toLowerCase();
-                const shLowerOB = lGroup.trim().toLowerCase();
-                const mLowerOB = mGroup.trim().toLowerCase();
-                if (lgLowerOB.includes("program payout") || lgLowerOB.includes("programme payout") || shLowerOB.includes("program payout") || shLowerOB.includes("programme payout") || lgLowerOB === "payout" || shLowerOB === "payout") {
-                    if (obDr > 0) {
-                        obCr = obDr;
-                        obDr = 0;
-                        amount = -obCr;
-                        isDebit = false;
-                        balanceType = "Credit";
-                    }
-                }
+                const { obDr, obCr, amount, isDebit, balanceType } = parseOpeningBalanceValue(obRaw, str(item.ISDEEMEDPOSITIVE || item["@_ISDEEMEDPOSITIVE"]));
                 if (obDr > 0 || obCr > 0) {
+                    const cat = classifyMainHead(mGroup, lGroup, lName);
                     const obKey = `${uName}::${cat}::${lGroup}::${lName}`;
                     openingBalancesMap.set(obKey, {
                         u: uName,
@@ -844,12 +832,6 @@ async function fetchFromTally(triggerSource = "periodic") {
                     const rawAmtStr = str(rawAmtVal);
 
                     const cat = classifyMainHead(mainGroup, ledgerGroup, ledgerName);
-                    const lgLower = ledgerName.toLowerCase();
-                    const shLower = ledgerGroup.trim().toLowerCase();
-                    const mLower = mainGroup.trim().toLowerCase();
-                    const vchLower = vchType.trim().toLowerCase();
-
-                    const isProgramPayout = lgLower.includes("program payout") || lgLower.includes("programme payout") || shLower.includes("program payout") || shLower.includes("programme payout") || lgLower === "payout" || shLower === "payout";
 
                     let dr = 0, cr = 0;
                     const deemedLower = isDeemedPositive.toLowerCase();
@@ -859,31 +841,36 @@ async function fetchFromTally(triggerSource = "periodic") {
                     const isExplicitDr = deemedLower === "yes" || deemedLower === "1" || deemedLower === "true" || rawAmtLower.includes("dr") || entry.DEBIT !== undefined || entry.DR !== undefined || entry.DGPDEBIT !== undefined;
                     const isExplicitCr = deemedLower === "no" || deemedLower === "0" || deemedLower === "false" || rawAmtLower.includes("cr") || entry.CREDIT !== undefined || entry.CR !== undefined || entry.DGPCREDIT !== undefined;
 
-                    if (isProgramPayout && isExplicitDr) {
-                        // For Program Payout, debit amount is shown in CREDIT
-                        cr = cleanAmtNum;
-                        dr = 0;
-                    } else if (isExplicitDr && hasNegative) {
-                        // Negative Debit -> Flips to Credit
-                        cr = cleanAmtNum;
-                    } else if (isExplicitCr && hasNegative) {
-                        // Negative Credit -> Flips to Debit
-                        dr = cleanAmtNum;
-                    } else if (isExplicitDr) {
-                        // Normal Positive Debit
-                        dr = cleanAmtNum;
-                    } else if (isExplicitCr) {
-                        // Normal Positive Credit
-                        cr = cleanAmtNum;
-                    } else {
-                        // Unlabeled: Negative is Credit, Positive is Debit
-                        if (hasNegative) {
-                            cr = cleanAmtNum;
+                    if (cat === "Revenue Expenditure" || cat === "District Expenditure") {
+                        // Standard Expenditure in Tally XML has ISDEEMEDPOSITIVE=Yes or negative amount -> DEBIT
+                        if (isExplicitCr || (!isExplicitDr && !hasNegative)) {
+                            cr = cleanAmtNum; // Expense Reversal / Recovery
                         } else {
+                            dr = cleanAmtNum; // Standard Expenditure
+                        }
+                    } else if (cat === "Revenue Income") {
+                        // Standard Income in Tally XML belongs in CREDIT
+                        if (isExplicitDr && hasNegative) {
+                            // Negative Debit in Tally XML -> Standard Income Credit
+                            cr = cleanAmtNum;
+                        } else if (isExplicitDr && !hasNegative) {
+                            // Positive Debit -> Income Reduction / Debit
                             dr = cleanAmtNum;
+                        } else {
+                            // Standard Income Credit
+                            cr = cleanAmtNum;
+                        }
+                    } else {
+                        // General Accounts (Current Assets, Liabilities, Capital Funds, Cash/Bank):
+                        if (isExplicitDr || (!isExplicitCr && hasNegative)) {
+                            dr = cleanAmtNum;
+                        } else {
+                            cr = cleanAmtNum;
                         }
                     }
 
+                    const lgLower = ledgerName.toLowerCase();
+                    const shLower = ledgerGroup.trim().toLowerCase();
                     const isExpenseOrLiab = cat === "Revenue Expenditure" || cat === "District Expenditure" || cat === "Current Liabilities" || cat === "Capital Funds" || lgLower.includes("charge") || lgLower.includes("fee") || lgLower.includes("expense") || lgLower.includes("interest") || lgLower.includes("bill") || lgLower.includes("fund");
                     if (!isExpenseOrLiab && (shLower === "bank accounts" || shLower === "bank account" || shLower.includes("bank account") || shLower.includes("bank accounts") || shLower.includes("bank od") || shLower.includes("bank occ"))) {
                         bankLedgers.add(ledgerName);
@@ -1135,20 +1122,20 @@ function classifyMainHead(mh, sh, lg) {
     const m = (mh || "").toLowerCase().replace(/[\r\n]/g, "").trim();
     const s = (sh || "").toLowerCase().replace(/[\r\n]/g, "").trim();
     const l = (lg || "").toLowerCase().replace(/[\r\n]/g, "").trim();
-    const all = `${m} ${s} ${l}`;
-    const comb = all; // alias — every comb.includes(...) check uses the same combined lowercase string
+    const comb = `${m} ${s}`;
 
-    // 1. Check for District Expenditure (main head / sub head / group / ledger contains district exp)
+    // 1. Check for District Expenditure (sub head / group / ledger contains district exp)
     if (
-        all.includes("district expenditure") || all.includes("dist expenditure") || all.includes("dist. expenditure") ||
-        all.includes("district expenses") || all.includes("dist expenses") || all.includes("dist. expenses") ||
-        all.includes("district exp") || all.includes("dist exp") || all.includes("dist. exp") ||
-        all.includes("district expense") || all.includes("district level") || all.includes("dist level")
+        s.includes("district") || s.includes("dist exp") || s.includes("dist. exp") ||
+        comb.includes("district expenditure") || comb.includes("dist expenditure") ||
+        comb.includes("district expenses") || comb.includes("dist expenses") ||
+        comb.includes("district exp") || comb.includes("dist exp") ||
+        comb.includes("district expense") || comb.includes("district level")
     ) {
         return "District Expenditure";
     }
 
-    // 2. Revenue Incomes, Direct Incomes, Indirect Incomes, Sales Accounts, Program Payouts -> Revenue Income
+    // 2. Revenue Incomes, Direct Incomes, Indirect Incomes, Sales Accounts -> Revenue Income
     if (
         m.includes("revenue income") || m.includes("revenue incomes") ||
         m.includes("direct income") || m.includes("direct incomes") ||
@@ -1161,7 +1148,6 @@ function classifyMainHead(mh, sh, lg) {
         comb.includes("sales account") || comb.includes("sales accounts") ||
         comb.includes("sale account") || comb.includes("sale accounts") ||
         comb.includes("revenue receipt") || comb.includes("revenue receipts") ||
-        comb.includes("program payout") || comb.includes("programme payout") || l.includes("program payout") || l.includes("programme payout") || comb.includes("payout") || l.includes("payout") ||
         m === "sales" || m === "sale" || s === "sales" || l.includes("sales income")
     ) {
         return "Revenue Income";
@@ -1276,229 +1262,6 @@ app.get("/api/status", async (req, res) => {
         tallyCompany: tallyCompany,
         message: isLive ? "Root Tally Online" : "Root Tally Offline (Tally Prime shut down)"
     });
-});
-
-// ── DIAGNOSTIC: inspect distinct cat/mh/sh values in live data ──────────────
-// Visit http://localhost:3000/api/debug-cats in your browser to see what
-// categories and group names are actually being assigned to each row.
-// Helps identify why distExp = 0 (district keywords not matching group names).
-// REMOVE this endpoint once the classification is confirmed correct.
-app.get("/api/debug-cats", (req, res) => {
-    if (!cachedData) return res.json({ error: "No cached data yet" });
-    const rows = cachedData.rows || [];
-
-    // Distinct category counts
-    const catCounts = {};
-    // All unique mh/sh combos for rows classified as "Current Assets" (likely mis-classified district entries)
-    const distLike = [];
-    // All unique mh/sh/lg for "District Expenditure" cat
-    const distRows = [];
-
-    rows.forEach((r) => {
-        const cat = r.cat || "(none)";
-        catCounts[cat] = (catCounts[cat] || 0) + 1;
-
-        if (cat === "District Expenditure") {
-            distRows.push({ mh: r.mh, sh: r.sh, lg: r.lg });
-        }
-
-        // Flag rows whose mh/sh/lg text looks like district but weren't tagged as such
-        const allText = `${(r.mh||"").toLowerCase()} ${(r.sh||"").toLowerCase()} ${(r.lg||"").toLowerCase()}`;
-        if ((allText.includes("district") || allText.includes("dist")) && cat !== "District Expenditure") {
-            distLike.push({ cat, mh: r.mh, sh: r.sh, lg: r.lg });
-        }
-    });
-
-    // Also show top-20 distinct mh values to reveal how group names look
-    const mhSet = {};
-    rows.forEach((r) => { if (r.mh) mhSet[r.mh] = (mhSet[r.mh] || 0) + 1; });
-    const topMH = Object.entries(mhSet).sort((a, b) => b[1] - a[1]).slice(0, 30);
-
-    res.json({ catCounts, distRows: distRows.slice(0, 30), distLike: distLike.slice(0, 30), topMH });
-});
-
-// ── EXACT REVENUE INCOME FROM TALLY (group-hierarchy aware) ──────────────────
-// Fetches every ledger's closing balance + PARENT from Tally, resolves the full
-// group tree, and returns exact category totals using Tally's own group names.
-// No keyword matching — uses PARENT hierarchy exactly as Tally stores it.
-// Visit: GET /api/tally-group-totals
-app.get("/api/tally-group-totals", async (req, res) => {
-    try {
-        const xmlPath = path.join(__dirname, "xml", "dgpgroupsummary.xml");
-        if (!fs.existsSync(xmlPath)) {
-            return res.status(500).json({ error: "dgpgroupsummary.xml not found in xml/ folder" });
-        }
-        const xmlBody = fs.readFileSync(xmlPath, "utf8");
-
-        let tallyRes;
-        try {
-            const httpRes = await fetch(TALLY_URL, {
-                method: "POST",
-                headers: { "Content-Type": "text/xml" },
-                body: xmlBody
-            });
-            const text = await httpRes.text();
-            tallyRes = parser.parse(text);
-        } catch (err) {
-            return res.status(503).json({ error: "Cannot reach Tally: " + err.message });
-        }
-
-        // ── Extract ledger list ──────────────────────────────────────────────
-        const coll = tallyRes?.ENVELOPE?.BODY?.DATA?.COLLECTION;
-        if (!coll) return res.status(500).json({ error: "Unexpected Tally response structure", raw: tallyRes });
-
-        let ledgerItems = coll.LEDGER || coll["LEDGER.LIST"] || [];
-        if (!Array.isArray(ledgerItems)) ledgerItems = [ledgerItems].filter(Boolean);
-
-        // ── Tally's authoritative root-group → dashboard category map ────────
-        // These are the standard Tally Prime root groups. Extend if your TDL
-        // defines custom root groups (e.g. "District Expenditure").
-        const ROOT_TO_CAT = {
-            // Revenue Income
-            "sales accounts":         "Revenue Income",
-            "direct incomes":         "Revenue Income",
-            "indirect incomes":       "Revenue Income",
-            "revenue incomes":        "Revenue Income",
-            "revenue income":         "Revenue Income",
-            // Revenue Expenditure
-            "purchase accounts":      "Revenue Expenditure",
-            "direct expenses":        "Revenue Expenditure",
-            "indirect expenses":      "Revenue Expenditure",
-            "revenue expenditure":    "Revenue Expenditure",
-            "revenue expenditures":   "Revenue Expenditure",
-            // District Expenditure (custom DGP root groups)
-            "district expenditure":   "District Expenditure",
-            "dist expenditure":       "District Expenditure",
-            "district expenses":      "District Expenditure",
-            "district exp":           "District Expenditure",
-            // Capital Expenditure / Fixed Assets
-            "fixed assets":           "Capital Expenditure",
-            "capital expenditure":    "Capital Expenditure",
-            "investments":            "Capital Expenditure",
-            // Current Assets
-            "current assets":         "Current Assets",
-            "cash-in-hand":           "Current Assets",
-            "bank accounts":          "Current Assets",
-            "sundry debtors":         "Current Assets",
-            "loans & advances (asset)": "Current Assets",
-            "stock-in-hand":          "Current Assets",
-            // Capital Funds / Liabilities
-            "capital account":        "Capital Funds",
-            "reserves & surplus":     "Capital Funds",
-            "corpus fund":            "Capital Funds",
-            // Current Liabilities
-            "current liabilities":    "Current Liabilities",
-            "sundry creditors":       "Current Liabilities",
-            "duties & taxes":         "Current Liabilities",
-            "provisions":             "Current Liabilities",
-            "loans (liability)":      "Current Liabilities",
-        };
-
-        // ── Build parent lookup: ledgerName/groupName → PARENT ───────────────
-        // Tally returns PARENT for each ledger — we walk up until we hit a root.
-        const parentOf = {}; // name.lower → parent.lower
-        const ledgerData = []; // { name, parent, closingBal, isDeemedPos }
-
-        ledgerItems.forEach((item) => {
-            if (!item) return;
-            const name   = str(item.NAME   || item["@_NAME"]   || "").trim();
-            const parent = str(item.PARENT || item["@_PARENT"] || "").trim();
-            const closingRaw  = item.CLOSINGBALANCE  || item.BALANCE  || item.CLOSINGBAL || "";
-            const openingRaw  = item.OPENINGBALANCE  || item.OPBAL    || "";
-            const isDeemedPos = str(item.ISDEEMEDPOSITIVE || item["@_ISDEEMEDPOSITIVE"] || "");
-
-            if (!name) return;
-            parentOf[name.toLowerCase()] = parent.toLowerCase();
-
-            // Parse balance: Tally returns signed strings like "-50000 Cr" or "25000 Dr"
-            const parseBal = (raw) => {
-                const s = str(raw).trim();
-                if (!s) return 0;
-                const m = s.replace(/,/g, "").match(/-?\d+(\.\d+)?/);
-                if (!m) return 0;
-                let num = parseFloat(m[0]);
-                if (/\bcr\b/i.test(s)) num = -Math.abs(num);   // Credit = negative in Tally double-entry
-                else if (/\bdr\b/i.test(s)) num = Math.abs(num); // Debit = positive
-                return num;
-            };
-
-            const closingBal = parseBal(closingRaw);
-            const openingBal = parseBal(openingRaw);
-
-            ledgerData.push({ name, nameLower: name.toLowerCase(), parent: parent.toLowerCase(), closingBal, openingBal, isDeemedPos });
-        });
-
-        // ── Resolve root group for a ledger by walking PARENT chain ──────────
-        const resolveRoot = (startLower, depth = 0) => {
-            if (depth > 15) return startLower; // Prevent infinite loops
-            const p = parentOf[startLower];
-            if (!p || p === startLower || p === "") return startLower;
-            return resolveRoot(p, depth + 1);
-        };
-
-        // ── Accumulate exact totals ──────────────────────────────────────────
-        const totals = {
-            "Revenue Income":       { cr: 0, dr: 0, ledgers: [] },
-            "Revenue Expenditure":  { cr: 0, dr: 0, ledgers: [] },
-            "District Expenditure": { cr: 0, dr: 0, ledgers: [] },
-            "Capital Expenditure":  { cr: 0, dr: 0, ledgers: [] },
-            "Current Assets":       { cr: 0, dr: 0, ledgers: [] },
-            "Capital Funds":        { cr: 0, dr: 0, ledgers: [] },
-            "Current Liabilities":  { cr: 0, dr: 0, ledgers: [] },
-            "_unclassified":        { cr: 0, dr: 0, ledgers: [] },
-        };
-
-        // Also surface all distinct root groups for debugging
-        const rootGroups = {};
-
-        ledgerData.forEach((ld) => {
-            const root = resolveRoot(ld.nameLower);
-            rootGroups[root] = (rootGroups[root] || 0) + 1;
-
-            const cat = ROOT_TO_CAT[root] || ROOT_TO_CAT[ld.parent] || "_unclassified";
-            const bucket = totals[cat] || totals["_unclassified"];
-
-            // closingBal: negative = Credit balance, positive = Debit balance (Tally convention)
-            const bal = ld.closingBal;
-            if (bal < 0) {
-                bucket.cr += Math.abs(bal);
-            } else {
-                bucket.dr += bal;
-            }
-
-            bucket.ledgers.push({
-                name:   ld.name,
-                parent: ld.parent,
-                root,
-                cat,
-                closingBal: ld.closingBal,
-                openingBal: ld.openingBal,
-            });
-        });
-
-        // Net amounts (sign-convention: Income = cr-dr, Expense = dr-cr)
-        const summary = {};
-        for (const [cat, bkt] of Object.entries(totals)) {
-            const isIncomeCat = cat === "Revenue Income" || cat === "Capital Funds" || cat === "Current Liabilities";
-            summary[cat] = {
-                net: isIncomeCat ? (bkt.cr - bkt.dr) : (bkt.dr - bkt.cr),
-                cr: bkt.cr,
-                dr: bkt.dr,
-                count: bkt.ledgers.length,
-            };
-        }
-
-        return res.json({
-            summary,
-            rootGroups: Object.entries(rootGroups).sort((a, b) => b[1] - a[1]),
-            ledgerCount: ledgerData.length,
-            detail: totals, // Full ledger list per category — useful for debugging
-        });
-
-    } catch (err) {
-        console.error("tally-group-totals error:", err);
-        return res.status(500).json({ error: err.message });
-    }
 });
 
 // Full data — fetched by dashboard when modTime changes (protected & filtered)
