@@ -9,7 +9,7 @@ export default function FinancialCards({ kpis, onOpenDrilldown }) {
   const profitBeforePct = totalIncome ? ((netProfitBefore / totalIncome) * 100).toFixed(1) + '%' : '—';
   const profitWithPct = totalIncome ? ((netProfitWith / totalIncome) * 100).toFixed(1) + '%' : '—';
   const curAssetsVal = kpis.curAssetsWithStock !== undefined ? kpis.curAssetsWithStock : ((kpis.curAssets || 0) + (kpis.closingStockVal || 0));
-  const nwPctBase = kpis.capExp + Math.abs(curAssetsVal) + kpis.capFunds;
+  const nwPctBase = kpis.capExp + Math.abs(curAssetsVal) + Math.abs(kpis.curLiab || 0) + (kpis.capFunds || 0);
   const nwPct = nwPctBase ? ((kpis.netWorth / nwPctBase) * 100).toFixed(1) + '%' : '—';
   const wcPctBase = Math.abs(curAssetsVal) + Math.abs(kpis.curLiab);
   const wcPct = Math.abs(wcPctBase)

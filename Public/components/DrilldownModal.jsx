@@ -354,14 +354,29 @@ export default function DrilldownModal({
       const dExp = k.distExp || 0;
       const npBefore = revInc + csVal - opVal - rExp;
       const npWith = revInc + csVal - opVal - rExp - dExp;
+      const curAssetsBase = k.curAssetsBase !== undefined ? k.curAssetsBase : (k.curAssets - (k.closingStockVal || 0));
+      const curAssets = curAssetsBase + csVal;
+      const curLiab = k.curLiab || 0;
+      const capExp = k.capExp || 0;
+      const capFunds = k.capFunds || 0;
+      const netWorth = capExp + curAssetsBase + csVal - curLiab;
+      const workingCapital = curAssetsBase + csVal - curLiab;
 
       return {
         ...k,
+        curAssetsBase,
+        curAssets,
+        curAssetsWithStock: curAssetsBase + csVal,
+        curLiab,
+        capExp,
+        capFunds,
         closingStockVal: csVal,
         openingStockVal: opVal,
         netProfitBeforeDist: npBefore,
         netProfitWithDist: npWith,
-        netProfit: npWith
+        netProfit: npWith,
+        netWorth,
+        workingCapital
       };
     }
     return k;
@@ -378,14 +393,15 @@ export default function DrilldownModal({
     // -----------------------------------------------------------------------
 
     // Level 1: Unit-Wise Balance Summary
-    if (type === 'balance') {
+    if (type === 'balance' || type === 'stock') {
+      const activeBalType = type === 'stock' ? 'stock' : balType;
       const titles = { cash: 'Cash in Hand', bank: 'Bank Balance', stock: 'Stock in Hand' };
       const icons = { cash: '💵', bank: '🏦', stock: '📦' };
 
       // ==========================================
       // SPECIALIZED STOCK DRILLDOWN (LEVEL 1)
       // ==========================================
-      if (balType === 'stock') {
+      if (activeBalType === 'stock') {
         const unitsStockMap = {};
         const allKnownUnits = new Set();
         (rawData || []).forEach((r) => { if (r.u && String(r.u).trim().toUpperCase() !== "CITY POLICE SERVICE STATION") allKnownUnits.add(String(r.u).trim()); });
@@ -1644,99 +1660,105 @@ export default function DrilldownModal({
 
       return (
         <div>
-          <div className="dd-summary" style={(rType === 'profit' || rType === 'fuel' || rType === 'fuelStation') ? { display: 'grid', gridTemplateColumns: 'repeat(8, 1fr)', gap: '8px' } : rType === 'networth' ? { display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: '8px' } : rType === 'working' ? { display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '8px' } : {}}>
-            <div className="dd-summary-card" style={(rType === 'networth' || rType === 'working') ? { padding: '10px 6px' } : {}}>
-              <div className="dd-sum-label" style={(rType === 'networth' || rType === 'working') ? { fontSize: '9.5px' } : {}}>Total Units</div>
-              <div className="dd-sum-val" style={{ color: '#1e293b', fontSize: (rType === 'networth' || rType === 'working') ? '14px' : undefined }}>{unitList.length}</div>
+          <div className="dd-summary-scroll">
+            <div className="dd-summary" style={(rType === 'profit' || rType === 'fuel' || rType === 'fuelStation') ? { display: 'grid', gridTemplateColumns: 'repeat(8, minmax(140px, 1fr))', minWidth: '1150px', gap: '8px' } : rType === 'networth' ? { display: 'grid', gridTemplateColumns: 'repeat(7, minmax(145px, 1fr))', minWidth: '1050px', gap: '8px' } : rType === 'working' ? { display: 'grid', gridTemplateColumns: 'repeat(5, minmax(150px, 1fr))', minWidth: '800px', gap: '8px' } : {}}>
+              <div className="dd-summary-card" style={(rType === 'networth' || rType === 'working') ? { padding: '10px 6px' } : {}}>
+                <div className="dd-sum-label" style={(rType === 'networth' || rType === 'working') ? { fontSize: '9.5px' } : {}}>Total Units</div>
+                <div className="dd-sum-val" style={{ color: '#1e293b', fontSize: (rType === 'networth' || rType === 'working') ? '14px' : undefined }}>{unitList.length}</div>
+              </div>
+              {(rType === 'profit' || rType === 'fuel' || rType === 'fuelStation') && (
+                <>
+                  <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                    <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>REVENUE INCOME</div>
+                    <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '13.5px' }}>{fmtINR(totals.revIncome)}</div>
+                  </div>
+                  <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                    <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CLOSING STOCK</div>
+                    <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '13.5px' }}>{fmtINR(totals.closingStockVal)}</div>
+                  </div>
+                  <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                    <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>OPENING STOCK</div>
+                    <div className="dd-sum-val" style={{ color: '#dc2626', fontSize: '13.5px' }}>{fmtINR(totals.openingStockVal)}</div>
+                  </div>
+                  <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                    <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>REVENUE EXPENDITURE</div>
+                    <div className="dd-sum-val dd-bal-negative" style={{ fontSize: '13.5px' }}>{fmtINR(totals.revExp)}</div>
+                  </div>
+                  <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                    <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>DISTRICT EXPENDITURE</div>
+                    <div className="dd-sum-val dd-bal-negative" style={{ fontSize: '13.5px' }}>{fmtINR(totals.distExp)}</div>
+                  </div>
+                  <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                    <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>NET PROFIT (DIST EXP)</div>
+                    <div className={`dd-sum-val ${totals.netProfitBeforeDist >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
+                      {fmtINR(totals.netProfitBeforeDist)}
+                    </div>
+                  </div>
+                  <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                    <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>NET PROFIT</div>
+                    <div className={`dd-sum-val ${totals.netProfitWithDist >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
+                      {fmtINR(totals.netProfitWithDist)}
+                    </div>
+                  </div>
+                </>
+              )}
+              {rType === 'networth' && (
+                <>
+                  <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                    <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CAPITAL EXPENDITURE (FIXED ASSETS)</div>
+                    <div className="dd-sum-val" style={{ color: '#8b5cf6', fontSize: '13.5px' }}>{fmtINR(totals.capExp)}</div>
+                  </div>
+                  <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                    <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CURRENT ASSETS</div>
+                    <div className={`dd-sum-val ${totals.curAssets >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
+                      {fmtINR(totals.curAssets)}
+                    </div>
+                  </div>
+                  <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                    <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CLOSING STOCK</div>
+                    <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '13.5px' }}>{fmtINR(totals.closingStockVal || 0)}</div>
+                  </div>
+                  <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                    <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>OTHER LIABILITIES</div>
+                    <div className={`dd-sum-val ${totals.curLiab >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ color: '#059669', fontSize: '13.5px' }}>{fmtINR(totals.curLiab)}</div>
+                  </div>
+                  <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                    <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>LIABILITIES (CAPITAL FUNDS)</div>
+                    <div className="dd-sum-val" style={{ color: '#d97706', fontSize: '13.5px' }}>{fmtINR(totals.capFunds)}</div>
+                  </div>
+                  <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                    <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>TOTAL NET WORTH</div>
+                    <div className={`dd-sum-val ${totals.netWorth >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px', color: '#7c3aed' }}>
+                      {fmtINR(totals.netWorth)}
+                    </div>
+                  </div>
+                </>
+              )}
+              {rType === 'working' && (
+                <>
+                  <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                    <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CURRENT ASSETS</div>
+                    <div className={`dd-sum-val ${totals.curAssets >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
+                      {fmtINR(totals.curAssets)}
+                    </div>
+                  </div>
+                  <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                    <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CLOSING STOCK</div>
+                    <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '13.5px' }}>{fmtINR(totals.closingStockVal || 0)}</div>
+                  </div>
+                  <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                    <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CURRENT LIABILITIES</div>
+                    <div className="dd-sum-val dd-bal-negative" style={{ fontSize: '13.5px' }}>{fmtINR(totals.curLiab)}</div>
+                  </div>
+                  <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                    <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>WORKING CAPITAL</div>
+                    <div className={`dd-sum-val ${totals.workingCapital >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
+                      {fmtINR(totals.workingCapital)}
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
-            {(rType === 'profit' || rType === 'fuel' || rType === 'fuelStation') && (
-              <>
-                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>REVENUE INCOME</div>
-                  <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '13.5px' }}>{fmtINR(totals.revIncome)}</div>
-                </div>
-                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CLOSING STOCK</div>
-                  <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '13.5px' }}>{fmtINR(totals.closingStockVal)}</div>
-                </div>
-                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>OPENING STOCK</div>
-                  <div className="dd-sum-val" style={{ color: '#dc2626', fontSize: '13.5px' }}>{fmtINR(totals.openingStockVal)}</div>
-                </div>
-                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>REVENUE EXPENDITURE</div>
-                  <div className="dd-sum-val dd-bal-negative" style={{ fontSize: '13.5px' }}>{fmtINR(totals.revExp)}</div>
-                </div>
-                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>DISTRICT EXPENDITURE</div>
-                  <div className="dd-sum-val dd-bal-negative" style={{ fontSize: '13.5px' }}>{fmtINR(totals.distExp)}</div>
-                </div>
-                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>NET PROFIT (DIST EXP)</div>
-                  <div className={`dd-sum-val ${totals.netProfitBeforeDist >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
-                    {fmtINR(totals.netProfitBeforeDist)}
-                  </div>
-                </div>
-                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>NET PROFIT</div>
-                  <div className={`dd-sum-val ${totals.netProfitWithDist >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
-                    {fmtINR(totals.netProfitWithDist)}
-                  </div>
-                </div>
-              </>
-            )}
-            {rType === 'networth' && (
-              <>
-                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CAPITAL EXPENDITURE (FIXED ASSETS)</div>
-                  <div className="dd-sum-val" style={{ color: '#8b5cf6', fontSize: '13.5px' }}>{fmtINR(totals.capExp)}</div>
-                </div>
-                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CURRENT ASSETS</div>
-                  <div className={`dd-sum-val ${totals.curAssets >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
-                    {fmtINR(totals.curAssets)}
-                  </div>
-                </div>
-                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CLOSING STOCK</div>
-                  <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '13.5px' }}>{fmtINR(totals.closingStockVal || 0)}</div>
-                </div>
-                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>LIABILITIES (CAPITAL FUNDS)</div>
-                  <div className="dd-sum-val" style={{ color: '#d97706', fontSize: '13.5px' }}>{fmtINR(totals.capFunds)}</div>
-                </div>
-                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>TOTAL NET WORTH</div>
-                  <div className={`dd-sum-val ${totals.netWorth >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px', color: '#7c3aed' }}>
-                    {fmtINR(totals.netWorth)}
-                  </div>
-                </div>
-              </>
-            )}
-            {rType === 'working' && (
-              <>
-                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CURRENT ASSETS</div>
-                  <div className={`dd-sum-val ${totals.curAssets >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
-                    {fmtINR(totals.curAssets)}
-                  </div>
-                </div>
-                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CLOSING STOCK</div>
-                  <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '13.5px' }}>{fmtINR(totals.closingStockVal || 0)}</div>
-                </div>
-                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CURRENT LIABILITIES</div>
-                  <div className="dd-sum-val dd-bal-negative" style={{ fontSize: '13.5px' }}>{fmtINR(totals.curLiab)}</div>
-                </div>
-                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>WORKING CAPITAL</div>
-                  <div className={`dd-sum-val ${totals.workingCapital >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
-                    {fmtINR(totals.workingCapital)}
-                  </div>
-                </div>
-              </>
-            )}
           </div>
 
           {renderExportToolbar(`Unit Wise ${rType} Report`, 'ddUnitReportTable')}
@@ -1748,7 +1770,7 @@ export default function DrilldownModal({
           )}
           {rType === 'networth' && (
             <p style={{ color: '#64748b', fontSize: '13px', margin: '10px 0 4px 0' }}>
-              Net Worth = Capital Expenditure (Fixed Assets) + Current Assets + Closing Stock – Liabilities
+              Net Worth = Capital Expenditure (Fixed Assets) + Current Assets + Closing Stock – Other Liabilities
             </p>
           )}
           {rType === 'working' && (
@@ -1787,7 +1809,8 @@ export default function DrilldownModal({
                       <th onClick={() => handleSort('capExp', false)} className={getSortClass('capExp')} style={{ textAlign: 'right' }}>Fixed Assets (₹)</th>
                       <th onClick={() => handleSort('curAssets', false)} className={getSortClass('curAssets')} style={{ textAlign: 'right' }}>Current Assets (₹)</th>
                       <th onClick={() => handleSort('closingStockVal', false)} className={getSortClass('closingStockVal')} style={{ textAlign: 'right' }}>Closing Stock (₹)</th>
-                      <th onClick={() => handleSort('capFunds', false)} className={getSortClass('capFunds')} style={{ textAlign: 'right' }}>Liabilities (₹)</th>
+                      <th onClick={() => handleSort('curLiab', false)} className={getSortClass('curLiab')} style={{ textAlign: 'right' }}>Other Liabilities (₹)</th>
+                      <th onClick={() => handleSort('capFunds', false)} className={getSortClass('capFunds')} style={{ textAlign: 'right' }}>Liabilities (Capital Funds) (₹)</th>
                       <th onClick={() => handleSort('netWorth', false)} className={getSortClass('netWorth')} style={{ textAlign: 'right' }}>Net Worth (₹)</th>
                       <th onClick={() => handleSort('pct', false)} className={getSortClass('pct')} style={{ textAlign: 'right' }}>% Share</th>
                     </>
@@ -1855,6 +1878,7 @@ export default function DrilldownModal({
                         <td style={{ textAlign: 'right', color: '#8b5cf6', fontWeight: 600 }}>{fmtINR(item.capExp)}</td>
                         <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(item.curAssets)}</td>
                         <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(item.closingStockVal)}</td>
+                        <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(item.curLiab)}</td>
                         <td style={{ textAlign: 'right', color: '#d97706', fontWeight: 600 }}>{fmtINR(item.capFunds)}</td>
                         <td style={{ textAlign: 'right', fontWeight: 700 }} className={item.netWorth >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
                           {fmtINR(item.netWorth)}
@@ -2004,45 +2028,52 @@ export default function DrilldownModal({
             </>
           ) : rType === 'networth' ? (
             <>
-              <div
-                className="dd-summary"
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(6, 1fr)',
-                  gap: '8px'
-                }}
-              >
-                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>TOTAL ASSETS</div>
-                  <div className="dd-sum-val" style={{ fontSize: '14px', color: '#1e293b' }}>{assets.length}</div>
-                </div>
-                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CAPITAL EXPENDITURE (FIXED ASSETS)</div>
-                  <div className="dd-sum-val" style={{ color: '#8b5cf6', fontSize: '13.5px' }}>{fmtINR(assetTotals.capExp)}</div>
-                </div>
-                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CURRENT ASSETS</div>
-                  <div className={`dd-sum-val ${assetTotals.curAssets >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
-                    {fmtINR(assetTotals.curAssets)}
+              <div className="dd-summary-scroll">
+                <div
+                  className="dd-summary"
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(7, minmax(145px, 1fr))',
+                    minWidth: '1050px',
+                    gap: '8px'
+                  }}
+                >
+                  <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                    <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>TOTAL ASSETS</div>
+                    <div className="dd-sum-val" style={{ fontSize: '14px', color: '#1e293b' }}>{assets.length}</div>
                   </div>
-                </div>
-                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CLOSING STOCK</div>
-                  <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '13.5px' }}>{fmtINR(assetTotals.closingStockVal || 0)}</div>
-                </div>
-                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>LIABILITIES (CAPITAL FUNDS)</div>
-                  <div className="dd-sum-val" style={{ color: '#d97706', fontSize: '13.5px' }}>{fmtINR(assetTotals.capFunds)}</div>
-                </div>
-                <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>TOTAL NET WORTH</div>
-                  <div className={`dd-sum-val ${assetTotals.netWorth >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px', color: '#7c3aed' }}>
-                    {fmtINR(assetTotals.netWorth)}
+                  <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                    <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CAPITAL EXPENDITURE (FIXED ASSETS)</div>
+                    <div className="dd-sum-val" style={{ color: '#8b5cf6', fontSize: '13.5px' }}>{fmtINR(assetTotals.capExp)}</div>
+                  </div>
+                  <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                    <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CURRENT ASSETS</div>
+                    <div className={`dd-sum-val ${assetTotals.curAssets >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
+                      {fmtINR(assetTotals.curAssets)}
+                    </div>
+                  </div>
+                  <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                    <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CLOSING STOCK</div>
+                    <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '13.5px' }}>{fmtINR(assetTotals.closingStockVal || 0)}</div>
+                  </div>
+                  <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                    <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>OTHER LIABILITIES</div>
+                    <div className={`dd-sum-val ${assetTotals.curLiab >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ color: '#059669', fontSize: '13.5px' }}>{fmtINR(assetTotals.curLiab)}</div>
+                  </div>
+                  <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                    <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>LIABILITIES (CAPITAL FUNDS)</div>
+                    <div className="dd-sum-val" style={{ color: '#d97706', fontSize: '13.5px' }}>{fmtINR(assetTotals.capFunds)}</div>
+                  </div>
+                  <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                    <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>TOTAL NET WORTH</div>
+                    <div className={`dd-sum-val ${assetTotals.netWorth >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px', color: '#7c3aed' }}>
+                      {fmtINR(assetTotals.netWorth)}
+                    </div>
                   </div>
                 </div>
               </div>
               <p style={{ color: '#64748b', fontSize: '13px', margin: '15px 0' }}>
-                Net Worth = Capital Expenditure (Fixed Assets) + Current Assets + Closing Stock – Liabilities
+                Net Worth = Capital Expenditure (Fixed Assets) + Current Assets + Closing Stock – Other Liabilities
               </p>
             </>
           ) : rType === 'working' ? (
@@ -2128,7 +2159,8 @@ export default function DrilldownModal({
                       <th onClick={() => handleSort('capExp', false)} className={getSortClass('capExp')} style={{ textAlign: 'right' }}>Fixed Assets (₹)</th>
                       <th onClick={() => handleSort('curAssets', false)} className={getSortClass('curAssets')} style={{ textAlign: 'right' }}>Current Assets (₹)</th>
                       <th onClick={() => handleSort('closingStockVal', false)} className={getSortClass('closingStockVal')} style={{ textAlign: 'right' }}>Closing Stock (₹)</th>
-                      <th onClick={() => handleSort('capFunds', false)} className={getSortClass('capFunds')} style={{ textAlign: 'right' }}>Liabilities (₹)</th>
+                      <th onClick={() => handleSort('curLiab', false)} className={getSortClass('curLiab')} style={{ textAlign: 'right' }}>Other Liabilities (₹)</th>
+                      <th onClick={() => handleSort('capFunds', false)} className={getSortClass('capFunds')} style={{ textAlign: 'right' }}>Liabilities (Capital Funds) (₹)</th>
                       <th onClick={() => handleSort('netWorth', false)} className={getSortClass('netWorth')} style={{ textAlign: 'right' }}>Net Worth (₹)</th>
                     </>
                   )}
@@ -2196,6 +2228,7 @@ export default function DrilldownModal({
                         <td style={{ textAlign: 'right', color: '#8b5cf6', fontWeight: 600 }}>{fmtINR(item.capExp)}</td>
                         <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(item.curAssets)}</td>
                         <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(item.closingStockVal)}</td>
+                        <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(item.curLiab)}</td>
                         <td style={{ textAlign: 'right', color: '#d97706', fontWeight: 600 }}>{fmtINR(item.capFunds)}</td>
                         <td style={{ textAlign: 'right', fontWeight: 700 }} className={item.netWorth >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
                           {fmtINR(item.netWorth)}
@@ -2387,7 +2420,7 @@ export default function DrilldownModal({
 
       let cats = [];
       if (rType === 'profit') cats = ['Revenue Income', 'Revenue Expenditure', 'District Expenditure'];
-      else if (rType === 'networth') cats = ['Capital Expenditure', 'Current Assets', 'Capital Funds'];
+      else if (rType === 'networth') cats = ['Capital Expenditure', 'Current Assets', 'Current Liabilities', 'Capital Funds'];
       else cats = ['Current Assets', 'Current Liabilities'];
 
       const catData = uData.filter((r) => cats.includes(r.cat));
@@ -2688,27 +2721,6 @@ export default function DrilldownModal({
         groups[key].obCr = (groups[key].obCr || 0) + (ob.obCr || 0);
       });
 
-      // If category is Current Assets, include Closing Stock row if present
-      if (catName.toLowerCase().includes('current asset')) {
-        const csTotal = (closingStock || []).reduce((acc, cs) => {
-          const v = cs.val !== undefined ? cs.val : (cs.value || 0);
-          return acc + (v || 0);
-        }, 0);
-        if (csTotal > 0) {
-          groups['Closing Stock'] = {
-            name: 'Closing Stock',
-            dr: csTotal,
-            cr: 0,
-            obDr: 0,
-            obCr: 0,
-            sh: 'Stock-in-Hand',
-            lg: 'Closing Stock',
-            cat: 'Current Assets',
-            isStock: true
-          };
-        }
-      }
-
       let rows = Object.values(groups)
         .map((vals) => {
           const obDr = vals.obDr || 0;
@@ -2745,7 +2757,15 @@ export default function DrilldownModal({
         return '';
       };
 
-      const totalMiniBal = rows.reduce((sum, r) => sum + r.bal, 0);
+      let csTotal = 0;
+      if (catName === 'Current Assets' || categoryPushName === 'Current Assets') {
+        csTotal = (closingStock || []).reduce((acc, cs) => {
+          const v = cs.val !== undefined ? cs.val : (cs.value || 0);
+          return acc + (v || 0);
+        }, 0);
+      }
+
+      const totalMiniBal = rows.reduce((sum, r) => sum + r.bal, 0) + csTotal;
 
       return (
         <div style={{ background: '#fff', borderRadius: '8px', padding: '12px', boxShadow: '0 2px 6px rgba(0,0,0,0.06)' }}>
@@ -2781,9 +2801,7 @@ export default function DrilldownModal({
                       key={i}
                       style={{ cursor: 'pointer' }}
                       onClick={() => {
-                        if (r.isStock) {
-                          pushState({ type: 'stock' });
-                        } else if (r.lg && r.sh) {
+                        if (r.lg && r.sh) {
                           pushState({ type: 'transactions', category: r.cat || categoryPushName || catName, subHead: r.sh, ledger: r.lg });
                         } else {
                           pushState({ type: 'category', category: r.cat || categoryPushName || catName });
@@ -2815,37 +2833,39 @@ export default function DrilldownModal({
         <div>
           {renderExportToolbar('Net Profit Breakdown', 'ddNetProfitOverview')}
 
-          <div className="dd-summary" style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '8px' }}>
-            <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-              <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>REVENUE INCOME</div>
-              <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '13.5px' }}>{fmtINR(kpis.revIncome)}</div>
-            </div>
-            <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-              <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CLOSING STOCK</div>
-              <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '13.5px' }}>{fmtINR(kpis.closingStockVal || 0)}</div>
-            </div>
-            <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-              <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>OPENING STOCK</div>
-              <div className="dd-sum-val dd-bal-negative" style={{ color: '#dc2626', fontSize: '13.5px' }}>{fmtINR(kpis.openingStockVal || 0)}</div>
-            </div>
-            <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-              <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>REVENUE EXPENDITURE</div>
-              <div className="dd-sum-val dd-bal-negative" style={{ fontSize: '13.5px' }}>{fmtINR(kpis.revExp)}</div>
-            </div>
-            <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-              <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>DISTRICT EXPENDITURE</div>
-              <div className="dd-sum-val dd-bal-negative" style={{ fontSize: '13.5px' }}>{fmtINR(kpis.distExp)}</div>
-            </div>
-            <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-              <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>NET PROFIT (DIST EXP)</div>
-              <div className={`dd-sum-val ${netProfitBefore >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
-                {fmtINR(netProfitBefore)}
+          <div className="dd-summary-scroll">
+            <div className="dd-summary" style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(150px, 1fr))', minWidth: '1050px', gap: '8px' }}>
+              <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>REVENUE INCOME</div>
+                <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '13.5px' }}>{fmtINR(kpis.revIncome)}</div>
               </div>
-            </div>
-            <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-              <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>NET PROFIT</div>
-              <div className={`dd-sum-val ${netProfitWith >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
-                {fmtINR(netProfitWith)}
+              <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CLOSING STOCK</div>
+                <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '13.5px' }}>{fmtINR(kpis.closingStockVal || 0)}</div>
+              </div>
+              <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>OPENING STOCK</div>
+                <div className="dd-sum-val dd-bal-negative" style={{ color: '#dc2626', fontSize: '13.5px' }}>{fmtINR(kpis.openingStockVal || 0)}</div>
+              </div>
+              <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>REVENUE EXPENDITURE</div>
+                <div className="dd-sum-val dd-bal-negative" style={{ fontSize: '13.5px' }}>{fmtINR(kpis.revExp)}</div>
+              </div>
+              <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>DISTRICT EXPENDITURE</div>
+                <div className="dd-sum-val dd-bal-negative" style={{ fontSize: '13.5px' }}>{fmtINR(kpis.distExp)}</div>
+              </div>
+              <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>NET PROFIT (DIST EXP)</div>
+                <div className={`dd-sum-val ${netProfitBefore >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
+                  {fmtINR(netProfitBefore)}
+                </div>
+              </div>
+              <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
+                <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>NET PROFIT</div>
+                <div className={`dd-sum-val ${netProfitWith >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
+                  {fmtINR(netProfitWith)}
+                </div>
               </div>
             </div>
           </div>
@@ -2854,10 +2874,12 @@ export default function DrilldownModal({
             Net Profit = Revenue Income + Closing Stock – Opening Stock – Revenue Expenditure – District Expenditure
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '15px' }} id="ddNetProfitOverview">
-            {renderMiniAccountTable('Revenue Income', true, 'Revenue Income', '#059669', 'Revenue Income')}
-            {renderMiniAccountTable('Revenue Expenditure', false, 'Revenue Expenditure', '#dc2626', 'Revenue Expenditure')}
-            {renderMiniAccountTable('District Expenditure', false, 'Dist Expenditure', '#dc2626', 'District Expenditure')}
+          <div className="dd-tables-scroll">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(280px, 1fr))', minWidth: '870px', gap: '15px' }} id="ddNetProfitOverview">
+              {renderMiniAccountTable('Revenue Income', true, 'Revenue Income', '#059669', 'Revenue Income')}
+              {renderMiniAccountTable('Revenue Expenditure', false, 'Revenue Expenditure', '#dc2626', 'Revenue Expenditure')}
+              {renderMiniAccountTable('District Expenditure', false, 'Dist Expenditure', '#dc2626', 'District Expenditure')}
+            </div>
           </div>
         </div>
       );
@@ -3127,47 +3149,58 @@ export default function DrilldownModal({
     }
 
     if (type === 'category' && category === 'Net Worth') {
-      const kpis = computeKPIs ? computeKPIs(data) : { capExp: 0, curAssets: 0, closingStockVal: 0, capFunds: 0, netWorth: 0 };
+      const kpis = computeKPIs ? computeKPIs(data) : { capExp: 0, curAssets: 0, closingStockVal: 0, capFunds: 0, curLiab: 0, netWorth: 0 };
 
       return (
         <div>
           {renderExportToolbar('Net Worth Breakdown', 'ddNetWorthOverview')}
 
-          <div className="dd-summary">
-            <div className="dd-summary-card">
-              <div className="dd-sum-label">CAPITAL EXPENDITURE (FIXED ASSETS)</div>
-              <div className="dd-sum-val" style={{ color: '#8b5cf6' }}>{fmtINR(kpis.capExp)}</div>
-            </div>
-            <div className="dd-summary-card">
-              <div className="dd-sum-label">CURRENT ASSETS</div>
-              <div className={`dd-sum-val ${kpis.curAssets >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>
-                {fmtINR(kpis.curAssets)}
+          <div className="dd-summary-scroll">
+            <div className="dd-summary" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(170px, 1fr))', minWidth: '1050px', gap: '10px' }}>
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">CAPITAL EXPENDITURE (FIXED ASSETS)</div>
+                <div className="dd-sum-val" style={{ color: '#8b5cf6' }}>{fmtINR(kpis.capExp)}</div>
               </div>
-            </div>
-            <div className="dd-summary-card">
-              <div className="dd-sum-label">CLOSING STOCK</div>
-              <div className="dd-sum-val dd-bal-positive">{fmtINR(kpis.closingStockVal || 0)}</div>
-            </div>
-            <div className="dd-summary-card">
-              <div className="dd-sum-label">LIABILITIES (CAPITAL FUNDS)</div>
-              <div className="dd-sum-val" style={{ color: '#d97706' }}>{fmtINR(kpis.capFunds)}</div>
-            </div>
-            <div className="dd-summary-card">
-              <div className="dd-sum-label">NET WORTH</div>
-              <div className={`dd-sum-val ${kpis.netWorth >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '24px', color: '#7c3aed' }}>
-                {fmtINR(kpis.netWorth)}
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">CURRENT ASSETS</div>
+                <div className={`dd-sum-val ${kpis.curAssets >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>
+                  {fmtINR(kpis.curAssets)}
+                </div>
+              </div>
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">CLOSING STOCK</div>
+                <div className="dd-sum-val dd-bal-positive">{fmtINR(kpis.closingStockVal || 0)}</div>
+              </div>
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">OTHER LIABILITIES</div>
+                <div className={`dd-sum-val ${kpis.curLiab >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ color: '#059669' }}>
+                  {fmtINR(kpis.curLiab)}
+                </div>
+              </div>
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">LIABILITIES (CAPITAL FUNDS)</div>
+                <div className="dd-sum-val" style={{ color: '#d97706' }}>{fmtINR(kpis.capFunds)}</div>
+              </div>
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">NET WORTH</div>
+                <div className={`dd-sum-val ${kpis.netWorth >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '24px', color: '#7c3aed' }}>
+                  {fmtINR(kpis.netWorth)}
+                </div>
               </div>
             </div>
           </div>
 
           <p style={{ color: '#64748b', fontSize: '13px', margin: '15px 0' }}>
-            Net Worth = Capital Expenditure (Fixed Assets) + Current Assets + Closing Stock – Liabilities
+            Net Worth = Capital Expenditure (Fixed Assets) + Current Assets + Closing Stock – Other Liabilities
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '15px' }} id="ddNetWorthOverview">
-            {renderMiniAccountTable('Capital Expenditure', false, 'Capital Exp (Fixed Assets)', '#8b5cf6', 'Capital Expenditure')}
-            {renderMiniAccountTable('Current Assets', false, 'Current Assets', '#059669', 'Current Assets')}
-            {renderMiniAccountTable('Capital Funds', true, 'Liabilities (Capital Funds)', '#d97706', 'Capital Funds')}
+          <div className="dd-tables-scroll">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(280px, 1fr))', minWidth: '1150px', gap: '15px' }} id="ddNetWorthOverview">
+              {renderMiniAccountTable('Capital Expenditure', false, 'Capital Exp (Fixed Assets)', '#8b5cf6', 'Capital Expenditure')}
+              {renderMiniAccountTable('Current Assets', false, 'Current Assets', '#059669', 'Current Assets')}
+              {renderMiniAccountTable('Current Liabilities', true, 'Other Liabilities', '#d97706', 'Current Liabilities')}
+              {renderMiniAccountTable('Capital Funds', true, 'Liabilities (Capital Funds)', '#d97706', 'Capital Funds')}
+            </div>
           </div>
         </div>
       );
@@ -3180,27 +3213,29 @@ export default function DrilldownModal({
         <div>
           {renderExportToolbar('Working Capital Breakdown', 'ddWCOverview')}
 
-          <div className="dd-summary">
-            <div className="dd-summary-card">
-              <div className="dd-sum-label">CURRENT ASSETS</div>
-              <div className={`dd-sum-val ${kpis.curAssets >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>
-                {fmtINR(kpis.curAssets)}
+          <div className="dd-summary-scroll">
+            <div className="dd-summary" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(180px, 1fr))', minWidth: '760px', gap: '10px' }}>
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">CURRENT ASSETS</div>
+                <div className={`dd-sum-val ${kpis.curAssets >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>
+                  {fmtINR(kpis.curAssets)}
+                </div>
               </div>
-            </div>
-            <div className="dd-summary-card">
-              <div className="dd-sum-label">CLOSING STOCK</div>
-              <div className="dd-sum-val dd-bal-positive">{fmtINR(kpis.closingStockVal || 0)}</div>
-            </div>
-            <div className="dd-summary-card">
-              <div className="dd-sum-label">CURRENT LIABILITIES</div>
-              <div className={`dd-sum-val ${kpis.curLiab >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>
-                {fmtINR(kpis.curLiab)}
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">CLOSING STOCK</div>
+                <div className="dd-sum-val dd-bal-positive">{fmtINR(kpis.closingStockVal || 0)}</div>
               </div>
-            </div>
-            <div className="dd-summary-card">
-              <div className="dd-sum-label">WORKING CAPITAL</div>
-              <div className={`dd-sum-val ${kpis.workingCapital >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '24px', color: '#f59e0b' }}>
-                {fmtINR(kpis.workingCapital)}
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">OTHER LIABILITIES</div>
+                <div className={`dd-sum-val ${kpis.curLiab >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>
+                  {fmtINR(kpis.curLiab)}
+                </div>
+              </div>
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">WORKING CAPITAL</div>
+                <div className={`dd-sum-val ${kpis.workingCapital >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '24px', color: '#f59e0b' }}>
+                  {fmtINR(kpis.workingCapital)}
+                </div>
               </div>
             </div>
           </div>
@@ -3209,9 +3244,11 @@ export default function DrilldownModal({
             Working Capital = Current Assets + Closing Stock – Current Liabilities
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }} id="ddWCOverview">
-            {renderMiniAccountTable('Current Assets', false, 'Current Assets', '#059669', 'Current Assets')}
-            {renderMiniAccountTable('Current Liabilities', true, 'Current Liabilities', '#d97706', 'Current Liabilities')}
+          <div className="dd-tables-scroll">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(280px, 1fr))', minWidth: '600px', gap: '20px' }} id="ddWCOverview">
+              {renderMiniAccountTable('Current Assets', false, 'Current Assets', '#059669', 'Current Assets')}
+              {renderMiniAccountTable('Current Liabilities', true, 'Other Liabilities', '#d97706', 'Current Liabilities')}
+            </div>
           </div>
         </div>
       );
@@ -3319,11 +3356,6 @@ export default function DrilldownModal({
       let totalDr = 0, totalCr = 0;
       catData.forEach((r) => { totalDr += r.dr; totalCr += r.cr; });
 
-      let netBalance = totalDr - totalCr;
-      if (category === 'Revenue Income') netBalance = totalCr - totalDr;
-      else if (category === 'Revenue Expenditure' || category === 'District Expenditure') netBalance = totalDr - totalCr;
-      else if (category === 'Current Liabilities' || category === 'Capital Funds') netBalance = totalCr - totalDr;
-
       const subHeadNames = Object.keys(subHeadGroups).sort();
       let accountRows = [];
       const isLiab = category === 'Revenue Income' || category === 'Current Liabilities' || category === 'Capital Funds';
@@ -3348,6 +3380,16 @@ export default function DrilldownModal({
         ['dr', 'cr', 'ob', 'bal', 'count']
       );
 
+      let csTotal = 0;
+      if (category === 'Current Assets') {
+        csTotal = (closingStock || []).reduce((acc, cs) => acc + (cs.val !== undefined ? cs.val : (cs.value || 0)), 0);
+      }
+      const totalAcctsBal = accountRows.reduce((sum, r) => sum + r.bal, 0);
+      let netBalance = totalAcctsBal + csTotal;
+      if (category === 'Revenue Income') netBalance = totalCr - totalDr;
+      else if (category === 'Revenue Expenditure' || category === 'District Expenditure') netBalance = totalDr - totalCr;
+      else if (category === 'Current Liabilities' || category === 'Capital Funds') netBalance = totalCr - totalDr;
+
       return (
         <div>
           <div className="dd-summary">
@@ -3359,9 +3401,15 @@ export default function DrilldownModal({
               <div className="dd-sum-label">Total Credit</div>
               <div className="dd-sum-val" style={{ color: '#059669' }}>{fmtINR(totalCr)}</div>
             </div>
+            {category === 'Current Assets' && csTotal > 0 && (
+              <div className="dd-summary-card">
+                <div className="dd-sum-label">Closing Stock</div>
+                <div className="dd-sum-val dd-bal-positive">{fmtINR(csTotal)}</div>
+              </div>
+            )}
             <div className="dd-summary-card">
               <div className="dd-sum-label">Net Balance</div>
-              <div className="dd-sum-val" style={{ color: '#2563eb' }}>{fmtINR(netBalance)}</div>
+              <div className={`dd-sum-val ${netBalance >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>{fmtINR(netBalance)}</div>
             </div>
             <div className="dd-summary-card">
               <div className="dd-sum-label">Total Transactions</div>
@@ -5087,9 +5135,10 @@ export default function DrilldownModal({
     if (!currentView) return null;
     const { category, ledger, type, reportType, balType, unit, asset, ledgerName, account } = currentView;
 
-    if (type === 'balance') {
+    if (type === 'balance' || type === 'stock') {
+      const activeBal = type === 'stock' ? 'stock' : balType;
       const titles = { cash: 'Cash in Hand', bank: 'Bank Balances', stock: 'Stock in Hand' };
-      return <><span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> → <strong>{titles[balType] || 'Balances'}</strong></>;
+      return <><span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> → <strong>{titles[activeBal] || 'Balances'}</strong></>;
     }
     if (type === 'balUnitAssets') {
       const titles = { cash: 'Cash in Hand', bank: 'Bank Balances', stock: 'Stock in Hand' };
@@ -5226,8 +5275,9 @@ export default function DrilldownModal({
     if (type === 'incExpUnitAssets') return `📊 ${unit || 'Unit'} — Asset Wise Income & Expenditure`;
     if (type === 'assetWiseTransactions') return `💸 ${assetName || asset || 'Asset'} — Financial Drilldown`;
 
-    if (type === 'balance' || type === 'balUnitAssets' || type === 'balAssetAccounts' || type === 'balAccountTxns') {
-      if (balType === 'stock') {
+    if (type === 'balance' || type === 'stock' || type === 'balUnitAssets' || type === 'balAssetAccounts' || type === 'balAccountTxns') {
+      const activeBal = type === 'stock' ? 'stock' : balType;
+      if (activeBal === 'stock') {
         if (ledgerName) return `📦 ${ledgerName} — Stock Item Details`;
         if (asset) return `📦 ${unit} / ${asset} — Stock Items`;
         if (unit) return `📦 ${unit} — Stock in Hand`;
@@ -5235,10 +5285,10 @@ export default function DrilldownModal({
       }
       if (ledgerName) return ledgerName;
       if (asset) return `${unit} / ${asset} — Accounts`;
-      if (unit) return `${unit} — ${balType.toUpperCase()} Assets`;
-      if (balType === 'cash') return '💵 Cash in Hand Accounts';
-      if (balType === 'bank') return '🏦 Bank Accounts & Balances';
-      if (balType === 'stock') return '📦 Stock & Inventory Balances';
+      if (unit) return `${unit} — ${(activeBal || '').toUpperCase()} Assets`;
+      if (activeBal === 'cash') return '💵 Cash in Hand Accounts';
+      if (activeBal === 'bank') return '🏦 Bank Accounts & Balances';
+      if (activeBal === 'stock') return '📦 Stock & Inventory Balances';
     }
 
     if (type === 'unitReport' || type === 'unitAssets' || type === 'unitAccounts' || type === 'unitLedger') {

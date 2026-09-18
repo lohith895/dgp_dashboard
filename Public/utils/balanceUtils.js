@@ -5,21 +5,32 @@
 
 export function isExpenseOrLiability(r) {
   if (!r) return false;
-  const cat = (r.cat || '').toLowerCase();
-  const sh = (r.sh || '').toLowerCase();
+  const cat = (r.cat || '').toLowerCase().trim();
+  const sh = (r.sh || r.lGroup || '').toLowerCase().trim();
+  const lg = (r.lg || r.lName || r.name || '').toLowerCase().trim();
 
   // Definitive category-based exclusion
   if (
     cat === 'revenue expenditure' ||
     cat === 'district expenditure' ||
+    cat === 'revenue income' ||
+    cat === 'income' ||
+    cat === 'sales' ||
+    cat === 'indirect expenses' ||
+    cat === 'direct expenses' ||
+    cat === 'indirect incomes' ||
+    cat === 'direct incomes' ||
     cat === 'current liabilities' ||
-    cat === 'capital funds'
+    cat === 'capital funds' ||
+    cat.includes('expenditure') ||
+    cat.includes('income') ||
+    cat.includes('liability') ||
+    cat.includes('liabilities')
   ) {
     return true;
   }
 
-  // Sub-head level exclusion (narrower — don't exclude on lg to avoid
-  // knocking out cash ledgers with names like "Petty Cash Fund", "Bill Settlement")
+  // Sub-head level exclusion
   if (
     sh.includes('indirect expense') ||
     sh.includes('direct expense') ||
@@ -28,7 +39,29 @@ export function isExpenseOrLiability(r) {
     sh.includes('district expenditure') ||
     sh.includes('duties & taxes') ||
     sh.includes('sundry creditor') ||
-    sh.includes('provisions')
+    sh.includes('provisions') ||
+    sh.includes('indirect income') ||
+    sh.includes('direct income') ||
+    sh.includes('sales account') ||
+    sh.includes('sales income') ||
+    sh.includes('interest received')
+  ) {
+    return true;
+  }
+
+  // Ledger name level exclusion for income / expense / charge accounts
+  if (
+    lg.includes('interest received') ||
+    lg.includes('interest on') ||
+    lg.includes('bank interest') ||
+    lg.includes('interest a/c') ||
+    lg.includes('bank charge') ||
+    lg.includes('bank charges') ||
+    lg.includes('service charge') ||
+    lg.includes('audit fee') ||
+    lg.includes('commission received') ||
+    lg.includes('discount received') ||
+    lg.includes('rent received')
   ) {
     return true;
   }
@@ -44,7 +77,7 @@ export function isCashRecord(r, cashSubHeads = []) {
   const mh   = (r.mh  || '').trim().toLowerCase();
   const lg   = (r.lg  || r.lName    || '').trim().toLowerCase();
 
-  // If explicitly tagged as an expenditure/liability category, never treat as cash
+  // If explicitly tagged as an expenditure/liability/income category, never treat as cash
   if (isExpenseOrLiability(r)) return false;
 
   // Server-confirmed cash sub-heads (from meta.cashSubHeads built in server.js)
@@ -80,7 +113,26 @@ export function isBankRecord(r, bankLedgers = []) {
   const lg = (r.lg || r.lName || '').trim();
   const lgLower = lg.toLowerCase();
   const mh = (r.mh || r.mainGroup || '').trim().toLowerCase();
-  const cat = (r.cat || '').toLowerCase();
+  const cat = (r.cat || '').toLowerCase().trim();
+
+  // Explicitly reject if it is an income/expense/charge/interest/received/fee ledger
+  if (
+    cat === 'revenue income' ||
+    cat === 'revenue expenditure' ||
+    cat.includes('income') ||
+    cat.includes('expense') ||
+    lgLower.includes('interest') ||
+    lgLower.includes('received') ||
+    lgLower.includes('charge') ||
+    lgLower.includes('charges') ||
+    lgLower.includes('commission') ||
+    lgLower.includes('fee') ||
+    lgLower.includes('tax') ||
+    lgLower.includes('tds') ||
+    lgLower.includes('gst')
+  ) {
+    return false;
+  }
 
   // Server-confirmed bank ledgers (from meta.bankLedgers built in server.js)
   if (Array.isArray(bankLedgers) && bankLedgers.length > 0 && bankLedgers.includes(lg)) {
@@ -97,24 +149,25 @@ export function isBankRecord(r, bankLedgers = []) {
     sh.includes('bank accounts') ||
     sh.includes('bank od') ||
     sh.includes('bank occ') ||
-    sh.includes('bank') ||
-    sh.includes('bnak') ||
+    sh === 'bank' ||
     mh === 'bank accounts' ||
-    mh.includes('bank') ||
-    lgLower.includes('bank') ||
-    lgLower.includes('bnak') ||
-    lgLower.startsWith('sbi ') ||
-    lgLower.startsWith('hdfc ') ||
-    lgLower.startsWith('icici ') ||
-    lgLower.startsWith('axis ') ||
-    lgLower.startsWith('canara ') ||
-    lgLower.startsWith('pnb ') ||
-    lgLower.startsWith('bob ') ||
-    lgLower.startsWith('kotak ') ||
-    lgLower.startsWith('union bank') ||
-    lgLower.includes(' a/c') ||
-    lgLower.includes(' ac ') ||
-    lgLower.endsWith(' a/c')
+    mh === 'bank account' ||
+    (cat === 'current assets' && (
+      lgLower.includes('bank') ||
+      lgLower.includes('bnak') ||
+      lgLower.startsWith('sbi ') ||
+      lgLower.startsWith('hdfc ') ||
+      lgLower.startsWith('icici ') ||
+      lgLower.startsWith('axis ') ||
+      lgLower.startsWith('canara ') ||
+      lgLower.startsWith('pnb ') ||
+      lgLower.startsWith('bob ') ||
+      lgLower.startsWith('kotak ') ||
+      lgLower.startsWith('union bank') ||
+      lgLower.includes(' a/c') ||
+      lgLower.includes(' ac ') ||
+      lgLower.endsWith(' a/c')
+    ))
   );
 }
 

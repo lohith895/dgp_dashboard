@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 
 import { useAuth } from './auth/AuthContext';
 
@@ -50,6 +50,7 @@ function TallyDashboard() {
   const [filterTo, setFilterTo] = useState('2026-03-31');
   const [activeMonth, setActiveMonth] = useState(null);
   const [fySelect, setFySelect] = useState('2025-26');
+  const hasInitialDatesSet = useRef(false);
 
   // Auto-sync filterUnit if unit user logs in
   useEffect(() => {
@@ -137,13 +138,13 @@ function TallyDashboard() {
       const status = await checkServer();
       if (!status) {
         setLiveConnected(false);
-        setTallyStatusText('Server disconnected — waiting for server.js...');
+        setTallyStatusText('Server disconnected');
         return;
       }
 
       if (!status.ready) {
         setLiveConnected(false);
-        setTallyStatusText(status.message || 'Loading data from Tally...');
+        setTallyStatusText(status.message || 'Fetching values from Tally...');
         return;
       }
 
@@ -152,12 +153,12 @@ function TallyDashboard() {
       // Check if Root Tally is connected in real-time
       if (!status.connected) {
         setLiveConnected(false);
-        setTallyStatusText(status.message || 'Root Tally Offline (Tally Prime shut down)');
+        setTallyStatusText(status.message || 'Root Tally is Offline');
         return;
       }
 
       if (status.modTime !== lastModTime || rawData.length === 0) {
-        setTallyStatusText('Updating data from Tally...');
+        setTallyStatusText('Fetching values from Tally...');
         const liveData = await fetchLiveData();
         if (liveData) {
           const rowsList = Array.isArray(liveData.rows) ? liveData.rows : [];
@@ -169,6 +170,7 @@ function TallyDashboard() {
             if (liveData.meta.bankLedgers) setBankLedgers(liveData.meta.bankLedgers);
             if (liveData.meta.cashSubHeads) setCashSubHeads(liveData.meta.cashSubHeads);
             if (
+              !hasInitialDatesSet.current &&
               Array.isArray(liveData.meta.dateRange) &&
               liveData.meta.dateRange.length === 2 &&
               liveData.meta.dateRange[0] &&
@@ -176,15 +178,16 @@ function TallyDashboard() {
             ) {
               setFilterFrom(liveData.meta.dateRange[0]);
               setFilterTo(liveData.meta.dateRange[1]);
+              hasInitialDatesSet.current = true;
             }
           }
           setLastUpdated(new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }));
           setLiveConnected(true);
-          setTallyStatusText(`${rowsList.length} transactions • Tally Online`);
+          setTallyStatusText('Live');
         }
       } else {
         setLiveConnected(true);
-        setTallyStatusText(`${rawData.length > 0 ? rawData.length : status.totalRows} transactions • Tally Online`);
+        setTallyStatusText('Live');
       }
     };
 
@@ -199,7 +202,7 @@ function TallyDashboard() {
   const forceRefresh = async () => {
     const LIVE_API = window.location.origin + '/api';
     setLiveConnected(false);
-    setTallyStatusText('Refreshing...');
+    setTallyStatusText('Fetching values from Tally...');
     try {
       const res = await fetch(LIVE_API + '/refresh', {
         method: 'POST',
@@ -374,7 +377,7 @@ function TallyDashboard() {
       const curLiab = curLiabCr - curLiabDr;
       const capExp = capExpDr - capExpCr;
       const capFunds = capFundCr - capFundDr;
-      const netWorth = capExp + curAssets - capFunds;
+      const netWorth = capExp + curAssets - curLiab;
       const workingCapital = curAssets - curLiab;
 
       return { revIncome, closingStockVal, openingStockVal, revExp, distExp, netProfitBeforeDist, netProfitWithDist, netProfit, curAssetsBase, curAssets, curAssetsWithStock, curLiab, capExp, capFunds, netWorth, workingCapital };
@@ -422,7 +425,20 @@ function TallyDashboard() {
   }, [closingStock]);
 
   // Filter actions
+  const handleFromDateChange = (val) => {
+    hasInitialDatesSet.current = true;
+    setFilterFrom(val);
+    setActiveMonth(null);
+  };
+
+  const handleToDateChange = (val) => {
+    hasInitialDatesSet.current = true;
+    setFilterTo(val);
+    setActiveMonth(null);
+  };
+
   const handleResetFilters = () => {
+    hasInitialDatesSet.current = true;
     setFilterUnit(isIndividualUnitUser ? user.unitName : 'All');
     setFilterActivity('All');
     const validDates = rawData.map(r => r.d).filter(d => d && /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
@@ -437,6 +453,8 @@ function TallyDashboard() {
   };
 
   const handlePrevDay = () => {
+    hasInitialDatesSet.current = true;
+    setActiveMonth(null);
     const f = new Date(filterFrom);
     const t = new Date(filterTo);
     f.setDate(f.getDate() - 1);
@@ -446,6 +464,8 @@ function TallyDashboard() {
   };
 
   const handleNextDay = () => {
+    hasInitialDatesSet.current = true;
+    setActiveMonth(null);
     const f = new Date(filterFrom);
     const t = new Date(filterTo);
     f.setDate(f.getDate() + 1);
@@ -455,6 +475,7 @@ function TallyDashboard() {
   };
 
   const handleSetMonth = (m) => {
+    hasInitialDatesSet.current = true;
     setActiveMonth(m);
     const parts = fySelect.split('-');
     const startYear = parseInt(parts[0]);
@@ -467,6 +488,7 @@ function TallyDashboard() {
   };
 
   const handleSetFY = (fy) => {
+    hasInitialDatesSet.current = true;
     setFySelect(fy);
     setActiveMonth(null);
     const parts = fy.split('-');
@@ -528,9 +550,9 @@ function TallyDashboard() {
         filterActivity={filterActivity}
         setFilterActivity={setFilterActivity}
         filterFrom={filterFrom}
-        setFilterFrom={setFilterFrom}
+        setFilterFrom={handleFromDateChange}
         filterTo={filterTo}
-        setFilterTo={setFilterTo}
+        setFilterTo={handleToDateChange}
         onReset={handleResetFilters}
         onPrevDay={handlePrevDay}
         onNextDay={handleNextDay}

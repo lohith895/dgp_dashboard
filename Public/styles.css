@@ -4,15 +4,14 @@ body{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"S
 .header h1{font-size:20px;font-weight:700;letter-spacing:0.5px}
 .header .subtitle{font-size:11px;color:#a0aec0;margin-top:1px}
 .header .timestamp{font-size:11px;color:#a0aec0;text-align:right}
-.tally-bar{background:#fff;padding:8px 24px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0}
+.tally-bar{background:linear-gradient(135deg,#064e3b,#065f46);color:#fff;padding:10px 30px;display:flex;justify-content:space-between;align-items:center;font-size:12px}
 .tally-status{display:flex;align-items:center;gap:8px;font-size:12px}
-.tally-dot{width:10px;height:10px;border-radius:50%;display:inline-block}
-.tally-dot.online{background:#22c55e;box-shadow:0 0 8px rgba(34,197,94,0.6)}
-.tally-dot.offline{background:#ef4444;box-shadow:0 0 8px rgba(239,68,68,0.6)}
-.tally-dot.loading{background:#f59e0b;box-shadow:0 0 8px rgba(245,158,11,0.6)}
-.tally-badge{font-size:10px;font-weight:800;padding:2px 8px;border-radius:4px;text-transform:uppercase;letter-spacing:0.5px}
-.tally-badge.online{background:#dcfce7;color:#15803d;border:1px solid #86efac}
-.tally-badge.offline{background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5}
+.tally-dot{width:8px;height:8px;border-radius:50%;display:inline-block;background:#ffffff;box-shadow:0 0 6px rgba(255,255,255,0.85)}
+.tally-dot.online{background:#ffffff;box-shadow:0 0 6px rgba(255,255,255,0.85)}
+.tally-dot.offline{background:#ffffff;box-shadow:0 0 6px rgba(255,255,255,0.85)}
+.tally-dot.loading{background:#ffffff;box-shadow:0 0 6px rgba(255,255,255,0.85);animation:tallyPulse 1s infinite}
+@keyframes tallyPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.4;transform:scale(0.85)}}
+.tally-tx-count{font-weight:600;font-size:13px;background:linear-gradient(180deg,#ffffff 0%,#e2e8f0 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:#ffffff;margin-left:8px;letter-spacing:0.2px;display:inline-flex;align-items:center}
 .filters{background:#fff;padding:10px 24px;display:flex;gap:15px;flex-wrap:wrap;align-items:center;box-shadow:0 2px 6px rgba(0,0,0,0.05);border-bottom:1px solid #e2e8f0}
 .filter-group{display:flex;flex-direction:column;gap:3px}
 .filter-group label{font-size:10px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:0.5px}
@@ -101,6 +100,14 @@ td.amt-cr{color:#059669;font-weight:600;text-align:right}
 .dd-close{background:none;border:2px solid rgba(255,255,255,0.3);color:#fff;width:30px;height:30px;border-radius:50%;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.2s}
 .dd-close:hover{background:rgba(255,255,255,0.15);border-color:rgba(255,255,255,0.5)}
 .drilldown-body{padding:16px 20px}
+.dd-summary-scroll{overflow-x:auto;overflow-y:hidden;padding-bottom:8px;margin-bottom:14px;-webkit-overflow-scrolling:touch}
+.dd-summary-scroll::-webkit-scrollbar{height:6px}
+.dd-summary-scroll::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:4px}
+.dd-summary-scroll::-webkit-scrollbar-thumb:hover{background:#94a3b8}
+.dd-tables-scroll{overflow-x:auto;overflow-y:hidden;padding-bottom:12px;margin-bottom:15px;-webkit-overflow-scrolling:touch}
+.dd-tables-scroll::-webkit-scrollbar{height:6px}
+.dd-tables-scroll::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:4px}
+.dd-tables-scroll::-webkit-scrollbar-thumb:hover{background:#94a3b8}
 .dd-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:14px}
 .dd-summary-card{background:#fff;border-radius:8px;padding:10px 14px;box-shadow:0 2px 6px rgba(0,0,0,0.05);text-align:center}
 .dd-summary-card .dd-sum-label{font-size:10px;font-weight:600;color:#64748b;text-transform:uppercase}

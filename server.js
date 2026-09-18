@@ -387,9 +387,9 @@ function parseOpeningBalanceValue(obRaw, isDeemedPos = null, categoryOrHead = nu
     // Determine Asset vs Liability classification for Opening Balance
     const hStr = str(categoryOrHead).toLowerCase();
     const isLiability = hStr.includes("liability") || hStr.includes("liabilities") ||
-                        hStr.includes("capital") || hStr.includes("loan") ||
-                        hStr === "capital funds" || hStr === "current liabilities" ||
-                        hStr === "long-term liabilities" || hStr === "long term liabilities";
+        hStr.includes("capital") || hStr.includes("loan") ||
+        hStr === "capital funds" || hStr === "current liabilities" ||
+        hStr === "long-term liabilities" || hStr === "long term liabilities";
     const isAsset = !isLiability && (
         hStr.includes("asset") || hStr.includes("debtor") ||
         hStr.includes("bank") || hStr.includes("cash") ||
@@ -682,7 +682,7 @@ async function fetchFromTally(triggerSource = "periodic") {
                     }
                     const lgLower = lName.toLowerCase();
                     const shLower = lGroup.trim().toLowerCase();
-                    const isExpenseOrLiab = cat === "Revenue Expenditure" || cat === "District Expenditure" || cat === "Current Liabilities" || cat === "Capital Funds" || lgLower.includes("charge") || lgLower.includes("fee") || lgLower.includes("expense") || lgLower.includes("interest") || lgLower.includes("bill") || lgLower.includes("fund");
+                    const isExpenseOrLiab = cat === "Revenue Expenditure" || cat === "District Expenditure" || cat === "Revenue Income" || cat === "Indirect Incomes" || cat === "Direct Incomes" || cat === "Indirect Expenses" || cat === "Operational Expenses" || cat === "Current Liabilities" || cat === "Capital Funds" || lgLower.includes("charge") || lgLower.includes("fee") || lgLower.includes("expense") || lgLower.includes("interest") || lgLower.includes("received") || lgLower.includes("bill") || lgLower.includes("fund") || lgLower.includes("commission") || lgLower.includes("tax") || lgLower.includes("tds") || lgLower.includes("gst");
                     if (!isExpenseOrLiab && (
                         shLower === "bank accounts" ||
                         shLower === "bank account" ||
@@ -936,7 +936,7 @@ async function fetchFromTally(triggerSource = "periodic") {
                     } else {
                         cr = cleanAmt;
                     }
-                    const isExpenseOrLiab = cat === "Revenue Expenditure" || cat === "District Expenditure" || cat === "Indirect Expenses" || cat === "Operational Expenses" || cat === "Current Liabilities" || cat === "Capital Funds" || lgLower.includes("charge") || lgLower.includes("fee") || lgLower.includes("expense") || lgLower.includes("interest") || lgLower.includes("bill") || lgLower.includes("fund");
+                    const isExpenseOrLiab = cat === "Revenue Expenditure" || cat === "District Expenditure" || cat === "Revenue Income" || cat === "Indirect Incomes" || cat === "Direct Incomes" || cat === "Indirect Expenses" || cat === "Operational Expenses" || cat === "Current Liabilities" || cat === "Capital Funds" || lgLower.includes("charge") || lgLower.includes("fee") || lgLower.includes("expense") || lgLower.includes("interest") || lgLower.includes("received") || lgLower.includes("bill") || lgLower.includes("fund") || lgLower.includes("commission") || lgLower.includes("tax") || lgLower.includes("tds") || lgLower.includes("gst");
                     if (!isExpenseOrLiab && (
                         shLower === "bank accounts" ||
                         shLower === "bank account" ||
@@ -1343,7 +1343,7 @@ app.get("/api/status", async (req, res) => {
         return res.json({
             connected: isLive,
             ready: false,
-            message: isLive ? "Loading data from Tally..." : "Root Tally is Offline (Tally Prime shut down)"
+            message: isLive ? "Loading data from Tally..." : "Root Tally is Offline"
         });
     }
 
@@ -1355,7 +1355,7 @@ app.get("/api/status", async (req, res) => {
         totalRows: cachedData.rows.length,
         dataSource: "tally",
         tallyCompany: tallyCompany,
-        message: isLive ? "Root Tally Online" : "Root Tally Offline (Tally Prime shut down)"
+        message: isLive ? "Root Tally Online" : "Root Tally is Offline"
     });
 });
 
