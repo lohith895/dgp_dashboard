@@ -157,16 +157,16 @@ export default function FinancialCards({ kpis, onOpenDrilldown }) {
             </div>
           </div>
 
-          {/* Bottom Left: Other Liabilities (green) */}
+          {/* Bottom Left: Other Liabilities (orange) */}
           <div className="stmt-comp" style={{ textAlign: 'left' }}>
             <div className="comp-label">Other Liabilities</div>
             <div
-              className="comp-val pos"
+              className="comp-val"
               style={{
-                color: '#059669',
+                color: '#d97706',
                 fontSize: '15px',
                 fontWeight: 700,
-                textDecorationColor: 'rgba(5, 150, 105, 0.4)'
+                textDecorationColor: 'rgba(217, 119, 6, 0.4)'
               }}
               title={fmtINR(kpis.curLiab)}
             >
