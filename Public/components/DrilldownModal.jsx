@@ -596,14 +596,14 @@ export default function DrilldownModal({
           <div className="dd-summary">
             <div className="dd-summary-card">
               <div className="dd-sum-label">{icons[balType]} {title}</div>
-              <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '24px' }}>
-                {fmtINR(Math.abs(netBal))}
+              <div className={`dd-sum-val ${netBal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '24px' }}>
+                {fmtINR(netBal)}
               </div>
             </div>
             {totalOB !== 0 && (
               <div className="dd-summary-card">
                 <div className="dd-sum-label">Opening Balance</div>
-                <div className="dd-sum-val" style={{ color: '#6366f1' }}>{fmtINR(Math.abs(totalOB))}</div>
+                <div className="dd-sum-val" style={{ color: totalOB >= 0 ? '#6366f1' : '#dc2626' }}>{fmtINR(totalOB)}</div>
               </div>
             )}
             <div className="dd-summary-card">
@@ -644,13 +644,13 @@ export default function DrilldownModal({
                 {filteredRows.map((r, idx) => (
                   <tr key={idx} onClick={() => pushState({ type: 'balUnitAssets', balType, unit: r.name })}>
                     <td className="acct-name">{r.name} →</td>
-                    <td style={{ textAlign: 'right' }} className="dd-bal-positive">
-                      {fmtINR(Math.abs(r.ob || 0))}
+                    <td style={{ textAlign: 'right' }} className={r.ob >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                      {fmtINR(r.ob || 0)}
                     </td>
                     <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
                     <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700 }} className="dd-bal-positive">
-                      {fmtINR(Math.abs(r.bal))}
+                    <td style={{ textAlign: 'right', fontWeight: 700 }} className={r.bal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                      {fmtINR(r.bal)}
                     </td>
                     <td style={{ textAlign: 'center' }}>{r.acctCount}</td>
                   </tr>
@@ -899,8 +899,8 @@ export default function DrilldownModal({
             </div>
             <div className="dd-summary-card">
               <div className="dd-sum-label">Closing Balance</div>
-              <div className="dd-sum-val dd-bal-positive">
-                {fmtINR(Math.abs(netBal))}
+              <div className={`dd-sum-val ${netBal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>
+                {fmtINR(netBal)}
               </div>
             </div>
           </div>
@@ -931,13 +931,13 @@ export default function DrilldownModal({
                 {filteredRows.map((r, idx) => (
                   <tr key={idx} onClick={() => pushState({ type: 'balAssetAccounts', balType, unit, asset: r.name })}>
                     <td className="acct-name">{r.name} →</td>
-                    <td style={{ textAlign: 'right' }} className="dd-bal-positive">
-                      {fmtINR(Math.abs(r.ob || 0))}
+                    <td style={{ textAlign: 'right' }} className={r.ob >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                      {fmtINR(r.ob || 0)}
                     </td>
                     <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
                     <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700 }} className="dd-bal-positive">
-                      {fmtINR(Math.abs(r.bal))}
+                    <td style={{ textAlign: 'right', fontWeight: 700 }} className={r.bal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                      {fmtINR(r.bal)}
                     </td>
                     <td style={{ textAlign: 'center' }}>{r.acctCount}</td>
                   </tr>
@@ -1207,8 +1207,8 @@ export default function DrilldownModal({
             </div>
             <div className="dd-summary-card">
               <div className="dd-sum-label">Closing Balance</div>
-              <div className="dd-sum-val dd-bal-positive">
-                {fmtINR(Math.abs(netBal))}
+              <div className={`dd-sum-val ${netBal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>
+                {fmtINR(netBal)}
               </div>
             </div>
           </div>
@@ -1239,13 +1239,13 @@ export default function DrilldownModal({
                 {filteredRows.map((r, idx) => (
                   <tr key={idx} onClick={() => pushState({ type: 'balAccountTxns', balType, unit, asset, ledgerName: r.name })}>
                     <td className="acct-name">{r.name} →</td>
-                    <td style={{ textAlign: 'right' }} className="dd-bal-positive">
-                      {fmtINR(Math.abs(r.ob || 0))}
+                    <td style={{ textAlign: 'right' }} className={r.ob >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                      {fmtINR(r.ob || 0)}
                     </td>
                     <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
                     <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700 }} className="dd-bal-positive">
-                      {fmtINR(Math.abs(r.bal))}
+                    <td style={{ textAlign: 'right', fontWeight: 700 }} className={r.bal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                      {fmtINR(r.bal)}
                     </td>
                     <td style={{ textAlign: 'center' }}>{r.count}</td>
                   </tr>
@@ -1547,8 +1547,8 @@ export default function DrilldownModal({
             </div>
             <div className="dd-summary-card">
               <div className="dd-sum-label">Closing Balance</div>
-              <div className="dd-sum-val dd-bal-positive">
-                {fmtINR(Math.abs(closingBalance))}
+              <div className={`dd-sum-val ${closingBalance >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>
+                {fmtINR(closingBalance)}
               </div>
             </div>
           </div>
@@ -1587,8 +1587,8 @@ export default function DrilldownModal({
                       <td style={{ fontSize: '11px', color: '#64748b' }}>{r.mh}</td>
                       <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
                       <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 700 }} className="dd-bal-positive">
-                        {fmtINR(Math.abs(runBal))}
+                      <td style={{ textAlign: 'right', fontWeight: 700 }} className={runBal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                        {fmtINR(runBal)}
                       </td>
                     </tr>
                   );
@@ -2585,38 +2585,83 @@ export default function DrilldownModal({
         const comb = `${c} ${mh} ${sh} ${lg}`;
         const target = catName.toLowerCase().trim();
 
+        // 1. Direct match on item.cat
         if (c === target) return true;
 
-        // District Expenditure (must be evaluated before general expenditure)
+        // 2. District Expenditure
         if (target === 'district expenditure' || target === 'dist expenditure' || target.includes('district') || target.includes('dist exp')) {
-          return c.includes('district') || c.includes('dist exp') || comb.includes('district expenditure') || comb.includes('dist expenditure') || comb.includes('district exp') || comb.includes('dist exp') || comb.includes('district expense');
+          return c === 'district expenditure' || c.includes('district') || c.includes('dist exp') ||
+                 comb.includes('district expenditure') || comb.includes('dist expenditure') ||
+                 comb.includes('district exp') || comb.includes('dist exp') || comb.includes('district expense');
         }
 
-        // Revenue Income
+        // 3. Revenue Income
         if (target === 'revenue income' || target === 'sales' || target.includes('income')) {
-          return c === 'revenue income' || c.includes('revenue receipt') || c.includes('sales') || c.includes('income') || comb.includes('revenue income') || comb.includes('revenue receipt') || comb.includes('direct income') || comb.includes('indirect income') || comb.includes('sales account') || comb.includes('sales income');
+          if (c === 'district expenditure' || c === 'revenue expenditure') return false;
+          return c === 'revenue income' || c.includes('revenue receipt') || c.includes('sales') || c.includes('income') ||
+                 comb.includes('revenue income') || comb.includes('revenue receipt') || comb.includes('direct income') ||
+                 comb.includes('indirect income') || comb.includes('sales account') || comb.includes('sales income');
         }
 
-        // Revenue Expenditure (exclude district expenditure)
+        // 4. Revenue Expenditure (exclude district, capital exp, assets, liabilities)
         if (target === 'revenue expenditure' || target.includes('revenue exp')) {
+          if (c === 'district expenditure' || c === 'capital expenditure' || c === 'capital funds' || c === 'current assets' || c === 'current liabilities') {
+            return false;
+          }
           if (c.includes('district') || comb.includes('district')) return false;
-          return c === 'revenue expenditure' || c.includes('revenue exp') || c.includes('expense') || comb.includes('revenue expenditure') || comb.includes('revenue exp') || comb.includes('indirect expense') || comb.includes('direct expense') || comb.includes('operating expense') || comb.includes('purchase account') || comb.includes('bank charge') || comb.includes('bank charges') || comb.includes('bank account charge') || comb.includes('bank fee') || comb.includes('service charge') || comb.includes('finance charge') || comb.includes('charge') || comb.includes('charges');
+          return c === 'revenue expenditure' || c.includes('revenue exp') || c.includes('expense') ||
+                 comb.includes('revenue expenditure') || comb.includes('revenue exp') || comb.includes('indirect expense') ||
+                 comb.includes('direct expense') || comb.includes('operating expense') || comb.includes('purchase account') ||
+                 comb.includes('bank charge') || comb.includes('bank charges') || comb.includes('service charge');
         }
 
-        // Capital Expenditure (Fixed Assets)
+        // 5. Capital Expenditure (Fixed Assets)
         if (target === 'capital expenditure' || target.includes('fixed asset') || target.includes('cap exp')) {
-          return c === 'capital expenditure' || c.includes('fixed asset') || c.includes('investment') || comb.includes('fixed asset') || comb.includes('capital expenditure') || comb.includes('capital exp') || comb.includes('investment');
+          if (c === 'current assets' || c === 'current liabilities' || c === 'capital funds' || c === 'revenue income' || c === 'revenue expenditure' || c === 'district expenditure') {
+            return false;
+          }
+          return c === 'capital expenditure' || c.includes('fixed asset') || c.includes('investment') ||
+                 comb.includes('fixed asset') || comb.includes('capital expenditure') || comb.includes('capital exp') ||
+                 comb.includes('investment') || comb.includes('investments');
         }
 
-        // Current Assets
+        // 6. Current Assets
         if (target === 'current assets') {
-          if (c === 'revenue expenditure' || c === 'district expenditure' || comb.includes('bank charge') || comb.includes('bank charges') || comb.includes('bank account charge') || comb.includes('service charge')) return false;
-          return c === 'current assets' || c.includes('current asset') || comb.includes('current asset') || comb.includes('bank account') || comb.includes('cash-in-hand') || comb.includes('sundry debtor') || comb.includes('deposits (asset)') || comb.includes('loans & advances') || comb.includes('stock');
+          if (c === 'capital expenditure' || c === 'capital funds' || c === 'current liabilities' || c === 'revenue income' || c === 'revenue expenditure' || c === 'district expenditure') {
+            return false;
+          }
+          return c === 'current assets' || c.includes('current asset') ||
+                 comb.includes('current asset') || comb.includes('bank account') || comb.includes('cash-in-hand') ||
+                 comb.includes('sundry debtor') || comb.includes('deposits (asset)') || comb.includes('loans & advances') ||
+                 comb.includes('stock');
         }
 
-        // Liabilities (Capital Funds + Current Liabilities)
-        if (target === 'liabilities' || target === 'capital funds' || target === 'current liabilities') {
-          return c === 'capital funds' || c === 'current liabilities' || c.includes('liabilit') || c.includes('capital fund') || comb.includes('capital fund') || comb.includes('capital account') || comb.includes('reserve') || comb.includes('corpus') || comb.includes('current liabilit') || comb.includes('sundry creditor') || comb.includes('duties & taxes') || comb.includes('provision') || comb.includes('loan');
+        // 7. Capital Funds (Net Worth Liabilities: Capital Account, Welfare Fund, Corpus, Reserves)
+        if (target === 'capital funds') {
+          if (c === 'current liabilities' || c === 'current assets' || c === 'capital expenditure' || c === 'revenue income' || c === 'revenue expenditure' || c === 'district expenditure') {
+            return false;
+          }
+          return c === 'capital funds' || c.includes('capital fund') ||
+                 comb.includes('capital fund') || comb.includes('capital account') || comb.includes('reserve') ||
+                 comb.includes('corpus') || comb.includes('welfare fund') || comb.includes('share capital');
+        }
+
+        // 8. Current Liabilities (Creditors, Duties & Taxes, Provisions)
+        if (target === 'current liabilities') {
+          if (c === 'capital funds' || c === 'current assets' || c === 'capital expenditure' || c === 'revenue income' || c === 'revenue expenditure' || c === 'district expenditure') {
+            return false;
+          }
+          return c === 'current liabilities' || c.includes('current liabilit') ||
+                 comb.includes('current liabilit') || comb.includes('sundry creditor') || comb.includes('duties & taxes') ||
+                 comb.includes('provisions') || comb.includes('provision') || comb.includes('short term');
+        }
+
+        // 9. Generic Liabilities
+        if (target === 'liabilities') {
+          if (c === 'current assets' || c === 'capital expenditure' || c === 'revenue income' || c === 'revenue expenditure' || c === 'district expenditure') {
+            return false;
+          }
+          return c === 'capital funds' || c === 'current liabilities' || c.includes('liabilit');
         }
 
         return false;
@@ -2630,7 +2675,7 @@ export default function DrilldownModal({
       catData.forEach((r) => {
         const key = r.lg || r.sh || 'General Ledger';
         const shName = r.sh || 'General';
-        if (!groups[key]) groups[key] = { name: key, dr: 0, cr: 0, sh: shName, lg: r.lg || key, cat: r.cat };
+        if (!groups[key]) groups[key] = { name: key, dr: 0, cr: 0, obDr: 0, obCr: 0, sh: shName, lg: r.lg || key, cat: r.cat };
         groups[key].dr += r.dr || 0;
         groups[key].cr += r.cr || 0;
       });
@@ -2638,17 +2683,41 @@ export default function DrilldownModal({
       catOB.forEach((ob) => {
         const key = ob.lg || ob.sh || 'General Ledger';
         const shName = ob.sh || 'General';
-        if (!groups[key]) groups[key] = { name: key, dr: 0, cr: 0, sh: shName, lg: ob.lg || key, cat: ob.cat };
-        groups[key].dr += ob.obDr || 0;
-        groups[key].cr += ob.obCr || 0;
+        if (!groups[key]) groups[key] = { name: key, dr: 0, cr: 0, obDr: 0, obCr: 0, sh: shName, lg: ob.lg || key, cat: ob.cat };
+        groups[key].obDr = (groups[key].obDr || 0) + (ob.obDr || 0);
+        groups[key].obCr = (groups[key].obCr || 0) + (ob.obCr || 0);
       });
+
+      // If category is Current Assets, include Closing Stock row if present
+      if (catName.toLowerCase().includes('current asset')) {
+        const csTotal = (closingStock || []).reduce((acc, cs) => {
+          const v = cs.val !== undefined ? cs.val : (cs.value || 0);
+          return acc + (v || 0);
+        }, 0);
+        if (csTotal > 0) {
+          groups['Closing Stock'] = {
+            name: 'Closing Stock',
+            dr: csTotal,
+            cr: 0,
+            obDr: 0,
+            obCr: 0,
+            sh: 'Stock-in-Hand',
+            lg: 'Closing Stock',
+            cat: 'Current Assets',
+            isStock: true
+          };
+        }
+      }
 
       let rows = Object.values(groups)
         .map((vals) => {
-          const bal = isCreditBased ? vals.cr - vals.dr : vals.dr - vals.cr;
-          return { ...vals, bal };
+          const obDr = vals.obDr || 0;
+          const obCr = vals.obCr || 0;
+          const ob = isCreditBased ? (obCr - obDr) : (obDr - obCr);
+          const bal = isCreditBased ? (ob + vals.cr - vals.dr) : (ob + vals.dr - vals.cr);
+          return { ...vals, ob, bal };
         })
-        .filter((r) => Math.abs(r.bal) > 0.0001 || r.dr > 0 || r.cr > 0);
+        .filter((r) => Math.abs(r.bal) > 0.0001 || r.dr > 0 || r.cr > 0 || Math.abs(r.ob) > 0.0001);
 
       const currentSort = miniTableSort[catName] || { col: 'bal', asc: false };
       rows.sort((a, b) => {
@@ -2712,7 +2781,9 @@ export default function DrilldownModal({
                       key={i}
                       style={{ cursor: 'pointer' }}
                       onClick={() => {
-                        if (r.lg && r.sh) {
+                        if (r.isStock) {
+                          pushState({ type: 'stock' });
+                        } else if (r.lg && r.sh) {
                           pushState({ type: 'transactions', category: r.cat || categoryPushName || catName, subHead: r.sh, ledger: r.lg });
                         } else {
                           pushState({ type: 'category', category: r.cat || categoryPushName || catName });
@@ -3096,7 +3167,7 @@ export default function DrilldownModal({
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '15px' }} id="ddNetWorthOverview">
             {renderMiniAccountTable('Capital Expenditure', false, 'Capital Exp (Fixed Assets)', '#8b5cf6', 'Capital Expenditure')}
             {renderMiniAccountTable('Current Assets', false, 'Current Assets', '#059669', 'Current Assets')}
-            {renderMiniAccountTable('Liabilities', true, 'Liabilities', '#d97706', 'Capital Funds')}
+            {renderMiniAccountTable('Capital Funds', true, 'Liabilities (Capital Funds)', '#d97706', 'Capital Funds')}
           </div>
         </div>
       );
@@ -3154,12 +3225,70 @@ export default function DrilldownModal({
       const matchCat = (item) => {
         if (!item) return false;
         const c = (item.cat || '').toLowerCase().trim();
+        const mh = (item.mh || '').toLowerCase().trim();
+        const sh = (item.sh || '').toLowerCase().trim();
+        const lg = (item.lg || '').toLowerCase().trim();
+        const comb = `${c} ${mh} ${sh} ${lg}`;
         const target = (category || '').toLowerCase().trim();
+
         if (c === target) return true;
-        if ((target.includes('district') || target.includes('dist')) && (c.includes('district') || c.includes('dist'))) return true;
-        if (target === 'liabilities') return c === 'capital funds' || c === 'current liabilities' || c.includes('liabilit');
-        if (target === 'capital funds') return c === 'capital funds' || c.includes('capital');
-        if (target === 'capital expenditure') return c === 'capital expenditure' || c.includes('fixed asset') || c.includes('investment');
+
+        if (target === 'district expenditure' || target === 'dist expenditure' || target.includes('district') || target.includes('dist exp')) {
+          return c === 'district expenditure' || c.includes('district') || c.includes('dist exp') ||
+                 comb.includes('district expenditure') || comb.includes('dist expenditure') ||
+                 comb.includes('district exp') || comb.includes('dist exp') || comb.includes('district expense');
+        }
+
+        if (target === 'revenue income' || target === 'sales' || target.includes('income')) {
+          if (c === 'district expenditure' || c === 'revenue expenditure') return false;
+          return c === 'revenue income' || c.includes('revenue receipt') || c.includes('sales') || c.includes('income') ||
+                 comb.includes('revenue income') || comb.includes('revenue receipt') || comb.includes('direct income') ||
+                 comb.includes('indirect income') || comb.includes('sales account') || comb.includes('sales income');
+        }
+
+        if (target === 'revenue expenditure' || target.includes('revenue exp')) {
+          if (c === 'district expenditure' || c === 'capital expenditure' || c === 'capital funds' || c === 'current assets' || c === 'current liabilities') return false;
+          if (c.includes('district') || comb.includes('district')) return false;
+          return c === 'revenue expenditure' || c.includes('revenue exp') || c.includes('expense') ||
+                 comb.includes('revenue expenditure') || comb.includes('revenue exp') || comb.includes('indirect expense') ||
+                 comb.includes('direct expense') || comb.includes('operating expense') || comb.includes('purchase account') ||
+                 comb.includes('bank charge') || comb.includes('bank charges') || comb.includes('service charge');
+        }
+
+        if (target === 'capital expenditure' || target.includes('fixed asset') || target.includes('cap exp')) {
+          if (c === 'current assets' || c === 'current liabilities' || c === 'capital funds' || c === 'revenue income' || c === 'revenue expenditure' || c === 'district expenditure') return false;
+          return c === 'capital expenditure' || c.includes('fixed asset') || c.includes('investment') ||
+                 comb.includes('fixed asset') || comb.includes('capital expenditure') || comb.includes('capital exp') ||
+                 comb.includes('investment') || comb.includes('investments');
+        }
+
+        if (target === 'current assets') {
+          if (c === 'capital expenditure' || c === 'capital funds' || c === 'current liabilities' || c === 'revenue income' || c === 'revenue expenditure' || c === 'district expenditure') return false;
+          return c === 'current assets' || c.includes('current asset') ||
+                 comb.includes('current asset') || comb.includes('bank account') || comb.includes('cash-in-hand') ||
+                 comb.includes('sundry debtor') || comb.includes('deposits (asset)') || comb.includes('loans & advances') ||
+                 comb.includes('stock');
+        }
+
+        if (target === 'capital funds') {
+          if (c === 'current liabilities' || c === 'current assets' || c === 'capital expenditure' || c === 'revenue income' || c === 'revenue expenditure' || c === 'district expenditure') return false;
+          return c === 'capital funds' || c.includes('capital fund') ||
+                 comb.includes('capital fund') || comb.includes('capital account') || comb.includes('reserve') ||
+                 comb.includes('corpus') || comb.includes('welfare fund') || comb.includes('share capital');
+        }
+
+        if (target === 'current liabilities') {
+          if (c === 'capital funds' || c === 'current assets' || c === 'capital expenditure' || c === 'revenue income' || c === 'revenue expenditure' || c === 'district expenditure') return false;
+          return c === 'current liabilities' || c.includes('current liabilit') ||
+                 comb.includes('current liabilit') || comb.includes('sundry creditor') || comb.includes('duties & taxes') ||
+                 comb.includes('provisions') || comb.includes('provision') || comb.includes('short term');
+        }
+
+        if (target === 'liabilities') {
+          if (c === 'current assets' || c === 'capital expenditure' || c === 'revenue income' || c === 'revenue expenditure' || c === 'district expenditure') return false;
+          return c === 'capital funds' || c === 'current liabilities' || c.includes('liabilit');
+        }
+
         return false;
       };
 

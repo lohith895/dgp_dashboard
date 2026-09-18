@@ -124,8 +124,8 @@ export default function CashBankBalances({
           </div>
           <div className="bal-closing-section">
             <div className="bal-closing-heading">Closing Balance</div>
-            <div className="bal-closing-val pos">
-              {fmtINR(Math.abs(totalCash))}
+            <div className={`bal-closing-val ${totalCash >= 0 ? 'pos' : 'neg'}`}>
+              {fmtINR(totalCash)}
             </div>
           </div>
         </div>
@@ -147,8 +147,8 @@ export default function CashBankBalances({
           </div>
           <div className="bal-closing-section">
             <div className="bal-closing-heading">Closing Balance</div>
-            <div className="bal-closing-val pos">
-              {fmtINR(Math.abs(totalBank))}
+            <div className={`bal-closing-val ${totalBank >= 0 ? 'pos' : 'neg'}`}>
+              {fmtINR(totalBank)}
             </div>
           </div>
         </div>
