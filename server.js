@@ -40,7 +40,7 @@ const PORT = process.env.PORT || 3000;
 const TALLY_HOST = process.env.TALLY_HOST || "localhost";   // Change to Tally PC's IP for remote
 const TALLY_PORT = parseInt(process.env.TALLY_PORT) || 9000;
 const TALLY_URL = `http://${TALLY_HOST}:${TALLY_PORT}`;
-const POLL_INTERVAL = parseInt(process.env.POLL_INTERVAL) || 120000; // Refresh from Tally every 2 minutes (120 seconds)
+const POLL_INTERVAL = parseInt(process.env.POLL_INTERVAL) || 900000; // Refresh from Tally every 15 minutes (900 seconds)
 
 // ===== AUDIT LOGGER =====
 const AUDIT_LOG_FILE = path.join(__dirname, "audit.log");

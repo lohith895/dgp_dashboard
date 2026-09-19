@@ -30,7 +30,25 @@ export default function DrilldownModal({
   const [auditSubView, setAuditSubView] = useState(null); // null | 'bank' | 'sales' | 'purchase' | 'cash' | 'tds' | 'stock' | 'distexp'
   const [auditUploadedData, setAuditUploadedData] = useState(null);
   const [auditBankSelect, setAuditBankSelect] = useState('');
+  const [auditBankMonth, setAuditBankMonth] = useState(null); // null (12-month summary) | 1..12 (month number)
+  const [monthlyBankBalances, setMonthlyBankBalances] = useState(() => {
+    try {
+      const saved = localStorage.getItem('dgp_bank_monthly_balances');
+      return saved ? JSON.parse(saved) : {};
+    } catch (e) {
+      return {};
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('dgp_bank_monthly_balances', JSON.stringify(monthlyBankBalances));
+    } catch (e) {}
+  }, [monthlyBankBalances]);
+
   const [auditFilter, setAuditFilter] = useState('all');
+  const [bankDetailTab, setBankDetailTab] = useState('matched'); // 'matched' | 'unmatched' | 'difference'
+  const [unmatchedSubTab, setUnmatchedSubTab] = useState('all'); // 'all' | 'book' | 'stmt'
   const [cashVerificationData, setCashVerificationData] = useState({}); // {date: {physicalCash, status, diff}}
   const [cashEditingDate, setCashEditingDate] = useState(null);
   const [cashInputVal, setCashInputVal] = useState('');
@@ -39,6 +57,58 @@ export default function DrilldownModal({
   const [auditPartyView, setAuditPartyView] = useState(null); // {auditType, partyName}
   const [auditVerifyReportFilter, setAuditVerifyReportFilter] = useState(null); // {auditType, filterStatus}
 
+  // Stock In / Stock Out Interactive States
+  const [stockActiveTab, setStockActiveTab] = useState('all'); // 'all' | 'in' | 'out'
+  const [stockInEntries, setStockInEntries] = useState(() => {
+    try {
+      const saved = localStorage.getItem('dgp_stock_in_entries');
+      return saved ? JSON.parse(saved) : [];
+    } catch (e) {
+      return [];
+    }
+  });
+  const [stockOutEntries, setStockOutEntries] = useState(() => {
+    try {
+      const saved = localStorage.getItem('dgp_stock_out_entries');
+      return saved ? JSON.parse(saved) : [];
+    } catch (e) {
+      return [];
+    }
+  });
+  const [stockInForm, setStockInForm] = useState({
+    date: new Date().toISOString().slice(0, 10),
+    partyName: '',
+    gstNo: '',
+    invoiceNo: '',
+    itemName: 'Petrol (MS)',
+    qty: '',
+    rate: '',
+    val: ''
+  });
+  const [stockOutForm, setStockOutForm] = useState({
+    date: new Date().toISOString().slice(0, 10),
+    partyName: '',
+    gstNo: '',
+    invoiceNo: '',
+    itemName: 'Petrol (MS)',
+    qty: '',
+    rate: '',
+    val: ''
+  });
+  const [stockSearchText, setStockSearchText] = useState('');
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('dgp_stock_in_entries', JSON.stringify(stockInEntries));
+    } catch (e) {}
+  }, [stockInEntries]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('dgp_stock_out_entries', JSON.stringify(stockOutEntries));
+    } catch (e) {}
+  }, [stockOutEntries]);
+
   useEffect(() => {
     setCurrentView(drilldownConfig);
     setHistory([]);
@@ -46,6 +116,7 @@ export default function DrilldownModal({
     setSortCol(null);
     setSortAsc(true);
     setAuditSubView(drilldownConfig?.type === 'audit' ? (drilldownConfig.auditType || null) : null);
+    setAuditBankMonth(null);
     setAuditUploadedData(null);
     setAuditPartyView(null);
     setAuditVerifyReportFilter(null);
@@ -62,6 +133,10 @@ export default function DrilldownModal({
         const tag = document.activeElement ? document.activeElement.tagName : '';
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
         e.preventDefault();
+        if (auditBankMonth) {
+          setAuditBankMonth(null);
+          return;
+        }
         if (auditPartyView) {
           setAuditPartyView(null);
           return;
@@ -88,7 +163,7 @@ export default function DrilldownModal({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [show, history, onClose, auditSubView, auditPartyView, auditVerifyReportFilter]);
+  }, [show, history, onClose, auditSubView, auditBankMonth, auditPartyView, auditVerifyReportFilter]);
 
   if (!show || !currentView) return null;
 
@@ -3789,26 +3864,474 @@ export default function DrilldownModal({
         );
       }
 
-      // 5B. Bank Reconciliation Suite (Smart 4-Pass Matching Engine)
+      // 5B. Bank Reconciliation Suite (12-Month Overview & Smart 4-Pass Matching Engine)
       if (auditSubView === 'bank') {
-        const bankLedgers = ["Axis Bank", "Axis Bank(Rental Account)-5460", "SBI A/C 1230"];
+        const bankLedgersList = ["Axis Bank", "Axis Bank(Rental Account)-5460", "SBI A/C 1230", ...(bankLedgers || [])];
         const bankTxns = data.filter((r) => {
           const isExp = r.cat === 'Revenue Expenditure' || r.cat === 'District Expenditure' || (r.lg || '').toLowerCase().includes('charge') || (r.lg || '').toLowerCase().includes('fee') || (r.lg || '').toLowerCase().includes('expense');
           if (isExp) return false;
-          return bankLedgers.includes(r.lg) || (r.sh && r.sh.toLowerCase().includes('bank')) || (r.mh && r.mh.toLowerCase() === 'bank accounts');
+          return bankLedgersList.includes(r.lg) || (r.sh && r.sh.toLowerCase().includes('bank')) || (r.mh && r.mh.toLowerCase() === 'bank accounts');
         });
         const bankAccts = [...new Set(bankTxns.map((r) => r.lg))].filter(Boolean).sort();
 
         const activeAcct = auditBankSelect || (bankAccts.length > 0 ? bankAccts[0] : '');
-        const bookTxns = data.filter((r) => r.lg === activeAcct).sort((a, b) => a.d.localeCompare(b.d));
+        const bookTxns = data.filter((r) => r.lg === activeAcct).sort((a, b) => (a.d || '').localeCompare(b.d || ''));
 
         let bookOB = 0;
         const effOB = getEffectiveOB ? getEffectiveOB() : [];
         effOB.forEach((ob) => { if (ob.lg === activeAcct) bookOB += (ob.obDr || 0) - (ob.obCr || 0); });
 
-        const bookTotalDr = bookTxns.reduce((s, r) => s + r.dr, 0);
-        const bookTotalCr = bookTxns.reduce((s, r) => s + r.cr, 0);
-        const bookBalance = bookOB + bookTotalDr - bookTotalCr;
+        // Month parsing helper
+        const getMonthNumber = (dateVal) => {
+          if (!dateVal) return null;
+          if (dateVal instanceof Date && !isNaN(dateVal)) return dateVal.getMonth() + 1;
+          if (typeof dateVal === 'number') {
+            const d = new Date((dateVal - 25569) * 86400000);
+            if (!isNaN(d)) return d.getMonth() + 1;
+          }
+          const s = String(dateVal).trim();
+          let m = s.match(/^(\d{4})[-\/](\d{1,2})/);
+          if (m) return parseInt(m[2], 10);
+          m = s.match(/^\d{1,2}[-\/](\d{1,2})[-\/]\d{4}/);
+          if (m) return parseInt(m[1], 10);
+          const monthMap = {
+            jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3,
+            apr: 4, april: 4, may: 5, jun: 6, june: 6, jul: 7, july: 7,
+            aug: 8, august: 8, sep: 9, sept: 9, september: 9, oct: 10, october: 10,
+            nov: 11, november: 11, dec: 12, december: 12
+          };
+          const low = s.toLowerCase();
+          for (const k in monthMap) {
+            if (low.startsWith(k) || low.includes(k)) return monthMap[k];
+          }
+          try {
+            const d = new Date(s);
+            if (!isNaN(d)) return d.getMonth() + 1;
+          } catch (e) {}
+          return null;
+        };
+
+        const YEAR_MONTHS = [
+          { m: 1, name: 'January', short: 'Jan' },
+          { m: 2, name: 'February', short: 'Feb' },
+          { m: 3, name: 'March', short: 'Mar' },
+          { m: 4, name: 'April', short: 'Apr' },
+          { m: 5, name: 'May', short: 'May' },
+          { m: 6, name: 'June', short: 'Jun' },
+          { m: 7, name: 'July', short: 'Jul' },
+          { m: 8, name: 'August', short: 'Aug' },
+          { m: 9, name: 'September', short: 'Sep' },
+          { m: 10, name: 'October', short: 'Oct' },
+          { m: 11, name: 'November', short: 'Nov' },
+          { m: 12, name: 'December', short: 'Dec' }
+        ];
+
+        // 12-Month Running Calculation (January to December)
+        let runningBal = bookOB;
+        const monthlyBreakdown = YEAR_MONTHS.map((mo) => {
+          const mNum = mo.m;
+          const mTxns = bookTxns.filter((r) => getMonthNumber(r.d) === mNum);
+          const mCount = mTxns.length;
+          const mDr = mTxns.reduce((s, r) => s + (r.dr || 0), 0);
+          const mCr = mTxns.reduce((s, r) => s + (r.cr || 0), 0);
+          const opBal = runningBal;
+          const clBal = opBal + mDr - mCr;
+          runningBal = clBal;
+
+          const savedBankBalStr = monthlyBankBalances[`${activeAcct}_${mNum}`];
+          const hasBankBal = savedBankBalStr !== undefined && savedBankBalStr !== '' && !isNaN(Number(savedBankBalStr));
+          const bankBal = hasBankBal ? Number(savedBankBalStr) : null;
+          const diff = bankBal !== null ? (bankBal - clBal) : null;
+
+          return {
+            monthNum: mNum,
+            monthName: mo.name,
+            monthShort: mo.short,
+            txns: mTxns,
+            count: mCount,
+            dr: mDr,
+            cr: mCr,
+            openingBookBal: opBal,
+            closingBookBal: clBal,
+            bankBal: bankBal,
+            diff: diff,
+            isEntered: hasBankBal
+          };
+        });
+
+        // Fixed 12-Month Breakdown (April to March)
+        const totalYearCount = monthlyBreakdown.reduce((s, m) => s + m.count, 0);
+        const totalYearDr = monthlyBreakdown.reduce((s, m) => s + m.dr, 0);
+        const totalYearCr = monthlyBreakdown.reduce((s, m) => s + m.cr, 0);
+        const finalClosingBookBal = runningBal;
+        const enteredMonths = monthlyBreakdown.filter(m => m.bankBal !== null);
+        const lastEnteredMonth = enteredMonths.length > 0 ? enteredMonths[enteredMonths.length - 1] : null;
+        const totalBankBal = lastEnteredMonth ? lastEnteredMonth.bankBal : null;
+        const totalDiff = totalBankBal !== null ? (totalBankBal - lastEnteredMonth.closingBookBal) : null;
+
+        // Helper to download monthly template
+        const downloadBankTemplate = () => {
+          const XLSXLib = window.XLSX || XLSX;
+          if (!XLSXLib) {
+            alert("XLSX library not loaded yet.");
+            return;
+          }
+          const wb = XLSXLib.utils.book_new();
+          const templateData = [
+            ['Month', 'Bank Statement Balance (₹)', 'Remarks'],
+            ['January', '', ''],
+            ['February', '', ''],
+            ['March', '', ''],
+            ['April', '', ''],
+            ['May', '', ''],
+            ['June', '', ''],
+            ['July', '', ''],
+            ['August', '', ''],
+            ['September', '', ''],
+            ['October', '', ''],
+            ['November', '', ''],
+            ['December', '', '']
+          ];
+          const ws = XLSXLib.utils.aoa_to_sheet(templateData);
+          ws['!cols'] = [{ wch: 16 }, { wch: 28 }, { wch: 25 }];
+          XLSXLib.utils.book_append_sheet(wb, ws, 'Monthly Bank Balance');
+          XLSXLib.writeFile(wb, `Bank_Balance_Sheet_Template_${activeAcct || 'Bank'}.xlsx`);
+        };
+
+        // Smart upload parser for Statement / Monthly Sheet
+        const handleBankFileUpload = (e) => {
+          handleFileUpload(e, (json, fileName, headers) => {
+            if (!json || json.length === 0) return;
+            setAuditUploadedData({ rows: json, fileName, headers });
+
+            const origHdrs = headers || Object.keys(json[0] || {});
+            const hdrs = origHdrs.map(h => String(h).toLowerCase().trim());
+            const findColIdx = (...names) => {
+              for (let i = 0; i < hdrs.length; i++) {
+                if (names.includes(hdrs[i])) return i;
+              }
+              for (let i = 0; i < hdrs.length; i++) {
+                for (const n of names) {
+                  if (hdrs[i].includes(n) || n.includes(hdrs[i])) return i;
+                }
+              }
+              return -1;
+            };
+
+            const monthColIdx = findColIdx('month', 'period', 'month name', 'month / year', 'month-year');
+            const balColIdx = findColIdx('bank balance', 'closing balance', 'statement balance', 'bank statement balance', 'balance', 'closing', 'bank statement', 'amount', 'balance sheet');
+
+            if (monthColIdx !== -1 && balColIdx !== -1) {
+              // Monthly Sheet Format
+              const newMonthlyBals = { ...monthlyBankBalances };
+              json.forEach(row => {
+                const mRaw = String(row[origHdrs[monthColIdx]] || '').trim();
+                const balRaw = String(row[origHdrs[balColIdx]] || '').replace(/[₹,\s]/g, '');
+                const balNum = parseFloat(balRaw);
+                const mNum = getMonthNumber(mRaw);
+                if (mNum && !isNaN(balNum)) {
+                  newMonthlyBals[`${activeAcct}_${mNum}`] = balNum;
+                }
+              });
+              setMonthlyBankBalances(newMonthlyBals);
+            } else {
+              // Transaction Statement Format
+              const dateColIdx = findColIdx('date', 'txn date', 'transaction date', 'value date', 'posting date');
+              const balColIdxTxn = findColIdx('balance', 'closing balance', 'running balance', 'bal');
+              if (dateColIdx !== -1 && balColIdxTxn !== -1) {
+                const newMonthlyBals = { ...monthlyBankBalances };
+                const rowsByMonth = {};
+                json.forEach(row => {
+                  const dVal = row[origHdrs[dateColIdx]];
+                  const mNum = getMonthNumber(dVal);
+                  if (mNum) {
+                    if (!rowsByMonth[mNum]) rowsByMonth[mNum] = [];
+                    rowsByMonth[mNum].push(row);
+                  }
+                });
+                Object.entries(rowsByMonth).forEach(([mNum, mRows]) => {
+                  const lastRow = mRows[mRows.length - 1];
+                  const balVal = parseFloat(String(lastRow[origHdrs[balColIdxTxn]] || '0').replace(/[₹,\s]/g, ''));
+                  if (!isNaN(balVal)) {
+                    newMonthlyBals[`${activeAcct}_${mNum}`] = balVal;
+                  }
+                });
+                setMonthlyBankBalances(newMonthlyBals);
+              }
+            }
+          });
+        };
+
+        // =====================================================================
+        // VIEW 1: 12-MONTH BANK AUDIT OVERVIEW (WHEN auditBankMonth === null)
+        // =====================================================================
+        if (auditBankMonth === null) {
+          return (
+            <div>
+              <button className="dd-back-btn" onClick={() => setAuditSubView(null)}>
+                ← Back to Audit
+              </button>
+
+              {renderExportToolbar(`12-Month Bank Audit - ${activeAcct}`, 'audit12MonthBankTable')}
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px', margin: '15px 0' }}>
+                <div style={{ border: '2px dashed #6366f1', borderRadius: '12px', padding: '20px', textAlign: 'center', background: '#f5f3ff' }}>
+                  <div style={{ fontSize: '28px', marginBottom: '6px' }}>📄</div>
+                  <div style={{ fontWeight: 700, color: '#4f46e5', marginBottom: '4px', fontSize: '14px' }}>
+                    Upload Bank Statement / Balance Sheet
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '12px' }}>
+                    Drop Excel/CSV statement with transactions or 12-month closing balances
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                    <label style={{ background: '#6366f1', color: '#fff', padding: '7px 16px', borderRadius: '6px', cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}>
+                      Browse File
+                      <input
+                        type="file"
+                        accept=".xlsx,.xls,.csv"
+                        style={{ display: 'none' }}
+                        onChange={handleBankFileUpload}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={downloadBankTemplate}
+                      style={{ background: '#fff', color: '#4f46e5', border: '1px solid #c7d2fe', padding: '7px 14px', borderRadius: '6px', cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}
+                      title="Download blank 12-month bank balance sheet template"
+                    >
+                      📥 Download 12-Month Template
+                    </button>
+                  </div>
+                  {auditUploadedData && (
+                    <div style={{ marginTop: '10px', fontSize: '12px', color: '#059669', fontWeight: 600 }}>
+                      ✓ Loaded {auditUploadedData.rows.length} entries from {auditUploadedData.fileName}
+                    </div>
+                  )}
+                </div>
+
+                <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '16px', fontSize: '12px' }}>
+                  <div style={{ fontWeight: 700, color: '#1e293b', marginBottom: '8px', fontSize: '13px' }}>🏦 12-Month Bank Audit Workflow</div>
+                  <div style={{ color: '#475569', lineHeight: 1.6 }}>
+                    <div><strong>1. 12 Months Breakdown:</strong> Fixed January to December order with voucher counts, debits, credits, and closing book balances.</div>
+                    <div><strong>2. Upload Statement:</strong> Use the <strong>Upload</strong> buttons to import statement balances and auto-match vouchers.</div>
+                    <div><strong>3. Difference & Variance:</strong> Real-time difference calculation (<span style={{ color: '#059669', fontWeight: 600 }}>✓ Matched</span> / <span style={{ color: '#dc2626', fontWeight: 600 }}>Variance</span>).</div>
+                    <div><strong>4. Month Drill Down:</strong> Click on any <strong>Month Name</strong> (e.g. <em>January →</em>) to drill down into granular vouchers and 4-Pass Smart Matching.</div>
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ marginBottom: '16px' }}>
+                <label style={{ fontSize: '12px', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '6px' }}>
+                  SELECT BANK ACCOUNT
+                </label>
+                <select
+                  value={activeAcct}
+                  onChange={(e) => setAuditBankSelect(e.target.value)}
+                  style={{ padding: '8px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px', minWidth: '260px', fontWeight: 600, color: '#1e293b', background: '#fff' }}
+                >
+                  <option value="">-- Select Account --</option>
+                  {bankAccts.map((a, i) => (
+                    <option key={i} value={a}>{a}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="dd-summary">
+                <div className="dd-summary-card"><div className="dd-sum-label">Opening Balance</div><div className="dd-sum-val" style={{ color: '#6366f1' }}>{fmtINR(bookOB)}</div></div>
+                <div className="dd-summary-card"><div className="dd-sum-label">Total Debit</div><div className="dd-sum-val" style={{ color: '#dc2626' }}>{fmtINR(totalYearDr)}</div></div>
+                <div className="dd-summary-card"><div className="dd-sum-label">Total Credit</div><div className="dd-sum-val" style={{ color: '#059669' }}>{fmtINR(totalYearCr)}</div></div>
+                <div className="dd-summary-card"><div className="dd-sum-label">Closing Book Balance</div><div className={`dd-sum-val ${finalClosingBookBal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>{fmtINR(finalClosingBookBal)}</div></div>
+                <div className="dd-summary-card"><div className="dd-sum-label">Statement Balance</div><div className="dd-sum-val" style={{ color: '#7c3aed' }}>{totalBankBal !== null ? fmtINR(totalBankBal) : '—'}</div></div>
+                <div className="dd-summary-card"><div className="dd-sum-label">Total Difference</div><div className="dd-sum-val" style={{ color: totalDiff !== null ? (Math.abs(totalDiff) < 0.01 ? '#059669' : '#dc2626') : '#94a3b8' }}>{totalDiff !== null ? (Math.abs(totalDiff) < 0.01 ? '₹0.00' : fmtINR(totalDiff)) : '—'}</div></div>
+              </div>
+
+              <table className="dd-account-table" id="audit12MonthBankTable">
+                <thead>
+                  <tr>
+                    <th style={{ width: '140px' }}>Month</th>
+                    <th style={{ textAlign: 'center', width: '90px' }}>Count</th>
+                    <th style={{ textAlign: 'right' }}>Debit (₹)</th>
+                    <th style={{ textAlign: 'right' }}>Credit (₹)</th>
+                    <th style={{ textAlign: 'right' }}>Closing Book Balance (₹)</th>
+                    <th style={{ textAlign: 'right', minWidth: '240px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px' }}>
+                        <span>Bank Statement Balance (₹)</span>
+                        <label
+                          style={{
+                            background: '#7c3aed',
+                            color: '#fff',
+                            padding: '3px 9px',
+                            borderRadius: '5px',
+                            cursor: 'pointer',
+                            fontSize: '11px',
+                            fontWeight: 600,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            boxShadow: '0 1px 3px rgba(124, 58, 237, 0.3)'
+                          }}
+                          title="Upload Bank Statement or Monthly Balance Sheet"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          📤 Upload
+                          <input
+                            type="file"
+                            accept=".xlsx,.xls,.csv"
+                            style={{ display: 'none' }}
+                            onChange={handleBankFileUpload}
+                          />
+                        </label>
+                      </div>
+                    </th>
+                    <th style={{ textAlign: 'right', width: '140px' }}>Difference (₹)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {monthlyBreakdown.map((row, i) => (
+                    <tr
+                      key={i}
+                      style={{ cursor: 'pointer' }}
+                      onClick={() => setAuditBankMonth(row.monthNum)}
+                      title={`Click ${row.monthName} to drill down into monthly reconciliation`}
+                    >
+                      <td style={{ fontWeight: 700 }}>
+                        <span
+                          style={{
+                            color: '#4f46e5',
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            fontWeight: 700
+                          }}
+                        >
+                          <span>{row.monthName}</span>
+                          <span style={{ fontSize: '13px', color: '#6366f1' }}>→</span>
+                        </span>
+                      </td>
+                      <td style={{ textAlign: 'center' }}>
+                        <span style={{ background: '#f1f5f9', color: '#475569', padding: '2px 8px', borderRadius: '12px', fontSize: '11.5px', fontWeight: 600 }}>
+                          {row.count}
+                        </span>
+                      </td>
+                      <td style={{ textAlign: 'right', color: row.dr > 0 ? '#dc2626' : '#94a3b8', fontWeight: 600 }}>
+                        {row.dr > 0 ? fmtINR(row.dr) : '—'}
+                      </td>
+                      <td style={{ textAlign: 'right', color: row.cr > 0 ? '#059669' : '#94a3b8', fontWeight: 600 }}>
+                        {row.cr > 0 ? fmtINR(row.cr) : '—'}
+                      </td>
+                      <td style={{ textAlign: 'right', fontWeight: 700, color: '#1e293b' }}>
+                        {fmtINR(row.closingBookBal)}
+                      </td>
+                      <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
+                        {row.bankBal !== null ? (
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                            <span style={{ fontWeight: 700, color: '#7c3aed', fontSize: '12.5px' }}>
+                              {fmtINR(row.bankBal)}
+                            </span>
+                            <label
+                              style={{
+                                background: '#f5f3ff',
+                                color: '#7c3aed',
+                                border: '1px solid #ddd6fe',
+                                padding: '2px 6px',
+                                borderRadius: '4px',
+                                cursor: 'pointer',
+                                fontSize: '10px',
+                                fontWeight: 600,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '2px'
+                              }}
+                              title="Re-upload statement / balance sheet"
+                            >
+                              📤
+                              <input
+                                type="file"
+                                accept=".xlsx,.xls,.csv"
+                                style={{ display: 'none' }}
+                                onChange={handleBankFileUpload}
+                              />
+                            </label>
+                          </div>
+                        ) : (
+                          <label
+                            style={{
+                              background: '#f5f3ff',
+                              color: '#6366f1',
+                              border: '1px dashed #c7d2fe',
+                              padding: '3px 10px',
+                              borderRadius: '5px',
+                              cursor: 'pointer',
+                              fontSize: '11px',
+                              fontWeight: 600,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              transition: 'all 0.15s'
+                            }}
+                            title="Upload statement / balance sheet for this month"
+                          >
+                            <span>📤</span>
+                            <span>Upload</span>
+                            <input
+                              type="file"
+                              accept=".xlsx,.xls,.csv"
+                              style={{ display: 'none' }}
+                              onChange={handleBankFileUpload}
+                            />
+                          </label>
+                        )}
+                      </td>
+                      <td style={{ textAlign: 'right', fontWeight: 700 }}>
+                        {row.diff === null ? (
+                          <span style={{ color: '#94a3b8' }}>—</span>
+                        ) : Math.abs(row.diff) < 0.01 ? (
+                          <span className="audit-tag" style={{ background: '#dcfce7', color: '#166534', fontSize: '11px', padding: '3px 8px', borderRadius: '4px' }}>
+                            ✓ Matched
+                          </span>
+                        ) : row.diff > 0 ? (
+                          <span className="audit-tag" style={{ background: '#fef3c7', color: '#92400e', fontSize: '11px', padding: '3px 8px', borderRadius: '4px' }}>
+                            +{fmtINR(row.diff)}
+                          </span>
+                        ) : (
+                          <span className="audit-tag" style={{ background: '#fee2e2', color: '#991b1b', fontSize: '11px', padding: '3px 8px', borderRadius: '4px' }}>
+                            {fmtINR(row.diff)}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr style={{ background: '#f8fafc', borderTop: '2px solid #cbd5e1', fontWeight: 700 }}>
+                    <td style={{ fontWeight: 800, color: '#0f172a' }}>TOTAL (12 Months)</td>
+                    <td style={{ textAlign: 'center', color: '#0f172a' }}>{totalYearCount}</td>
+                    <td style={{ textAlign: 'right', color: '#dc2626' }}>{fmtINR(totalYearDr)}</td>
+                    <td style={{ textAlign: 'right', color: '#059669' }}>{fmtINR(totalYearCr)}</td>
+                    <td style={{ textAlign: 'right', color: '#0f172a' }}>{fmtINR(finalClosingBookBal)}</td>
+                    <td style={{ textAlign: 'right', color: '#7c3aed' }}>{totalBankBal !== null ? fmtINR(totalBankBal) : '—'}</td>
+                    <td style={{ textAlign: 'right', color: totalDiff !== null ? (Math.abs(totalDiff) < 0.01 ? '#059669' : '#dc2626') : '#94a3b8' }}>
+                      {totalDiff !== null ? (Math.abs(totalDiff) < 0.01 ? '₹0.00' : fmtINR(totalDiff)) : '—'}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          );
+        }
+
+        // =====================================================================
+        // VIEW 2: POST DRILL DOWN — MONTH LEVEL RECONCILIATION & TRANSACTIONS
+        // =====================================================================
+        const selectedMonthObj = YEAR_MONTHS.find(m => m.m === auditBankMonth) || { m: auditBankMonth, name: `Month ${auditBankMonth}`, short: `M${auditBankMonth}` };
+        const selectedMonthData = monthlyBreakdown.find(m => m.monthNum === auditBankMonth) || {
+          count: 0, dr: 0, cr: 0, openingBookBal: bookOB, closingBookBal: bookOB, bankBal: null, diff: null
+        };
+
+        const monthBookTxns = bookTxns.filter((r) => getMonthNumber(r.d) === auditBankMonth);
+        const monthBookOB = selectedMonthData.openingBookBal;
+        const monthBookBalance = selectedMonthData.closingBookBal;
 
         // Perform 4-pass reconciliation if file uploaded
         let matched = [], unmatchedBook = [], unmatchedStmt = [];
@@ -3850,6 +4373,10 @@ export default function DrilldownModal({
             }
             if (!dateStr) return;
 
+            // Filter statement entries to selected month if date matches
+            const sMonth = getMonthNumber(dateStr);
+            if (sMonth && sMonth !== auditBankMonth) return;
+
             let dr = 0, cr = 0;
             if (colDebit && colCredit) {
               dr = parseFloat(String(row[colDebit] || '0').replace(/[₹,\s]/g, '')) || 0;
@@ -3865,7 +4392,7 @@ export default function DrilldownModal({
             stmtEntries.push({ idx, d: dateStr, desc, utr, upi, dr, cr, matched: false });
           });
 
-          const bookMatched = bookTxns.map((r, i) => {
+          const bookMatched = monthBookTxns.map((r, i) => {
             const bookDesc = [r.vn || '', r.di || '', r.lg || '', r.sh || ''].join(' ');
             return {
               ...r, idx: i, matched: false,
@@ -3875,84 +4402,105 @@ export default function DrilldownModal({
             };
           });
 
-          // PASS 0: UTR exact match
+          // ===================================================================
+          // SMART 4-PASS MATCHING ENGINE (Rules from Image 4)
+          // ===================================================================
+
+          // PASS 1: UTR / Ref No — exact reference match
           bookMatched.forEach((bk) => {
             if (bk.matched || !bk.utr) return;
             for (let s of stmtEntries) {
               if (s.matched || !s.utr) continue;
-              if (bk.utr === s.utr) {
+              if (bk.utr.toLowerCase() === s.utr.toLowerCase() || s.desc.toLowerCase().includes(bk.utr.toLowerCase()) || bk.bookDesc.toLowerCase().includes(s.utr.toLowerCase())) {
                 bk.matched = true; s.matched = true;
-                matched.push({ book: bk, stmt: s, method: 'UTR' });
+                matched.push({ book: bk, stmt: s, method: 'PASS 1: UTR / Ref No' });
                 break;
               }
             }
           });
 
-          // PASS 1: UPI ID match + Amount match
+          // PASS 2: UPI ID + amount match
           bookMatched.forEach((bk) => {
             if (bk.matched || !bk.upi) return;
             const amt = bk.dr > 0 ? bk.dr : bk.cr;
             for (let s of stmtEntries) {
               if (s.matched || !s.upi) continue;
-              if (bk.upi.toLowerCase() === s.upi.toLowerCase()) {
-                if (Math.abs(amt - s.dr) < 0.01 || Math.abs(amt - s.cr) < 0.01) {
+              if (bk.upi.toLowerCase() === s.upi.toLowerCase() || s.desc.toLowerCase().includes(bk.upi.toLowerCase())) {
+                const sAmt = s.dr > 0 ? s.dr : s.cr;
+                if (Math.abs(amt - sAmt) < 0.01) {
                   bk.matched = true; s.matched = true;
-                  matched.push({ book: bk, stmt: s, method: 'UPI' });
+                  matched.push({ book: bk, stmt: s, method: 'PASS 2: UPI ID' });
                   break;
                 }
               }
             }
           });
 
-          // PASS 2: Amount + Exact Date
+          // PASS 3: Amount + Date (exact & ±3 days)
+          // 3A: Exact Date + Amount match
           bookMatched.forEach((bk) => {
             if (bk.matched) return;
             const amt = bk.dr > 0 ? bk.dr : bk.cr;
             for (let s of stmtEntries) {
               if (s.matched) continue;
-              if ((Math.abs(amt - s.dr) < 0.01 || Math.abs(amt - s.cr) < 0.01) && bk.d === s.d) {
+              const sAmt = s.dr > 0 ? s.dr : s.cr;
+              if (Math.abs(amt - sAmt) < 0.01 && bk.d === s.d) {
                 bk.matched = true; s.matched = true;
-                matched.push({ book: bk, stmt: s, method: 'Amt+Date' });
+                matched.push({ book: bk, stmt: s, method: 'PASS 3: Amount + Date' });
                 break;
               }
             }
           });
 
-          // PASS 3: Amount match within ±3 days
+          // 3B: Amount match within ±3 days
           bookMatched.forEach((bk) => {
             if (bk.matched) return;
             const amt = bk.dr > 0 ? bk.dr : bk.cr;
             for (let s of stmtEntries) {
               if (s.matched) continue;
-              const dayDiff = Math.abs(new Date(bk.d) - new Date(s.d)) / 86400000;
-              if (dayDiff <= 3 && (Math.abs(amt - s.dr) < 0.01 || Math.abs(amt - s.cr) < 0.01)) {
-                bk.matched = true; s.matched = true;
-                matched.push({ book: bk, stmt: s, method: 'Amt+~Date' });
-                break;
+              const sAmt = s.dr > 0 ? s.dr : s.cr;
+              if (Math.abs(amt - sAmt) < 0.01) {
+                const dayDiff = Math.abs(new Date(bk.d) - new Date(s.d)) / 86400000;
+                if (dayDiff <= 3) {
+                  bk.matched = true; s.matched = true;
+                  matched.push({ book: bk, stmt: s, method: 'PASS 3: Amount + Date (±3d)' });
+                  break;
+                }
               }
             }
           });
 
-          // PASS 4: Description similarity score + Amount match (±5 days)
+          // PASS 4: Description similarity + amount
           bookMatched.forEach((bk) => {
             if (bk.matched) return;
             const amt = bk.dr > 0 ? bk.dr : bk.cr;
-            const bkWords = bk.bookDesc.toLowerCase().split(/\s+/).filter(w => w.length > 3);
+            const stopWords = ['paid', 'being', 'charges', 'charge', 'bank', 'from', 'to', 'for', 'and', 'the', 'account', 'a/c', 'transfer', 'towards', 'amount', 'with', 'rtgs', 'neft', 'imps', 'chq', 'cheque'];
+            const bkWords = bk.bookDesc.toLowerCase().split(/[\s,\.\-\/\(\)]+/).filter(w => w.length >= 3 && !stopWords.includes(w));
             if (bkWords.length === 0) return;
+
             let bestMatch = null, bestScore = 0;
             for (let s of stmtEntries) {
               if (s.matched) continue;
+              const sAmt = s.dr > 0 ? s.dr : s.cr;
+              if (Math.abs(amt - sAmt) >= 0.01) continue;
+
               const dayDiff = Math.abs(new Date(bk.d) - new Date(s.d)) / 86400000;
-              if (dayDiff > 5) continue;
-              if (!Math.abs(amt - s.dr) < 0.01 && !Math.abs(amt - s.cr) < 0.01) continue;
-              const sWords = s.desc.toLowerCase().split(/\s+/);
+              if (dayDiff > 7) continue;
+
+              const sWords = s.desc.toLowerCase().split(/[\s,\.\-\/\(\)]+/).filter(w => w.length >= 3 && !stopWords.includes(w));
               let score = 0;
-              bkWords.forEach(w => { if (sWords.some(sw => sw.includes(w) || w.includes(sw))) score++; });
-              if (score > bestScore) { bestScore = score; bestMatch = s; }
+              bkWords.forEach(w => {
+                if (sWords.some(sw => sw.includes(w) || w.includes(sw))) score += 2;
+              });
+              if (score > bestScore) {
+                bestScore = score;
+                bestMatch = s;
+              }
             }
-            if (bestMatch && bestScore >= 1) {
-              bk.matched = true; bestMatch.matched = true;
-              matched.push({ book: bk, stmt: bestMatch, method: 'Desc+Amt' });
+            if (bestMatch && bestScore >= 2) {
+              bk.matched = true;
+              bestMatch.matched = true;
+              matched.push({ book: bk, stmt: bestMatch, method: 'PASS 4: Description' });
             }
           });
 
@@ -3963,45 +4511,18 @@ export default function DrilldownModal({
 
         return (
           <div>
-            <button className="dd-back-btn" onClick={() => setAuditSubView(null)}>
-              ← Back to Audit
-            </button>
-
-            {renderExportToolbar('Bank Reconciliation', 'auditBankRecTable')}
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px', margin: '15px 0' }}>
-              <div style={{ border: '2px dashed #7c3aed', borderRadius: '12px', padding: '24px', textAlign: 'center', background: '#f5f3ff' }}>
-                <div style={{ fontSize: '28px', marginBottom: '8px' }}>📄</div>
-                <div style={{ fontWeight: 600, color: '#7c3aed', marginBottom: '4px' }}>Upload Bank Statement</div>
-                <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '12px' }}>Drop Excel/CSV file here or click to browse</div>
-                <label style={{ background: '#7c3aed', color: '#fff', padding: '6px 14px', borderRadius: '6px', cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}>
-                  Browse File
-                  <input
-                    type="file"
-                    accept=".xlsx,.xls,.csv"
-                    style={{ display: 'none' }}
-                    onChange={(e) => handleFileUpload(e, (json, name, headers) => setAuditUploadedData({ rows: json, fileName: name, headers }))}
-                  />
-                </label>
-                {auditUploadedData && (
-                  <div style={{ marginTop: '10px', fontSize: '12px', color: '#059669', fontWeight: 600 }}>
-                    ✓ Loaded {auditUploadedData.rows.length} entries from {auditUploadedData.fileName}
-                  </div>
-                )}
-              </div>
-
-              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '16px', fontSize: '12px' }}>
-                <div style={{ fontWeight: 700, color: '#1e293b', marginBottom: '8px', fontSize: '13px' }}>📝 Smart Matching — How it works</div>
-                <div style={{ color: '#475569', lineHeight: 1.6 }}>
-                  <div><strong style={{ color: '#166534' }}>PASS 1: UTR / Ref No</strong> — exact reference match</div>
-                  <div><strong style={{ color: '#1e40af' }}>PASS 2: UPI ID</strong> + amount match</div>
-                  <div><strong style={{ color: '#92400e' }}>PASS 3: Amount + Date</strong> (exact & ±3 days)</div>
-                  <div><strong style={{ color: '#6b21a8' }}>PASS 4: Description</strong> similarity + amount</div>
-                </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
+              <button className="dd-back-btn" onClick={() => setAuditBankMonth(null)} style={{ margin: 0 }}>
+                ← Back to 12-Month Overview
+              </button>
+              <div style={{ fontSize: '13px', fontWeight: 700, color: '#4f46e5' }}>
+                Reconciling: {activeAcct} — {selectedMonthObj.name}
               </div>
             </div>
 
-            <div style={{ marginBottom: '16px' }}>
+            {renderExportToolbar(`Bank Reconciliation - ${activeAcct} - ${selectedMonthObj.name}`, 'auditBankRecTable')}
+
+            <div style={{ marginBottom: '16px', marginTop: '12px' }}>
               <label style={{ fontSize: '12px', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '6px' }}>
                 SELECT BANK ACCOUNT
               </label>
@@ -4018,126 +4539,724 @@ export default function DrilldownModal({
             </div>
 
             <div className="dd-summary">
-              <div className="dd-summary-card"><div className="dd-sum-label">Opening Balance</div><div className="dd-sum-val" style={{ color: '#6366f1' }}>{fmtINR(bookOB)}</div></div>
-              <div className="dd-summary-card"><div className="dd-sum-label">Total Debit</div><div className="dd-sum-val" style={{ color: '#dc2626' }}>{fmtINR(bookTotalDr)}</div></div>
-              <div className="dd-summary-card"><div className="dd-sum-label">Total Credit</div><div className="dd-sum-val" style={{ color: '#059669' }}>{fmtINR(bookTotalCr)}</div></div>
-              <div className="dd-summary-card"><div className="dd-sum-label">Book Balance</div><div className={`dd-sum-val ${bookBalance >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>{fmtINR(bookBalance)}</div></div>
+              <div className="dd-summary-card"><div className="dd-sum-label">Month Opening Bal</div><div className="dd-sum-val" style={{ color: '#6366f1' }}>{fmtINR(monthBookOB)}</div></div>
+              <div className="dd-summary-card"><div className="dd-sum-label">Month Debit</div><div className="dd-sum-val" style={{ color: '#dc2626' }}>{fmtINR(selectedMonthData.dr)}</div></div>
+              <div className="dd-summary-card"><div className="dd-sum-label">Month Credit</div><div className="dd-sum-val" style={{ color: '#059669' }}>{fmtINR(selectedMonthData.cr)}</div></div>
+              <div className="dd-summary-card"><div className="dd-sum-label">Closing Book Balance</div><div className={`dd-sum-val ${monthBookBalance >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>{fmtINR(monthBookBalance)}</div></div>
+              <div className="dd-summary-card"><div className="dd-sum-label">Statement Balance</div><div className="dd-sum-val" style={{ color: '#7c3aed' }}>{selectedMonthData.bankBal !== null ? fmtINR(selectedMonthData.bankBal) : '—'}</div></div>
+              <div className="dd-summary-card"><div className="dd-sum-label">Month Difference</div><div className="dd-sum-val" style={{ color: selectedMonthData.diff !== null ? (Math.abs(selectedMonthData.diff) < 0.01 ? '#059669' : '#dc2626') : '#94a3b8' }}>{selectedMonthData.diff !== null ? (Math.abs(selectedMonthData.diff) < 0.01 ? '₹0.00' : fmtINR(selectedMonthData.diff)) : '—'}</div></div>
             </div>
 
-            {auditUploadedData ? (
-              <div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', margin: '15px 0' }}>
-                  <div className="audit-summary-card" style={{ border: '2px solid #059669' }}><div className="label">✅ Matched</div><div className="value" style={{ color: '#059669' }}>{matched.length}</div></div>
-                  <div className="audit-summary-card" style={{ border: '2px solid #dc2626' }}><div className="label">❌ Not in Statement</div><div className="value" style={{ color: '#dc2626' }}>{unmatchedBook.length}</div></div>
-                  <div className="audit-summary-card" style={{ border: '2px solid #d97706' }}><div className="label">⚠️ Not in Books</div><div className="value" style={{ color: '#d97706' }}>{unmatchedStmt.length}</div></div>
-                  <div className="audit-summary-card" style={{ border: '2px solid #3b82f6' }}><div className="label">📊 Total Entries</div><div className="value" style={{ color: '#3b82f6' }}>{bookTxns.length + auditUploadedData.rows.length}</div></div>
+            {/* 4-Pass Smart Matching Rules Display */}
+            <div style={{
+              background: '#f8fafc',
+              border: '1px solid #e2e8f0',
+              borderRadius: '10px',
+              padding: '12px 16px',
+              margin: '16px 0'
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '6px' }}>
+                <div style={{ fontWeight: 700, fontSize: '12.5px', color: '#1e293b', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <span>⚡ 4-Pass Smart Matching Rules</span>
+                  <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 500 }}>(Auto-reconciliation engine)</span>
                 </div>
-
-                <div style={{ display: 'flex', gap: '8px', margin: '10px 0' }}>
-                  <button className={`audit-filter-btn ${auditFilter === 'all' ? 'active' : ''}`} onClick={() => setAuditFilter('all')}>All ({matched.length + unmatchedBook.length + unmatchedStmt.length})</button>
-                  <button className={`audit-filter-btn ${auditFilter === 'matched' ? 'active' : ''}`} onClick={() => setAuditFilter('matched')}>Matched ({matched.length})</button>
-                  <button className={`audit-filter-btn ${auditFilter === 'unmatched-book' ? 'active' : ''}`} onClick={() => setAuditFilter('unmatched-book')}>Not in Statement ({unmatchedBook.length})</button>
-                  <button className={`audit-filter-btn ${auditFilter === 'unmatched-stmt' ? 'active' : ''}`} onClick={() => setAuditFilter('unmatched-stmt')}>Not in Books ({unmatchedStmt.length})</button>
-                </div>
-
-                <table className="dd-account-table" id="auditBankRecTable">
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Book Description</th>
-                      <th>Bank Narration</th>
-                      <th>UTR / Ref</th>
-                      <th>UPI ID</th>
-                      <th style={{ textAlign: 'right' }}>Book Amt (₹)</th>
-                      <th style={{ textAlign: 'right' }}>Bank Amt (₹)</th>
-                      <th style={{ textAlign: 'center' }}>Match</th>
-                      <th style={{ textAlign: 'center' }}>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(auditFilter === 'all' || auditFilter === 'matched') && matched.map((m, i) => {
-                      const bookAmt = m.book.dr > 0 ? m.book.dr : m.book.cr;
-                      const stmtAmt = m.stmt.dr > 0 ? m.stmt.dr : m.stmt.cr;
-                      return (
-                        <tr key={`m_${i}`}>
-                          <td>{formatDate(m.book.d)}</td>
-                          <td className="acct-name">{m.book.lg}</td>
-                          <td style={{ fontSize: '11px' }}>{m.stmt.desc}</td>
-                          <td style={{ fontSize: '11px', color: '#6366f1' }}>{m.book.utr || m.stmt.utr || '-'}</td>
-                          <td style={{ fontSize: '11px', color: '#0891b2' }}>{m.book.upi || m.stmt.upi || '-'}</td>
-                          <td style={{ textAlign: 'right', fontWeight: 600 }}>{fmtINR(bookAmt)}</td>
-                          <td style={{ textAlign: 'right', fontWeight: 600 }}>{fmtINR(stmtAmt)}</td>
-                          <td style={{ textAlign: 'center', fontSize: '11px', color: '#64748b' }}>{m.method}</td>
-                          <td style={{ textAlign: 'center' }}><span className="audit-tag audit-status-matched">✓ Matched</span></td>
-                        </tr>
-                      );
-                    })}
-
-                    {(auditFilter === 'all' || auditFilter === 'unmatched-book') && unmatchedBook.map((b, i) => {
-                      const amt = b.dr > 0 ? b.dr : b.cr;
-                      return (
-                        <tr key={`ub_${i}`} style={{ background: '#fef2f2' }}>
-                          <td>{formatDate(b.d)}</td>
-                          <td className="acct-name">{b.lg}</td>
-                          <td style={{ color: '#94a3b8' }}>—</td>
-                          <td style={{ fontSize: '11px', color: '#6366f1' }}>{b.utr || '-'}</td>
-                          <td style={{ fontSize: '11px', color: '#0891b2' }}>{b.upi || '-'}</td>
-                          <td style={{ textAlign: 'right', fontWeight: 600 }}>{fmtINR(amt)}</td>
-                          <td style={{ textAlign: 'right', color: '#94a3b8' }}>—</td>
-                          <td style={{ textAlign: 'center', color: '#94a3b8' }}>—</td>
-                          <td style={{ textAlign: 'center' }}><span className="audit-tag audit-status-unmatched">Not in Stmt</span></td>
-                        </tr>
-                      );
-                    })}
-
-                    {(auditFilter === 'all' || auditFilter === 'unmatched-stmt') && unmatchedStmt.map((s, i) => {
-                      const amt = s.dr > 0 ? s.dr : s.cr;
-                      return (
-                        <tr key={`us_${i}`} style={{ background: '#fffbeb' }}>
-                          <td>{formatDate(s.d)}</td>
-                          <td style={{ color: '#94a3b8' }}>—</td>
-                          <td style={{ fontSize: '11px' }}>{s.desc}</td>
-                          <td style={{ fontSize: '11px', color: '#6366f1' }}>{s.utr || '-'}</td>
-                          <td style={{ fontSize: '11px', color: '#0891b2' }}>{s.upi || '-'}</td>
-                          <td style={{ textAlign: 'right', color: '#94a3b8' }}>—</td>
-                          <td style={{ textAlign: 'right', fontWeight: 600 }}>{fmtINR(amt)}</td>
-                          <td style={{ textAlign: 'center', color: '#94a3b8' }}>—</td>
-                          <td style={{ textAlign: 'center' }}><span className="audit-tag" style={{ background: '#fef3c7', color: '#92400e' }}>Not in Books</span></td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                {auditUploadedData && (
+                  <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#059669', background: '#dcfce7', padding: '2px 8px', borderRadius: '4px' }}>
+                    {matched.length} Matched / {monthBookTxns.length + (auditUploadedData.rows || []).length} Total
+                  </div>
+                )}
               </div>
-            ) : (
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px' }}>
+                <div style={{ background: '#fff', border: '1px solid #bbf7d0', borderRadius: '8px', padding: '10px 12px', borderLeft: '4px solid #16a34a' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3px' }}>
+                    <span style={{ fontWeight: 700, fontSize: '11.5px', color: '#15803d' }}>PASS 1: UTR / Ref No</span>
+                    {auditUploadedData && (
+                      <span style={{ background: '#dcfce7', color: '#166534', fontSize: '10.5px', fontWeight: 700, padding: '1px 6px', borderRadius: '10px' }}>
+                        {matched.filter(m => m.method.includes('PASS 1')).length}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ fontSize: '11px', color: '#475569', lineHeight: 1.3 }}>
+                    Exact reference, Cheque No, or UTR/IMPS/NEFT match
+                  </div>
+                </div>
+
+                <div style={{ background: '#fff', border: '1px solid #bfdbfe', borderRadius: '8px', padding: '10px 12px', borderLeft: '4px solid #2563eb' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3px' }}>
+                    <span style={{ fontWeight: 700, fontSize: '11.5px', color: '#1d4ed8' }}>PASS 2: UPI ID</span>
+                    {auditUploadedData && (
+                      <span style={{ background: '#dbeafe', color: '#1e40af', fontSize: '10.5px', fontWeight: 700, padding: '1px 6px', borderRadius: '10px' }}>
+                        {matched.filter(m => m.method.includes('PASS 2')).length}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ fontSize: '11px', color: '#475569', lineHeight: 1.3 }}>
+                    VPA / UPI handle match + exact transaction amount
+                  </div>
+                </div>
+
+                <div style={{ background: '#fff', border: '1px solid #fed7aa', borderRadius: '8px', padding: '10px 12px', borderLeft: '4px solid #ea580c' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3px' }}>
+                    <span style={{ fontWeight: 700, fontSize: '11.5px', color: '#c2410c' }}>PASS 3: Amount + Date</span>
+                    {auditUploadedData && (
+                      <span style={{ background: '#ffedd5', color: '#9a3412', fontSize: '10.5px', fontWeight: 700, padding: '1px 6px', borderRadius: '10px' }}>
+                        {matched.filter(m => m.method.includes('PASS 3')).length}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ fontSize: '11px', color: '#475569', lineHeight: 1.3 }}>
+                    Exact amount match within ±3 days clearing window
+                  </div>
+                </div>
+
+                <div style={{ background: '#fff', border: '1px solid #e9d5ff', borderRadius: '8px', padding: '10px 12px', borderLeft: '4px solid #9333ea' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3px' }}>
+                    <span style={{ fontWeight: 700, fontSize: '11.5px', color: '#7e22ce' }}>PASS 4: Description</span>
+                    {auditUploadedData && (
+                      <span style={{ background: '#f3e8ff', color: '#6b21a8', fontSize: '10.5px', fontWeight: 700, padding: '1px 6px', borderRadius: '10px' }}>
+                        {matched.filter(m => m.method.includes('PASS 4')).length}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ fontSize: '11px', color: '#475569', lineHeight: 1.3 }}>
+                    Party narration & keyword overlap + amount match
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 5 Dedicated Interactive Options: Matched, Unmatched, Missed in Tally, Missed in Bank Statement, Difference */}
+            <div style={{ display: 'flex', gap: '8px', margin: '20px 0 16px 0', borderBottom: '2px solid #e2e8f0', paddingBottom: '14px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <button
+                type="button"
+                className={`audit-filter-btn ${bankDetailTab === 'matched' ? 'active' : ''}`}
+                onClick={() => setBankDetailTab('matched')}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: '8px',
+                  fontSize: '12.5px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  border: bankDetailTab === 'matched' ? '2px solid #059669' : '1px solid #cbd5e1',
+                  background: bankDetailTab === 'matched' ? '#ecfdf5' : '#fff',
+                  color: bankDetailTab === 'matched' ? '#065f46' : '#475569',
+                  boxShadow: bankDetailTab === 'matched' ? '0 2px 6px rgba(5, 150, 105, 0.15)' : 'none',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                <span>✅ Matched</span>
+                <span style={{
+                  background: bankDetailTab === 'matched' ? '#059669' : '#e2e8f0',
+                  color: bankDetailTab === 'matched' ? '#fff' : '#475569',
+                  padding: '2px 7px',
+                  borderRadius: '12px',
+                  fontSize: '10.5px',
+                  fontWeight: 700
+                }}>
+                  {matched.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className={`audit-filter-btn ${bankDetailTab === 'unmatched' ? 'active' : ''}`}
+                onClick={() => setBankDetailTab('unmatched')}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: '8px',
+                  fontSize: '12.5px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  border: bankDetailTab === 'unmatched' ? '2px solid #f59e0b' : '1px solid #cbd5e1',
+                  background: bankDetailTab === 'unmatched' ? '#fffbeb' : '#fff',
+                  color: bankDetailTab === 'unmatched' ? '#92400e' : '#475569',
+                  boxShadow: bankDetailTab === 'unmatched' ? '0 2px 6px rgba(245, 158, 11, 0.15)' : 'none',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                <span>⚠️ Unmatched</span>
+                <span style={{
+                  background: bankDetailTab === 'unmatched' ? '#f59e0b' : '#e2e8f0',
+                  color: bankDetailTab === 'unmatched' ? '#fff' : '#475569',
+                  padding: '2px 7px',
+                  borderRadius: '12px',
+                  fontSize: '10.5px',
+                  fontWeight: 700
+                }}>
+                  {auditUploadedData ? (unmatchedBook.length + unmatchedStmt.length) : monthBookTxns.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className={`audit-filter-btn ${bankDetailTab === 'missed_tally' ? 'active' : ''}`}
+                onClick={() => setBankDetailTab('missed_tally')}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: '8px',
+                  fontSize: '12.5px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  border: bankDetailTab === 'missed_tally' ? '2px solid #d97706' : '1px solid #cbd5e1',
+                  background: bankDetailTab === 'missed_tally' ? '#fef3c7' : '#fff',
+                  color: bankDetailTab === 'missed_tally' ? '#92400e' : '#475569',
+                  boxShadow: bankDetailTab === 'missed_tally' ? '0 2px 6px rgba(217, 119, 6, 0.15)' : 'none',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                <span>📥 Missed in Tally</span>
+                <span style={{
+                  background: bankDetailTab === 'missed_tally' ? '#d97706' : '#e2e8f0',
+                  color: bankDetailTab === 'missed_tally' ? '#fff' : '#475569',
+                  padding: '2px 7px',
+                  borderRadius: '12px',
+                  fontSize: '10.5px',
+                  fontWeight: 700
+                }}>
+                  {unmatchedStmt.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className={`audit-filter-btn ${bankDetailTab === 'missed_bank' ? 'active' : ''}`}
+                onClick={() => setBankDetailTab('missed_bank')}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: '8px',
+                  fontSize: '12.5px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  border: bankDetailTab === 'missed_bank' ? '2px solid #dc2626' : '1px solid #cbd5e1',
+                  background: bankDetailTab === 'missed_bank' ? '#fef2f2' : '#fff',
+                  color: bankDetailTab === 'missed_bank' ? '#991b1b' : '#475569',
+                  boxShadow: bankDetailTab === 'missed_bank' ? '0 2px 6px rgba(220, 38, 38, 0.15)' : 'none',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                <span>❌ Missed in Bank Statement</span>
+                <span style={{
+                  background: bankDetailTab === 'missed_bank' ? '#dc2626' : '#e2e8f0',
+                  color: bankDetailTab === 'missed_bank' ? '#fff' : '#475569',
+                  padding: '2px 7px',
+                  borderRadius: '12px',
+                  fontSize: '10.5px',
+                  fontWeight: 700
+                }}>
+                  {unmatchedBook.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className={`audit-filter-btn ${bankDetailTab === 'difference' ? 'active' : ''}`}
+                onClick={() => setBankDetailTab('difference')}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: '8px',
+                  fontSize: '12.5px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  border: bankDetailTab === 'difference' ? '2px solid #7c3aed' : '1px solid #cbd5e1',
+                  background: bankDetailTab === 'difference' ? '#f5f3ff' : '#fff',
+                  color: bankDetailTab === 'difference' ? '#5b21b6' : '#475569',
+                  boxShadow: bankDetailTab === 'difference' ? '0 2px 6px rgba(124, 58, 237, 0.15)' : 'none',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                <span>⚖️ Difference</span>
+                <span style={{
+                  background: selectedMonthData.diff !== null && Math.abs(selectedMonthData.diff) < 0.01 ? '#059669' : selectedMonthData.diff !== null ? '#dc2626' : '#94a3b8',
+                  color: '#fff',
+                  padding: '2px 7px',
+                  borderRadius: '12px',
+                  fontSize: '10.5px',
+                  fontWeight: 700
+                }}>
+                  {selectedMonthData.diff !== null ? (Math.abs(selectedMonthData.diff) < 0.01 ? '₹0.00' : fmtINR(selectedMonthData.diff)) : '—'}
+                </span>
+              </button>
+            </div>
+
+            {/* TAB 1: MATCHED TRANSACTIONS */}
+            {bankDetailTab === 'matched' && (
               <div>
-                <div style={{ fontSize: '13px', color: '#64748b', margin: '10px 0' }}>📋 Book transactions summary for <strong>{activeAcct}</strong>. Upload bank statement above to reconcile.</div>
-                <table className="dd-account-table" id="auditBankRecTable">
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Description</th>
-                      <th>Vch No</th>
-                      <th>Vch Type</th>
-                      <th style={{ textAlign: 'right' }}>Debit (₹)</th>
-                      <th style={{ textAlign: 'right' }}>Credit (₹)</th>
-                      <th style={{ textAlign: 'right' }}>Running Bal</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {bookTxns.map((r, i) => (
-                      <tr key={i}>
-                        <td>{formatDate(r.d)}</td>
-                        <td className="acct-name">{r.di || r.lg}</td>
-                        <td style={{ fontSize: '11px', color: '#6366f1' }}>{r.vn || '-'}</td>
-                        <td>{r.vt}</td>
-                        <td style={{ textAlign: 'right', color: '#dc2626' }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
-                        <td style={{ textAlign: 'right', color: '#059669' }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
-                        <td style={{ textAlign: 'right', fontWeight: 600 }}>{fmtINR(bookOB + bookTxns.slice(0, i + 1).reduce((s, x) => s + x.dr - x.cr, 0))}</td>
+                {matched.length > 0 ? (
+                  <div>
+                    <div style={{ fontSize: '13px', color: '#065f46', background: '#ecfdf5', padding: '8px 14px', borderRadius: '6px', marginBottom: '12px', fontWeight: 600, border: '1px solid #a7f3d0' }}>
+                      ✓ {matched.length} transactions automatically matched between Tally Books and Bank Statement using 4-Pass Smart Matching.
+                    </div>
+                    <table className="dd-account-table" id="auditBankRecTable">
+                      <thead>
+                        <tr>
+                          <th>Date</th>
+                          <th>Book Description</th>
+                          <th>Bank Narration</th>
+                          <th>UTR / Ref</th>
+                          <th>UPI ID</th>
+                          <th style={{ textAlign: 'right' }}>Book Amt (₹)</th>
+                          <th style={{ textAlign: 'right' }}>Bank Amt (₹)</th>
+                          <th style={{ textAlign: 'center' }}>Match Rule</th>
+                          <th style={{ textAlign: 'center' }}>Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {matched.map((m, i) => {
+                          const bookAmt = m.book.dr > 0 ? m.book.dr : m.book.cr;
+                          const stmtAmt = m.stmt.dr > 0 ? m.stmt.dr : m.stmt.cr;
+                          const passColor = m.method.includes('PASS 1') ? '#166534' : m.method.includes('PASS 2') ? '#1e40af' : m.method.includes('PASS 3') ? '#92400e' : '#6b21a8';
+                          const passBg = m.method.includes('PASS 1') ? '#dcfce7' : m.method.includes('PASS 2') ? '#dbeafe' : m.method.includes('PASS 3') ? '#fef3c7' : '#f3e8ff';
+                          return (
+                            <tr key={`m_${i}`}>
+                              <td>{formatDate(m.book.d)}</td>
+                              <td className="acct-name">{m.book.lg}</td>
+                              <td style={{ fontSize: '11px' }}>{m.stmt.desc}</td>
+                              <td style={{ fontSize: '11px', color: '#6366f1' }}>{m.book.utr || m.stmt.utr || '-'}</td>
+                              <td style={{ fontSize: '11px', color: '#0891b2' }}>{m.book.upi || m.stmt.upi || '-'}</td>
+                              <td style={{ textAlign: 'right', fontWeight: 600 }}>{fmtINR(bookAmt)}</td>
+                              <td style={{ textAlign: 'right', fontWeight: 600 }}>{fmtINR(stmtAmt)}</td>
+                              <td style={{ textAlign: 'center' }}>
+                                <span className="audit-tag" style={{ background: passBg, color: passColor, fontSize: '10.5px', padding: '2px 7px', borderRadius: '4px', fontWeight: 600 }}>
+                                  {m.method}
+                                </span>
+                              </td>
+                              <td style={{ textAlign: 'center' }}><span className="audit-tag audit-status-matched">✓ Matched</span></td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div style={{ textAlign: 'center', padding: '40px 20px', background: '#f8fafc', borderRadius: '10px', border: '1px dashed #cbd5e1' }}>
+                    <div style={{ fontSize: '32px', marginBottom: '8px' }}>🔍</div>
+                    <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '15px', marginBottom: '4px' }}>
+                      {auditUploadedData ? 'No Matched Transactions Found' : 'Bank Statement Not Uploaded Yet'}
+                    </div>
+                    <div style={{ fontSize: '12.5px', color: '#64748b', maxWidth: '460px', margin: '0 auto 16px auto', lineHeight: 1.5 }}>
+                      {auditUploadedData
+                        ? `None of the Tally transactions in ${selectedMonthObj.name} matched the uploaded bank statement entries. Check the Unmatched tab for discrepancies.`
+                        : `Upload your bank statement for ${selectedMonthObj.name} to run the 4-Pass Smart Matching Engine (UTR, UPI, Amount ±3d, Description).`}
+                    </div>
+                    <label style={{ background: '#6366f1', color: '#fff', padding: '8px 18px', borderRadius: '6px', cursor: 'pointer', fontSize: '12px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      📤 Upload Bank Statement
+                      <input
+                        type="file"
+                        accept=".xlsx,.xls,.csv"
+                        style={{ display: 'none' }}
+                        onChange={handleBankFileUpload}
+                      />
+                    </label>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* TAB 2: ALL UNMATCHED TRANSACTIONS */}
+            {bankDetailTab === 'unmatched' && (
+              <div>
+                {auditUploadedData ? (
+                  <div>
+                    <div style={{ display: 'flex', gap: '8px', marginBottom: '12px', flexWrap: 'wrap' }}>
+                      <button
+                        className={`audit-filter-btn ${unmatchedSubTab === 'all' ? 'active' : ''}`}
+                        onClick={() => setUnmatchedSubTab('all')}
+                      >
+                        All Unmatched ({unmatchedBook.length + unmatchedStmt.length})
+                      </button>
+                      <button
+                        className={`audit-filter-btn ${unmatchedSubTab === 'book' ? 'active' : ''}`}
+                        onClick={() => setUnmatchedSubTab('book')}
+                      >
+                        ❌ Missed in Bank Statement ({unmatchedBook.length})
+                      </button>
+                      <button
+                        className={`audit-filter-btn ${unmatchedSubTab === 'stmt' ? 'active' : ''}`}
+                        onClick={() => setUnmatchedSubTab('stmt')}
+                      >
+                        📥 Missed in Tally ({unmatchedStmt.length})
+                      </button>
+                    </div>
+
+                    <table className="dd-account-table" id="auditBankRecTable">
+                      <thead>
+                        <tr>
+                          <th>Date</th>
+                          <th>Source</th>
+                          <th>Particulars / Narration</th>
+                          <th>UTR / Ref</th>
+                          <th>UPI ID</th>
+                          <th style={{ textAlign: 'right' }}>Debit (₹)</th>
+                          <th style={{ textAlign: 'right' }}>Credit (₹)</th>
+                          <th style={{ textAlign: 'center' }}>Reason / Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(unmatchedSubTab === 'all' || unmatchedSubTab === 'book') && unmatchedBook.map((b, i) => (
+                          <tr key={`ub_${i}`} style={{ background: '#fef2f2' }}>
+                            <td>{formatDate(b.d)}</td>
+                            <td><span style={{ fontSize: '11px', fontWeight: 600, color: '#4f46e5' }}>📚 Books</span></td>
+                            <td className="acct-name">{b.di || b.lg}</td>
+                            <td style={{ fontSize: '11px', color: '#6366f1' }}>{b.utr || '-'}</td>
+                            <td style={{ fontSize: '11px', color: '#0891b2' }}>{b.upi || '-'}</td>
+                            <td style={{ textAlign: 'right', color: b.dr > 0 ? '#dc2626' : '#94a3b8', fontWeight: 600 }}>{b.dr > 0 ? fmtINR(b.dr) : '-'}</td>
+                            <td style={{ textAlign: 'right', color: b.cr > 0 ? '#059669' : '#94a3b8', fontWeight: 600 }}>{b.cr > 0 ? fmtINR(b.cr) : '-'}</td>
+                            <td style={{ textAlign: 'center' }}><span className="audit-tag audit-status-unmatched">Missed in Bank</span></td>
+                          </tr>
+                        ))}
+
+                        {(unmatchedSubTab === 'all' || unmatchedSubTab === 'stmt') && unmatchedStmt.map((s, i) => (
+                          <tr key={`us_${i}`} style={{ background: '#fffbeb' }}>
+                            <td>{formatDate(s.d)}</td>
+                            <td><span style={{ fontSize: '11px', fontWeight: 600, color: '#7c3aed' }}>🏦 Bank Stmt</span></td>
+                            <td style={{ fontSize: '11.5px' }}>{s.desc}</td>
+                            <td style={{ fontSize: '11px', color: '#6366f1' }}>{s.utr || '-'}</td>
+                            <td style={{ fontSize: '11px', color: '#0891b2' }}>{s.upi || '-'}</td>
+                            <td style={{ textAlign: 'right', color: s.dr > 0 ? '#dc2626' : '#94a3b8', fontWeight: 600 }}>{s.dr > 0 ? fmtINR(s.dr) : '-'}</td>
+                            <td style={{ textAlign: 'right', color: s.cr > 0 ? '#059669' : '#94a3b8', fontWeight: 600 }}>{s.cr > 0 ? fmtINR(s.cr) : '-'}</td>
+                            <td style={{ textAlign: 'center' }}><span className="audit-tag" style={{ background: '#fef3c7', color: '#92400e' }}>Missed in Tally</span></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div>
+                    <div style={{ fontSize: '13px', color: '#64748b', margin: '6px 0 12px 0' }}>
+                      📋 Showing all <strong>{monthBookTxns.length}</strong> book transactions for <strong>{activeAcct}</strong> ({selectedMonthObj.name}). Upload bank statement to cross-verify.
+                    </div>
+                    <table className="dd-account-table" id="auditBankRecTable">
+                      <thead>
+                        <tr>
+                          <th>Date</th>
+                          <th>Description</th>
+                          <th>Vch No</th>
+                          <th>Vch Type</th>
+                          <th style={{ textAlign: 'right' }}>Debit (₹)</th>
+                          <th style={{ textAlign: 'right' }}>Credit (₹)</th>
+                          <th style={{ textAlign: 'right' }}>Running Bal</th>
+                          <th style={{ textAlign: 'center' }}>Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {monthBookTxns.length === 0 ? (
+                          <tr>
+                            <td colSpan="8" style={{ textAlign: 'center', color: '#94a3b8', padding: '24px 0' }}>
+                              No transactions found for {activeAcct} in {selectedMonthObj.name}.
+                            </td>
+                          </tr>
+                        ) : (
+                          monthBookTxns.map((r, i) => (
+                            <tr key={i}>
+                              <td>{formatDate(r.d)}</td>
+                              <td className="acct-name">{r.di || r.lg}</td>
+                              <td style={{ fontSize: '11px', color: '#6366f1' }}>{r.vn || '-'}</td>
+                              <td>{r.vt}</td>
+                              <td style={{ textAlign: 'right', color: '#dc2626' }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
+                              <td style={{ textAlign: 'right', color: '#059669' }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
+                              <td style={{ textAlign: 'right', fontWeight: 600 }}>{fmtINR(monthBookOB + monthBookTxns.slice(0, i + 1).reduce((s, x) => s + x.dr - x.cr, 0))}</td>
+                              <td style={{ textAlign: 'center' }}><span className="audit-tag" style={{ background: '#f1f5f9', color: '#475569' }}>Unverified</span></td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* TAB 3: MISSED IN TALLY (Bank entries missing from books) */}
+            {bankDetailTab === 'missed_tally' && (
+              <div>
+                {auditUploadedData ? (
+                  <div>
+                    <div style={{ fontSize: '12.5px', color: '#92400e', background: '#fef3c7', padding: '8px 14px', borderRadius: '6px', marginBottom: '12px', fontWeight: 600, border: '1px solid #fde68a' }}>
+                      📥 {unmatchedStmt.length} transactions appeared in the Bank Statement but were not found in Tally Books. (e.g. Bank charges, interest credits, direct customer UPIs).
+                    </div>
+                    {unmatchedStmt.length === 0 ? (
+                      <div style={{ textAlign: 'center', padding: '32px', background: '#f8fafc', borderRadius: '8px', color: '#059669', fontWeight: 600 }}>
+                        ✓ No missing entries in Tally! All bank statement transactions are recorded.
+                      </div>
+                    ) : (
+                      <table className="dd-account-table" id="auditBankRecTable">
+                        <thead>
+                          <tr>
+                            <th>Date</th>
+                            <th>Bank Narration</th>
+                            <th>UTR / Ref</th>
+                            <th>UPI ID</th>
+                            <th style={{ textAlign: 'right' }}>Withdrawal / Debit (₹)</th>
+                            <th style={{ textAlign: 'right' }}>Deposit / Credit (₹)</th>
+                            <th style={{ textAlign: 'center' }}>Status</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {unmatchedStmt.map((s, i) => (
+                            <tr key={`mt_${i}`} style={{ background: '#fffbeb' }}>
+                              <td>{formatDate(s.d)}</td>
+                              <td style={{ fontSize: '11.5px' }}>{s.desc}</td>
+                              <td style={{ fontSize: '11px', color: '#6366f1' }}>{s.utr || '-'}</td>
+                              <td style={{ fontSize: '11px', color: '#0891b2' }}>{s.upi || '-'}</td>
+                              <td style={{ textAlign: 'right', color: s.dr > 0 ? '#dc2626' : '#94a3b8', fontWeight: 600 }}>{s.dr > 0 ? fmtINR(s.dr) : '-'}</td>
+                              <td style={{ textAlign: 'right', color: s.cr > 0 ? '#059669' : '#94a3b8', fontWeight: 600 }}>{s.cr > 0 ? fmtINR(s.cr) : '-'}</td>
+                              <td style={{ textAlign: 'center' }}><span className="audit-tag" style={{ background: '#fef3c7', color: '#92400e' }}>Missed in Tally</span></td>
+                            </tr>
+                          ))}
+                        </tbody>
+                        <tfoot>
+                          <tr style={{ background: '#fef3c7', fontWeight: 700 }}>
+                            <td colSpan="4">TOTAL MISSED IN TALLY ({unmatchedStmt.length} items)</td>
+                            <td style={{ textAlign: 'right', color: '#dc2626' }}>{fmtINR(unmatchedStmt.reduce((s, x) => s + (x.dr || 0), 0))}</td>
+                            <td style={{ textAlign: 'right', color: '#059669' }}>{fmtINR(unmatchedStmt.reduce((s, x) => s + (x.cr || 0), 0))}</td>
+                            <td></td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    )}
+                  </div>
+                ) : (
+                  <div style={{ textAlign: 'center', padding: '36px 20px', background: '#f8fafc', borderRadius: '10px', border: '1px dashed #cbd5e1' }}>
+                    <div style={{ fontSize: '30px', marginBottom: '6px' }}>📥</div>
+                    <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '14px', marginBottom: '4px' }}>Upload Statement to Detect Entries Missed in Tally</div>
+                    <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '12px' }}>Upload your bank statement to identify unrecorded bank charges, interest, or direct transfers.</div>
+                    <label style={{ background: '#d97706', color: '#fff', padding: '7px 16px', borderRadius: '6px', cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}>
+                      📤 Upload Bank Statement
+                      <input type="file" accept=".xlsx,.xls,.csv" style={{ display: 'none' }} onChange={handleBankFileUpload} />
+                    </label>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* TAB 4: MISSED IN BANK STATEMENT (Book entries missing from statement) */}
+            {bankDetailTab === 'missed_bank' && (
+              <div>
+                {auditUploadedData ? (
+                  <div>
+                    <div style={{ fontSize: '12.5px', color: '#991b1b', background: '#fef2f2', padding: '8px 14px', borderRadius: '6px', marginBottom: '12px', fontWeight: 600, border: '1px solid #fecaca' }}>
+                      ❌ {unmatchedBook.length} transactions recorded in Tally did not appear in the Bank Statement. (e.g. Unpresented cheques, uncleared deposits, timing delays).
+                    </div>
+                    {unmatchedBook.length === 0 ? (
+                      <div style={{ textAlign: 'center', padding: '32px', background: '#f8fafc', borderRadius: '8px', color: '#059669', fontWeight: 600 }}>
+                        ✓ All Tally transactions for this month have cleared in the Bank Statement!
+                      </div>
+                    ) : (
+                      <table className="dd-account-table" id="auditBankRecTable">
+                        <thead>
+                          <tr>
+                            <th>Date</th>
+                            <th>Particulars / Ledger</th>
+                            <th>Vch No</th>
+                            <th>Vch Type</th>
+                            <th>UTR / Ref</th>
+                            <th>UPI ID</th>
+                            <th style={{ textAlign: 'right' }}>Debit / Receipt (₹)</th>
+                            <th style={{ textAlign: 'right' }}>Credit / Payment (₹)</th>
+                            <th style={{ textAlign: 'center' }}>Status</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {unmatchedBook.map((b, i) => (
+                            <tr key={`mb_${i}`} style={{ background: '#fef2f2' }}>
+                              <td>{formatDate(b.d)}</td>
+                              <td className="acct-name">{b.di || b.lg}</td>
+                              <td style={{ fontSize: '11px', color: '#6366f1' }}>{b.vn || '-'}</td>
+                              <td>{b.vt}</td>
+                              <td style={{ fontSize: '11px', color: '#6366f1' }}>{b.utr || '-'}</td>
+                              <td style={{ fontSize: '11px', color: '#0891b2' }}>{b.upi || '-'}</td>
+                              <td style={{ textAlign: 'right', color: b.dr > 0 ? '#dc2626' : '#94a3b8', fontWeight: 600 }}>{b.dr > 0 ? fmtINR(b.dr) : '-'}</td>
+                              <td style={{ textAlign: 'right', color: b.cr > 0 ? '#059669' : '#94a3b8', fontWeight: 600 }}>{b.cr > 0 ? fmtINR(b.cr) : '-'}</td>
+                              <td style={{ textAlign: 'center' }}><span className="audit-tag audit-status-unmatched">Missed in Bank</span></td>
+                            </tr>
+                          ))}
+                        </tbody>
+                        <tfoot>
+                          <tr style={{ background: '#fee2e2', fontWeight: 700 }}>
+                            <td colSpan="6">TOTAL MISSED IN BANK ({unmatchedBook.length} items)</td>
+                            <td style={{ textAlign: 'right', color: '#dc2626' }}>{fmtINR(unmatchedBook.reduce((s, x) => s + (x.dr || 0), 0))}</td>
+                            <td style={{ textAlign: 'right', color: '#059669' }}>{fmtINR(unmatchedBook.reduce((s, x) => s + (x.cr || 0), 0))}</td>
+                            <td></td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    )}
+                  </div>
+                ) : (
+                  <div>
+                    <div style={{ fontSize: '13px', color: '#64748b', margin: '6px 0 12px 0' }}>
+                      📋 Showing all <strong>{monthBookTxns.length}</strong> book transactions for <strong>{activeAcct}</strong> ({selectedMonthObj.name}). Upload bank statement to cross-check cleared entries.
+                    </div>
+                    <table className="dd-account-table" id="auditBankRecTable">
+                      <thead>
+                        <tr>
+                          <th>Date</th>
+                          <th>Description</th>
+                          <th>Vch No</th>
+                          <th>Vch Type</th>
+                          <th style={{ textAlign: 'right' }}>Debit (₹)</th>
+                          <th style={{ textAlign: 'right' }}>Credit (₹)</th>
+                          <th style={{ textAlign: 'right' }}>Running Bal</th>
+                          <th style={{ textAlign: 'center' }}>Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {monthBookTxns.map((r, i) => (
+                          <tr key={i}>
+                            <td>{formatDate(r.d)}</td>
+                            <td className="acct-name">{r.di || r.lg}</td>
+                            <td style={{ fontSize: '11px', color: '#6366f1' }}>{r.vn || '-'}</td>
+                            <td>{r.vt}</td>
+                            <td style={{ textAlign: 'right', color: '#dc2626' }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
+                            <td style={{ textAlign: 'right', color: '#059669' }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
+                            <td style={{ textAlign: 'right', fontWeight: 600 }}>{fmtINR(monthBookOB + monthBookTxns.slice(0, i + 1).reduce((s, x) => s + x.dr - x.cr, 0))}</td>
+                            <td style={{ textAlign: 'center' }}><span className="audit-tag" style={{ background: '#f1f5f9', color: '#475569' }}>Unverified</span></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* TAB 3: DIFFERENCE / BRS ANALYSIS */}
+            {bankDetailTab === 'difference' && (
+              <div>
+                <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '10px', overflow: 'hidden', marginBottom: '20px' }}>
+                  <div style={{ background: '#f8fafc', padding: '12px 16px', borderBottom: '1px solid #e2e8f0', fontWeight: 700, fontSize: '13.5px', color: '#1e293b' }}>
+                    📊 Bank Reconciliation Statement (BRS) — {activeAcct} ({selectedMonthObj.name})
+                  </div>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                    <tbody>
+                      <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
+                        <td style={{ padding: '10px 16px', fontWeight: 600 }}>Balance as per Company Books (Tally)</td>
+                        <td style={{ padding: '10px 16px', textAlign: 'right', fontWeight: 700, color: '#1e293b' }}>{fmtINR(monthBookBalance)}</td>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                      {auditUploadedData && (
+                        <>
+                          <tr style={{ borderBottom: '1px solid #f1f5f9', color: '#059669' }}>
+                            <td style={{ padding: '8px 16px', paddingLeft: '32px' }}>
+                              (+) Direct Deposits / Credits in Bank Statement not in Books ({unmatchedStmt.filter(s => s.cr > 0).length} items)
+                            </td>
+                            <td style={{ padding: '8px 16px', textAlign: 'right', fontWeight: 600 }}>
+                              +{fmtINR(unmatchedStmt.filter(s => s.cr > 0).reduce((s, x) => s + x.cr, 0))}
+                            </td>
+                          </tr>
+                          <tr style={{ borderBottom: '1px solid #f1f5f9', color: '#dc2626' }}>
+                            <td style={{ padding: '8px 16px', paddingLeft: '32px' }}>
+                              (-) Bank Charges / Debits in Bank Statement not in Books ({unmatchedStmt.filter(s => s.dr > 0).length} items)
+                            </td>
+                            <td style={{ padding: '8px 16px', textAlign: 'right', fontWeight: 600 }}>
+                              -{fmtINR(unmatchedStmt.filter(s => s.dr > 0).reduce((s, x) => s + x.dr, 0))}
+                            </td>
+                          </tr>
+                          <tr style={{ borderBottom: '1px solid #f1f5f9', color: '#059669' }}>
+                            <td style={{ padding: '8px 16px', paddingLeft: '32px' }}>
+                              (+) Cheques / Payments issued in Books not yet presented ({unmatchedBook.filter(b => b.cr > 0).length} items)
+                            </td>
+                            <td style={{ padding: '8px 16px', textAlign: 'right', fontWeight: 600 }}>
+                              +{fmtINR(unmatchedBook.filter(b => b.cr > 0).reduce((s, x) => s + x.cr, 0))}
+                            </td>
+                          </tr>
+                          <tr style={{ borderBottom: '1px solid #f1f5f9', color: '#dc2626' }}>
+                            <td style={{ padding: '8px 16px', paddingLeft: '32px' }}>
+                              (-) Deposits recorded in Books not yet credited by Bank ({unmatchedBook.filter(b => b.dr > 0).length} items)
+                            </td>
+                            <td style={{ padding: '8px 16px', textAlign: 'right', fontWeight: 600 }}>
+                              -{fmtINR(unmatchedBook.filter(b => b.dr > 0).reduce((s, x) => s + x.dr, 0))}
+                            </td>
+                          </tr>
+                        </>
+                      )}
+                      <tr style={{ borderBottom: '1px solid #f1f5f9', background: '#f8fafc' }}>
+                        <td style={{ padding: '10px 16px', fontWeight: 600 }}>Bank Statement Balance</td>
+                        <td style={{ padding: '10px 16px', textAlign: 'right', fontWeight: 700, color: '#7c3aed' }}>
+                          {selectedMonthData.bankBal !== null ? fmtINR(selectedMonthData.bankBal) : '—'}
+                        </td>
+                      </tr>
+                      <tr style={{ background: selectedMonthData.diff !== null && Math.abs(selectedMonthData.diff) < 0.01 ? '#ecfdf5' : '#fef2f2' }}>
+                        <td style={{ padding: '12px 16px', fontWeight: 700, color: selectedMonthData.diff !== null && Math.abs(selectedMonthData.diff) < 0.01 ? '#065f46' : '#991b1b' }}>
+                          Net Month Variance / Difference
+                        </td>
+                        <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 800, fontSize: '14px', color: selectedMonthData.diff !== null && Math.abs(selectedMonthData.diff) < 0.01 ? '#059669' : '#dc2626' }}>
+                          {selectedMonthData.diff !== null ? (Math.abs(selectedMonthData.diff) < 0.01 ? '✓ ₹0.00 (Fully Reconciled)' : fmtINR(selectedMonthData.diff)) : '—'}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                {auditUploadedData && (unmatchedBook.length > 0 || unmatchedStmt.length > 0) && (
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: '13px', color: '#1e293b', marginBottom: '8px' }}>
+                      📋 Itemized Discrepancy Breakdown
+                    </div>
+                    <table className="dd-account-table">
+                      <thead>
+                        <tr>
+                          <th>Date</th>
+                          <th>Type</th>
+                          <th>Description</th>
+                          <th style={{ textAlign: 'right' }}>Amount (₹)</th>
+                          <th style={{ textAlign: 'center' }}>Impact on Variance</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {unmatchedStmt.map((s, i) => {
+                          const amt = s.dr > 0 ? s.dr : s.cr;
+                          const isAdd = s.cr > 0;
+                          return (
+                            <tr key={`diff_s_${i}`}>
+                              <td>{formatDate(s.d)}</td>
+                              <td><span style={{ fontSize: '11px', color: '#7c3aed', fontWeight: 600 }}>Bank Entry</span></td>
+                              <td>{s.desc}</td>
+                              <td style={{ textAlign: 'right', fontWeight: 600 }}>{fmtINR(amt)}</td>
+                              <td style={{ textAlign: 'center' }}>
+                                <span className="audit-tag" style={{ background: isAdd ? '#dcfce7' : '#fee2e2', color: isAdd ? '#166534' : '#991b1b', fontWeight: 600 }}>
+                                  {isAdd ? `+${fmtINR(amt)} (Bank Credit)` : `-${fmtINR(amt)} (Bank Debit)`}
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                        {unmatchedBook.map((b, i) => {
+                          const amt = b.dr > 0 ? b.dr : b.cr;
+                          const isAdd = b.cr > 0;
+                          return (
+                            <tr key={`diff_b_${i}`}>
+                              <td>{formatDate(b.d)}</td>
+                              <td><span style={{ fontSize: '11px', color: '#4f46e5', fontWeight: 600 }}>Book Entry</span></td>
+                              <td className="acct-name">{b.di || b.lg}</td>
+                              <td style={{ textAlign: 'right', fontWeight: 600 }}>{fmtINR(amt)}</td>
+                              <td style={{ textAlign: 'center' }}>
+                                <span className="audit-tag" style={{ background: isAdd ? '#dcfce7' : '#fee2e2', color: isAdd ? '#166534' : '#991b1b', fontWeight: 600 }}>
+                                  {isAdd ? `+${fmtINR(amt)} (Uncleared Payment)` : `-${fmtINR(amt)} (Uncleared Deposit)`}
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -5045,78 +6164,1054 @@ export default function DrilldownModal({
         );
       }
 
-      // 5G. Stock Audit Suite
+      // 5G. Stock Audit Suite (Interactive Stock In / Stock Out Management)
       if (auditSubView === 'stock') {
         const stockTxns = data.filter((r) => {
           const mh = (r.mh || '').toLowerCase(), sh = (r.sh || '').toLowerCase();
           return mh.includes('stock') || sh.includes('stock') || sh.includes('inventory') || mh.includes('inventory');
         });
 
+        // Fetch opening stock from Tally only (closingStock opVal/opQty and effOB stock records)
         let stockOB = 0;
-        const effOB = getEffectiveOB ? getEffectiveOB() : [];
-        effOB.filter((ob) => {
-          const mh = (ob.mh || '').toLowerCase(), sh = (ob.sh || '').toLowerCase();
-          return mh.includes('stock') || sh.includes('stock') || sh.includes('inventory') || mh.includes('inventory');
-        }).forEach((ob) => { stockOB += (ob.obDr || 0) - (ob.obCr || 0); });
+        let stockOBQty = 0;
+        const itemOpeningMap = {}; // item-wise opening stock from Tally
 
-        const totalDr = stockTxns.reduce((s, r) => s + r.dr, 0);
-        const totalCr = stockTxns.reduce((s, r) => s + r.cr, 0);
-        const bookStock = stockOB + totalDr - totalCr;
-
-        const stockItems = {};
-        stockTxns.forEach((r) => {
-          const key = r.lg || 'General Stock';
-          if (!stockItems[key]) stockItems[key] = { dr: 0, cr: 0 };
-          stockItems[key].dr += r.dr; stockItems[key].cr += r.cr;
+        // 1. From Tally closingStock / opening stock records
+        (closingStock || []).forEach(cs => {
+          const opV = cs.opVal !== undefined ? Number(cs.opVal) : ((Number(cs.opQty) || 0) * (Number(cs.opRate) || 0));
+          const opQ = Number(cs.opQty) || 0;
+          if (opV > 0 || opQ > 0) {
+            stockOB += opV;
+            stockOBQty += opQ;
+            const itemName = cs.as || cs.at || cs.lg || cs.item || 'Stock Item';
+            if (!itemOpeningMap[itemName]) itemOpeningMap[itemName] = { opVal: 0, opQty: 0 };
+            itemOpeningMap[itemName].opVal += opV;
+            itemOpeningMap[itemName].opQty += opQ;
+          }
         });
+
+        // 2. If stockOB is 0 or additionally from Tally Opening Balances (effOB)
+        const effOB = getEffectiveOB ? getEffectiveOB() : (openingBalances || []);
+        const stockOBRecords = filterBalanceOB(effOB, 'stock');
+        stockOBRecords.forEach((ob) => {
+          const opV = (Number(ob.obDr) || 0) - (Number(ob.obCr) || 0);
+          const opQ = Number(ob.opQty) || 0;
+          if (stockOB === 0) {
+            stockOB += opV;
+            stockOBQty += opQ;
+          }
+          const itemName = ob.lg || ob.sh || ob.as || 'Stock Item';
+          if (!itemOpeningMap[itemName]) {
+            itemOpeningMap[itemName] = { opVal: opV, opQty: opQ };
+          }
+        });
+
+        // Tally stock transactions mapped to standard format
+        const tallyInTxns = stockTxns.filter(r => r.dr > 0).map((r, i) => ({
+          id: `tally_in_${i}`,
+          isTally: true,
+          date: r.d || '',
+          partyName: r.lg || r.sh || 'Tally Inward',
+          gstNo: r.gst || r.gstin || '—',
+          invoiceNo: r.vn || 'Tally Entry',
+          itemName: r.as || r.sh || 'Stock Item',
+          qty: r.qty || 0,
+          rate: r.rate || (r.qty > 0 ? Math.round((r.dr / r.qty) * 100) / 100 : 0),
+          val: r.dr || 0
+        }));
+
+        const tallyOutTxns = stockTxns.filter(r => r.cr > 0).map((r, i) => ({
+          id: `tally_out_${i}`,
+          isTally: true,
+          date: r.d || '',
+          partyName: r.lg || r.sh || 'Tally Outward',
+          gstNo: r.gst || r.gstin || '—',
+          invoiceNo: r.vn || 'Tally Entry',
+          itemName: r.as || r.sh || 'Stock Item',
+          qty: r.qty || 0,
+          rate: r.rate || (r.qty > 0 ? Math.round((r.cr / r.qty) * 100) / 100 : 0),
+          val: r.cr || 0
+        }));
+
+        const allStockIn = [...stockInEntries, ...tallyInTxns];
+        const allStockOut = [...stockOutEntries, ...tallyOutTxns];
+
+        const totalStockInVal = allStockIn.reduce((sum, item) => sum + (Number(item.val) || 0), 0);
+        const totalStockInQty = allStockIn.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
+
+        const totalStockOutVal = allStockOut.reduce((sum, item) => sum + (Number(item.val) || 0), 0);
+        const totalStockOutQty = allStockOut.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
+
+        // Core Stock Audit Formula: Opening Value + In Value - Out Value = Closing Value
+        const openingValue = stockOB;
+        const inValue = totalStockInVal;
+        const outValue = totalStockOutVal;
+        const closingValue = openingValue + inValue - outValue;
+        const closingQty = stockOBQty + totalStockInQty - totalStockOutQty;
+
+        // Aggregate accounts/parties for Stock In & Stock Out side-by-side card tables
+        const stockInAccountMap = {};
+        allStockIn.forEach((r) => {
+          const acctName = (r.partyName && r.partyName !== '—' && r.partyName !== 'Tally Inward')
+            ? r.partyName 
+            : (r.itemName && r.itemName !== 'Stock Item' ? r.itemName : (r.partyName || r.itemName || 'Stock Inward Entry'));
+          if (!stockInAccountMap[acctName]) {
+            stockInAccountMap[acctName] = { name: acctName, val: 0, qty: 0, count: 0, raw: r };
+          }
+          stockInAccountMap[acctName].val += Number(r.val) || 0;
+          stockInAccountMap[acctName].qty += Number(r.qty) || 0;
+          stockInAccountMap[acctName].count += 1;
+        });
+        const stockInAccountRows = Object.values(stockInAccountMap).sort((a, b) => b.val - a.val);
+
+        const stockOutAccountMap = {};
+        allStockOut.forEach((r) => {
+          const acctName = (r.partyName && r.partyName !== '—' && r.partyName !== 'Tally Outward')
+            ? r.partyName 
+            : (r.itemName && r.itemName !== 'Stock Item' ? r.itemName : (r.partyName || r.itemName || 'Stock Outward Entry'));
+          if (!stockOutAccountMap[acctName]) {
+            stockOutAccountMap[acctName] = { name: acctName, val: 0, qty: 0, count: 0, raw: r };
+          }
+          stockOutAccountMap[acctName].val += Number(r.val) || 0;
+          stockOutAccountMap[acctName].qty += Number(r.qty) || 0;
+          stockOutAccountMap[acctName].count += 1;
+        });
+        const stockOutAccountRows = Object.values(stockOutAccountMap).sort((a, b) => b.val - a.val);
+
+        // Auto-calculate Value when Qty or Rate changes in Stock In Form
+        const handleStockInChange = (field, value) => {
+          setStockInForm(prev => {
+            const updated = { ...prev, [field]: value };
+            if (field === 'qty' || field === 'rate') {
+              const q = parseFloat(field === 'qty' ? value : prev.qty) || 0;
+              const r = parseFloat(field === 'rate' ? value : prev.rate) || 0;
+              if (q > 0 && r > 0) {
+                updated.val = String(Math.round(q * r * 100) / 100);
+              }
+            }
+            return updated;
+          });
+        };
+
+        // Auto-calculate Value when Qty or Rate changes in Stock Out Form
+        const handleStockOutChange = (field, value) => {
+          setStockOutForm(prev => {
+            const updated = { ...prev, [field]: value };
+            if (field === 'qty' || field === 'rate') {
+              const q = parseFloat(field === 'qty' ? value : prev.qty) || 0;
+              const r = parseFloat(field === 'rate' ? value : prev.rate) || 0;
+              if (q > 0 && r > 0) {
+                updated.val = String(Math.round(q * r * 100) / 100);
+              }
+            }
+            return updated;
+          });
+        };
+
+        const handleAddStockIn = (e) => {
+          if (e) e.preventDefault();
+          const q = parseFloat(stockInForm.qty) || 0;
+          const r = parseFloat(stockInForm.rate) || 0;
+          let v = parseFloat(stockInForm.val);
+          if (isNaN(v) || v === 0) v = q * r;
+
+          if (!stockInForm.partyName && !stockInForm.invoiceNo && v === 0 && q === 0) {
+            alert('Please enter party name or invoice number and quantity/value.');
+            return;
+          }
+
+          const newEntry = {
+            id: 'in_' + Date.now(),
+            date: stockInForm.date || new Date().toISOString().slice(0, 10),
+            partyName: stockInForm.partyName || 'Supplier',
+            gstNo: stockInForm.gstNo || '—',
+            invoiceNo: stockInForm.invoiceNo || 'INV-' + (stockInEntries.length + 1),
+            itemName: stockInForm.itemName || 'Petrol (MS)',
+            qty: q,
+            rate: r,
+            val: v,
+            createdAt: new Date().toISOString()
+          };
+
+          setStockInEntries([newEntry, ...stockInEntries]);
+          setStockInForm({
+            date: new Date().toISOString().slice(0, 10),
+            partyName: '',
+            gstNo: '',
+            invoiceNo: '',
+            itemName: 'Petrol (MS)',
+            qty: '',
+            rate: '',
+            val: ''
+          });
+        };
+
+        const handleAddStockOut = (e) => {
+          if (e) e.preventDefault();
+          const q = parseFloat(stockOutForm.qty) || 0;
+          const r = parseFloat(stockOutForm.rate) || 0;
+          let v = parseFloat(stockOutForm.val);
+          if (isNaN(v) || v === 0) v = q * r;
+
+          if (!stockOutForm.partyName && !stockOutForm.invoiceNo && v === 0 && q === 0) {
+            alert('Please enter party name or invoice number and quantity/value.');
+            return;
+          }
+
+          const newEntry = {
+            id: 'out_' + Date.now(),
+            date: stockOutForm.date || new Date().toISOString().slice(0, 10),
+            partyName: stockOutForm.partyName || 'Counter / Customer',
+            gstNo: stockOutForm.gstNo || '—',
+            invoiceNo: stockOutForm.invoiceNo || 'BILL-' + (stockOutEntries.length + 1),
+            itemName: stockOutForm.itemName || 'Petrol (MS)',
+            qty: q,
+            rate: r,
+            val: v,
+            createdAt: new Date().toISOString()
+          };
+
+          setStockOutEntries([newEntry, ...stockOutEntries]);
+          setStockOutForm({
+            date: new Date().toISOString().slice(0, 10),
+            partyName: '',
+            gstNo: '',
+            invoiceNo: '',
+            itemName: 'Petrol (MS)',
+            qty: '',
+            rate: '',
+            val: ''
+          });
+        };
+
+        const handleDeleteStockIn = (id) => {
+          if (window.confirm('Are you sure you want to remove this Stock In entry?')) {
+            setStockInEntries(prev => prev.filter(item => item.id !== id));
+          }
+        };
+
+        const handleDeleteStockOut = (id) => {
+          if (window.confirm('Are you sure you want to remove this Stock Out entry?')) {
+            setStockOutEntries(prev => prev.filter(item => item.id !== id));
+          }
+        };
+
+        const sLower = (stockSearchText || '').toLowerCase();
+        const filteredInRows = allStockIn.filter(r => 
+          !sLower ||
+          (r.date && r.date.toLowerCase().includes(sLower)) ||
+          (r.partyName && r.partyName.toLowerCase().includes(sLower)) ||
+          (r.gstNo && r.gstNo.toLowerCase().includes(sLower)) ||
+          (r.invoiceNo && String(r.invoiceNo).toLowerCase().includes(sLower)) ||
+          (r.itemName && r.itemName.toLowerCase().includes(sLower))
+        );
+
+        const filteredOutRows = allStockOut.filter(r => 
+          !sLower ||
+          (r.date && r.date.toLowerCase().includes(sLower)) ||
+          (r.partyName && r.partyName.toLowerCase().includes(sLower)) ||
+          (r.gstNo && r.gstNo.toLowerCase().includes(sLower)) ||
+          (r.invoiceNo && String(r.invoiceNo).toLowerCase().includes(sLower)) ||
+          (r.itemName && r.itemName.toLowerCase().includes(sLower))
+        );
 
         return (
           <div>
-            <button className="dd-back-btn" onClick={() => setAuditSubView(null)}>
-              ← Back to Audit
-            </button>
+            {/* Header Navigation & Back */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
+              <button className="dd-back-btn" onClick={() => setAuditSubView(null)} style={{ margin: 0 }}>
+                ← Back to Audit
+              </button>
 
-            {renderExportToolbar('Stock Audit', 'auditStockTable')}
-
-            <div className="dd-summary">
-              <div className="dd-summary-card"><div className="dd-sum-label">Opening Stock</div><div className="dd-sum-val" style={{ color: '#6366f1' }}>{fmtINR(stockOB)}</div></div>
-              <div className="dd-summary-card"><div className="dd-sum-label">Stock In</div><div className="dd-sum-val" style={{ color: '#059669' }}>{fmtINR(totalDr)}</div></div>
-              <div className="dd-summary-card"><div className="dd-sum-label">Stock Out</div><div className="dd-sum-val" style={{ color: '#dc2626' }}>{fmtINR(totalCr)}</div></div>
-              <div className="dd-summary-card"><div className="dd-sum-label">Book Stock Value</div><div className={`dd-sum-val ${bookStock >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>{fmtINR(bookStock)}</div></div>
+              {/* View Switcher Tabs */}
+              <div style={{ display: 'flex', background: '#f1f5f9', padding: '4px', borderRadius: '10px', gap: '4px' }}>
+                <button
+                  type="button"
+                  onClick={() => setStockActiveTab('all')}
+                  style={{
+                    padding: '6px 14px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    background: stockActiveTab === 'all' ? '#1e293b' : 'transparent',
+                    color: stockActiveTab === 'all' ? '#fff' : '#64748b',
+                    boxShadow: stockActiveTab === 'all' ? '0 2px 6px rgba(0,0,0,0.15)' : 'none',
+                    transition: 'all 0.2s'
+                  }}
+                >
+                  📊 All Overview
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStockActiveTab('in')}
+                  style={{
+                    padding: '6px 14px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    background: stockActiveTab === 'in' ? 'linear-gradient(135deg, #059669, #047857)' : 'transparent',
+                    color: stockActiveTab === 'in' ? '#fff' : '#047857',
+                    boxShadow: stockActiveTab === 'in' ? '0 2px 6px rgba(5,150,105,0.3)' : 'none',
+                    transition: 'all 0.2s'
+                  }}
+                >
+                  📥 Stock In ({allStockIn.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStockActiveTab('out')}
+                  style={{
+                    padding: '6px 14px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    background: stockActiveTab === 'out' ? 'linear-gradient(135deg, #dc2626, #b91c1c)' : 'transparent',
+                    color: stockActiveTab === 'out' ? '#fff' : '#b91c1c',
+                    boxShadow: stockActiveTab === 'out' ? '0 2px 6px rgba(220,38,38,0.3)' : 'none',
+                    transition: 'all 0.2s'
+                  }}
+                >
+                  📤 Stock Out ({allStockOut.length})
+                </button>
+              </div>
             </div>
 
-            <div style={{ fontSize: '13px', color: '#64748b', margin: '10px 0' }}>📦 Book stock values by item. Conduct physical count and compare.</div>
+            {/* INTERACTIVE BUTTON SUMMARY CARDS (Formula: Opening + In - Out = Closing) */}
+            <div className="dd-summary" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', marginBottom: '18px' }}>
+              
+              {/* Card 1: OPENING VALUE (Fetched from Tally only) */}
+              <div className="dd-summary-card" style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '14px 16px' }}>
+                <div className="dd-sum-label" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>OPENING VALUE</div>
+                <div className="dd-sum-val" style={{ color: '#6366f1', fontSize: '20px', fontWeight: 800, marginTop: '4px' }}>
+                  {fmtINR(openingValue)}
+                </div>
+                <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
+                  Tally Opening Stock {stockOBQty > 0 ? `(${stockOBQty.toLocaleString()} units)` : ''}
+                </div>
+              </div>
 
-            {stockTxns.length > 0 ? (
-              <table className="dd-account-table" id="auditStockTable">
-                <thead>
-                  <tr>
-                    <th>Stock Item</th>
-                    <th style={{ textAlign: 'right' }}>Stock In (₹)</th>
-                    <th style={{ textAlign: 'right' }}>Stock Out (₹)</th>
-                    <th style={{ textAlign: 'right' }}>Book Value (₹)</th>
-                    <th style={{ textAlign: 'center' }}>Physical Count</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {Object.entries(stockItems).sort((a, b) => (b[1].dr - b[1].cr) - (a[1].dr - a[1].cr)).map(([name, v], i) => {
-                    const bal = v.dr - v.cr;
-                    return (
-                      <tr key={i}>
-                        <td className="acct-name">{name}</td>
-                        <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(v.dr)}</td>
-                        <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{fmtINR(v.cr)}</td>
-                        <td style={{ textAlign: 'right', fontWeight: 700 }} className={bal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>{fmtINR(bal)}</td>
-                        <td style={{ textAlign: 'center' }}><span className="audit-tag" style={{ background: '#f1f5f9', color: '#64748b' }}>Pending</span></td>
+              {/* Card 2: IN VALUE (STOCK IN BUTTON) */}
+              <div
+                onClick={() => setStockActiveTab('in')}
+                title="Click to add Stock In entries and view Inward Table"
+                style={{
+                  background: stockActiveTab === 'in' ? '#ecfdf5' : '#ffffff',
+                  border: stockActiveTab === 'in' ? '2px solid #10b981' : '1px solid #d1fae5',
+                  borderRadius: '12px',
+                  padding: '14px 16px',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s',
+                  boxShadow: stockActiveTab === 'in' ? '0 4px 14px rgba(16, 185, 129, 0.25)' : '0 2px 6px rgba(0,0,0,0.04)',
+                  position: 'relative',
+                  transform: stockActiveTab === 'in' ? 'translateY(-2px)' : 'none'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '11px', color: '#047857', fontWeight: 800, textTransform: 'uppercase' }}>
+                    IN VALUE (STOCK IN)
+                  </div>
+                  <span style={{ fontSize: '10px', fontWeight: 800, background: '#d1fae5', color: '#065f46', padding: '2px 8px', borderRadius: '12px' }}>
+                    {stockActiveTab === 'in' ? '● Active' : '📥 Click to View'}
+                  </span>
+                </div>
+                <div className="dd-sum-val" style={{ color: '#059669', fontSize: '22px', fontWeight: 900, marginTop: '4px' }}>
+                  {fmtINR(inValue)}
+                </div>
+                <div style={{ fontSize: '11px', color: '#047857', marginTop: '2px', fontWeight: 600 }}>
+                  Qty: {totalStockInQty.toLocaleString()} units | {allStockIn.length} entries
+                </div>
+              </div>
+
+              {/* Card 3: OUT VALUE (STOCK OUT BUTTON) */}
+              <div
+                onClick={() => setStockActiveTab('out')}
+                title="Click to add Stock Out entries and view Outward Table"
+                style={{
+                  background: stockActiveTab === 'out' ? '#fff1f2' : '#ffffff',
+                  border: stockActiveTab === 'out' ? '2px solid #ef4444' : '1px solid #fee2e2',
+                  borderRadius: '12px',
+                  padding: '14px 16px',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s',
+                  boxShadow: stockActiveTab === 'out' ? '0 4px 14px rgba(239, 68, 68, 0.25)' : '0 2px 6px rgba(0,0,0,0.04)',
+                  position: 'relative',
+                  transform: stockActiveTab === 'out' ? 'translateY(-2px)' : 'none'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div className="dd-sum-label" style={{ fontSize: '11px', color: '#b91c1c', fontWeight: 800, textTransform: 'uppercase' }}>
+                    OUT VALUE (STOCK OUT)
+                  </div>
+                  <span style={{ fontSize: '10px', fontWeight: 800, background: '#fee2e2', color: '#991b1b', padding: '2px 8px', borderRadius: '12px' }}>
+                    {stockActiveTab === 'out' ? '● Active' : '📤 Click to View'}
+                  </span>
+                </div>
+                <div className="dd-sum-val" style={{ color: '#dc2626', fontSize: '22px', fontWeight: 900, marginTop: '4px' }}>
+                  {fmtINR(outValue)}
+                </div>
+                <div style={{ fontSize: '11px', color: '#b91c1c', marginTop: '2px', fontWeight: 600 }}>
+                  Qty: {totalStockOutQty.toLocaleString()} units | {allStockOut.length} entries
+                </div>
+              </div>
+
+              {/* Card 4: CLOSING VALUE (Opening + In - Out) */}
+              <div className="dd-summary-card" style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '14px 16px' }}>
+                <div className="dd-sum-label" style={{ fontSize: '11px', color: '#334155', fontWeight: 700, textTransform: 'uppercase' }}>CLOSING VALUE</div>
+                <div className={`dd-sum-val ${closingValue >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '20px', fontWeight: 800, marginTop: '4px' }}>
+                  {fmtINR(closingValue)}
+                </div>
+                <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
+                  Opening + In - Out {closingQty !== 0 ? `(Net: ${closingQty.toLocaleString()} units)` : ''}
+                </div>
+              </div>
+
+            </div>
+
+            {/* Datalist for stock item auto-suggestions */}
+            <datalist id="stockItemOptions">
+              <option value="Petrol (MS)" />
+              <option value="Speed / Premium Petrol" />
+              <option value="Diesel (HSD)" />
+              <option value="CNG" />
+              <option value="Engine Oil" />
+              <option value="Lubricants" />
+              <option value="Auto LPG" />
+            </datalist>
+
+            {/* ========================================================================= */}
+            {/* VIEW 1: STOCK IN FORM & SEPARATE INWARD TABLE */}
+            {/* ========================================================================= */}
+            {stockActiveTab === 'in' && (
+              <div>
+                {/* INPUT FORM: STOCK IN */}
+                <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '12px', padding: '18px 20px', marginBottom: '20px', boxShadow: '0 2px 8px rgba(0,0,0,0.03)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+                    <div style={{ fontSize: '14px', fontWeight: 800, color: '#166534', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <span>📥 Add Stock In (Inward / Receipt / Purchase Entry)</span>
+                    </div>
+                    <span style={{ fontSize: '11px', color: '#15803d', fontWeight: 600 }}>* Value will auto-calculate as Qty × Rate</span>
+                  </div>
+
+                  <form onSubmit={handleAddStockIn}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '12px', marginBottom: '14px' }}>
+                      <div>
+                        <label style={{ fontSize: '11px', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '4px' }}>Date *</label>
+                        <input
+                          type="date"
+                          value={stockInForm.date}
+                          onChange={(e) => handleStockInChange('date', e.target.value)}
+                          style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px', background: '#fff' }}
+                          required
+                        />
+                      </div>
+
+                      <div>
+                        <label style={{ fontSize: '11px', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '4px' }}>Party Name *</label>
+                        <input
+                          type="text"
+                          placeholder="e.g. IOCL Depot / Bharat Petroleum"
+                          value={stockInForm.partyName}
+                          onChange={(e) => handleStockInChange('partyName', e.target.value)}
+                          style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px', background: '#fff' }}
+                          required
+                        />
+                      </div>
+
+                      <div>
+                        <label style={{ fontSize: '11px', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '4px' }}>GST No</label>
+                        <input
+                          type="text"
+                          placeholder="e.g. 37AAAAA0000A1Z5"
+                          value={stockInForm.gstNo}
+                          onChange={(e) => handleStockInChange('gstNo', e.target.value)}
+                          style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px', background: '#fff' }}
+                        />
+                      </div>
+
+                      <div>
+                        <label style={{ fontSize: '11px', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '4px' }}>Invoice No *</label>
+                        <input
+                          type="text"
+                          placeholder="e.g. INV-2025-084"
+                          value={stockInForm.invoiceNo}
+                          onChange={(e) => handleStockInChange('invoiceNo', e.target.value)}
+                          style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px', background: '#fff' }}
+                          required
+                        />
+                      </div>
+
+                      <div>
+                        <label style={{ fontSize: '11px', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '4px' }}>Stock Item</label>
+                        <input
+                          type="text"
+                          list="stockItemOptions"
+                          placeholder="e.g. Petrol (MS)"
+                          value={stockInForm.itemName}
+                          onChange={(e) => handleStockInChange('itemName', e.target.value)}
+                          style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px', background: '#fff' }}
+                        />
+                      </div>
+
+                      <div>
+                        <label style={{ fontSize: '11px', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '4px' }}>Qty (Inward) *</label>
+                        <input
+                          type="number"
+                          step="any"
+                          placeholder="e.g. 5000"
+                          value={stockInForm.qty}
+                          onChange={(e) => handleStockInChange('qty', e.target.value)}
+                          style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px', background: '#fff', textAlign: 'right' }}
+                          required
+                        />
+                      </div>
+
+                      <div>
+                        <label style={{ fontSize: '11px', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '4px' }}>Rate (₹) *</label>
+                        <input
+                          type="number"
+                          step="any"
+                          placeholder="e.g. 94.50"
+                          value={stockInForm.rate}
+                          onChange={(e) => handleStockInChange('rate', e.target.value)}
+                          style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px', background: '#fff', textAlign: 'right' }}
+                          required
+                        />
+                      </div>
+
+                      <div>
+                        <label style={{ fontSize: '11px', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '4px' }}>Value (₹) *</label>
+                        <input
+                          type="number"
+                          step="any"
+                          placeholder="e.g. 472500"
+                          value={stockInForm.val}
+                          onChange={(e) => handleStockInChange('val', e.target.value)}
+                          style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #059669', fontSize: '12px', background: '#fff', fontWeight: 700, color: '#059669', textAlign: 'right' }}
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                      <button
+                        type="button"
+                        onClick={() => setStockInForm({ date: new Date().toISOString().slice(0, 10), partyName: '', gstNo: '', invoiceNo: '', itemName: 'Petrol (MS)', qty: '', rate: '', val: '' })}
+                        style={{ padding: '6px 14px', background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+                      >
+                        Clear Form
+                      </button>
+                      <button
+                        type="submit"
+                        style={{ padding: '6px 18px', background: 'linear-gradient(135deg, #10b981, #059669)', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', boxShadow: '0 2px 6px rgba(16, 185, 129, 0.3)' }}
+                      >
+                        + Add Stock In Entry
+                      </button>
+                    </div>
+                  </form>
+                </div>
+
+                {/* SEPARATE STOCK IN TABLE */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
+                  <div style={{ fontSize: '14px', fontWeight: 800, color: '#047857' }}>
+                    📋 Stock In (Inward) Transactions Table ({filteredInRows.length} entries)
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    <input
+                      type="text"
+                      className="dd-search"
+                      placeholder="Search Stock In (Party, Invoice, GST, Item)..."
+                      value={stockSearchText}
+                      onChange={(e) => setStockSearchText(e.target.value)}
+                      style={{ margin: 0, width: '280px', padding: '6px 10px', fontSize: '12px' }}
+                    />
+                    {renderExportToolbar('Stock In Transactions', 'stockInTable')}
+                  </div>
+                </div>
+
+                <div className="dd-table-container">
+                  <table className="dd-account-table" id="stockInTable">
+                    <thead>
+                      <tr style={{ background: '#ecfdf5' }}>
+                        <th style={{ width: '40px' }}>#</th>
+                        <th>Date</th>
+                        <th>Invoice / Ref No</th>
+                        <th>Party Name (Supplier)</th>
+                        <th>GST No</th>
+                        <th>Stock Item</th>
+                        <th style={{ textAlign: 'right' }}>Qty</th>
+                        <th style={{ textAlign: 'right' }}>Rate (₹)</th>
+                        <th style={{ textAlign: 'right' }}>Stock In Value (₹)</th>
+                        <th style={{ textAlign: 'center', width: '70px' }}>Action</th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            ) : (
-              <div style={{ padding: '30px', textAlign: 'center', color: '#64748b', background: '#f8fafc', borderRadius: '8px', margin: '15px 0' }}>
-                <div style={{ fontSize: '24px', marginBottom: '8px' }}>📭</div>
-                <div>No stock transactions found in current data.</div>
+                    </thead>
+                    <tbody>
+                      {filteredInRows.length === 0 ? (
+                        <tr>
+                          <td colSpan="10" style={{ textAlign: 'center', color: '#64748b', padding: '24px' }}>
+                            No Stock In entries found. Use the form above to add an inward transaction.
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredInRows.map((r, idx) => (
+                          <tr key={r.id || idx}>
+                            <td style={{ color: '#94a3b8', fontSize: '11px' }}>{idx + 1}</td>
+                            <td>{formatDate(r.date)}</td>
+                            <td><span style={{ fontWeight: 700, color: '#1e293b' }}>{r.invoiceNo}</span></td>
+                            <td className="acct-name">{r.partyName}</td>
+                            <td style={{ fontSize: '11px', color: '#64748b' }}>{r.gstNo || '—'}</td>
+                            <td><span className="badge" style={{ background: '#dbeafe', color: '#1d4ed8' }}>{r.itemName}</span></td>
+                            <td style={{ textAlign: 'right', fontWeight: 600, color: '#047857' }}>{Number(r.qty).toLocaleString()}</td>
+                            <td style={{ textAlign: 'right', color: '#6366f1' }}>{fmtRate(r.rate)}</td>
+                            <td style={{ textAlign: 'right', fontWeight: 700, color: '#059669' }}>{fmtINR(r.val)}</td>
+                            <td style={{ textAlign: 'center' }}>
+                              {!r.isTally ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteStockIn(r.id)}
+                                  title="Delete entry"
+                                  style={{ background: '#fee2e2', color: '#dc2626', border: '1px solid #fca5a5', padding: '2px 6px', borderRadius: '4px', cursor: 'pointer', fontSize: '11px' }}
+                                >
+                                  🗑️
+                                </button>
+                              ) : (
+                                <span style={{ fontSize: '10px', color: '#94a3b8' }}>Tally</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                    {filteredInRows.length > 0 && (
+                      <tfoot>
+                        <tr style={{ background: '#f0fdf4', fontWeight: 800 }}>
+                          <td colSpan="6" style={{ textAlign: 'right' }}>Total Stock In:</td>
+                          <td style={{ textAlign: 'right', color: '#047857' }}>{totalStockInQty.toLocaleString()}</td>
+                          <td></td>
+                          <td style={{ textAlign: 'right', color: '#059669', fontSize: '14px' }}>{fmtINR(totalStockInVal)}</td>
+                          <td></td>
+                        </tr>
+                      </tfoot>
+                    )}
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* ========================================================================= */}
+            {/* VIEW 2: STOCK OUT FORM & SEPARATE OUTWARD TABLE */}
+            {/* ========================================================================= */}
+            {stockActiveTab === 'out' && (
+              <div>
+                {/* INPUT FORM: STOCK OUT */}
+                <div style={{ background: '#fff1f2', border: '1px solid #fecdd3', borderRadius: '12px', padding: '18px 20px', marginBottom: '20px', boxShadow: '0 2px 8px rgba(0,0,0,0.03)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+                    <div style={{ fontSize: '14px', fontWeight: 800, color: '#9f1239', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <span>📤 Add Stock Out (Outward / Issue / Sale Entry)</span>
+                    </div>
+                    <span style={{ fontSize: '11px', color: '#e11d48', fontWeight: 600 }}>* Value will auto-calculate as Qty × Rate</span>
+                  </div>
+
+                  <form onSubmit={handleAddStockOut}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '12px', marginBottom: '14px' }}>
+                      <div>
+                        <label style={{ fontSize: '11px', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '4px' }}>Date *</label>
+                        <input
+                          type="date"
+                          value={stockOutForm.date}
+                          onChange={(e) => handleStockOutChange('date', e.target.value)}
+                          style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px', background: '#fff' }}
+                          required
+                        />
+                      </div>
+
+                      <div>
+                        <label style={{ fontSize: '11px', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '4px' }}>Party Name *</label>
+                        <input
+                          type="text"
+                          placeholder="e.g. Counter Sales / Police Vehicle Dept"
+                          value={stockOutForm.partyName}
+                          onChange={(e) => handleStockOutChange('partyName', e.target.value)}
+                          style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px', background: '#fff' }}
+                          required
+                        />
+                      </div>
+
+                      <div>
+                        <label style={{ fontSize: '11px', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '4px' }}>GST No</label>
+                        <input
+                          type="text"
+                          placeholder="e.g. 37AAAAA0000A1Z5 / Consumer"
+                          value={stockOutForm.gstNo}
+                          onChange={(e) => handleStockOutChange('gstNo', e.target.value)}
+                          style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px', background: '#fff' }}
+                        />
+                      </div>
+
+                      <div>
+                        <label style={{ fontSize: '11px', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '4px' }}>Invoice / Bill No *</label>
+                        <input
+                          type="text"
+                          placeholder="e.g. BILL-2025-102"
+                          value={stockOutForm.invoiceNo}
+                          onChange={(e) => handleStockOutChange('invoiceNo', e.target.value)}
+                          style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px', background: '#fff' }}
+                          required
+                        />
+                      </div>
+
+                      <div>
+                        <label style={{ fontSize: '11px', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '4px' }}>Stock Item</label>
+                        <input
+                          type="text"
+                          list="stockItemOptions"
+                          placeholder="e.g. Petrol (MS)"
+                          value={stockOutForm.itemName}
+                          onChange={(e) => handleStockOutChange('itemName', e.target.value)}
+                          style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px', background: '#fff' }}
+                        />
+                      </div>
+
+                      <div>
+                        <label style={{ fontSize: '11px', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '4px' }}>Qty (Outward) *</label>
+                        <input
+                          type="number"
+                          step="any"
+                          placeholder="e.g. 4500"
+                          value={stockOutForm.qty}
+                          onChange={(e) => handleStockOutChange('qty', e.target.value)}
+                          style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px', background: '#fff', textAlign: 'right' }}
+                          required
+                        />
+                      </div>
+
+                      <div>
+                        <label style={{ fontSize: '11px', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '4px' }}>Rate (₹) *</label>
+                        <input
+                          type="number"
+                          step="any"
+                          placeholder="e.g. 102.50"
+                          value={stockOutForm.rate}
+                          onChange={(e) => handleStockOutChange('rate', e.target.value)}
+                          style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px', background: '#fff', textAlign: 'right' }}
+                          required
+                        />
+                      </div>
+
+                      <div>
+                        <label style={{ fontSize: '11px', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '4px' }}>Value (₹) *</label>
+                        <input
+                          type="number"
+                          step="any"
+                          placeholder="e.g. 461250"
+                          value={stockOutForm.val}
+                          onChange={(e) => handleStockOutChange('val', e.target.value)}
+                          style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #dc2626', fontSize: '12px', background: '#fff', fontWeight: 700, color: '#dc2626', textAlign: 'right' }}
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                      <button
+                        type="button"
+                        onClick={() => setStockOutForm({ date: new Date().toISOString().slice(0, 10), partyName: '', gstNo: '', invoiceNo: '', itemName: 'Petrol (MS)', qty: '', rate: '', val: '' })}
+                        style={{ padding: '6px 14px', background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+                      >
+                        Clear Form
+                      </button>
+                      <button
+                        type="submit"
+                        style={{ padding: '6px 18px', background: 'linear-gradient(135deg, #ef4444, #dc2626)', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', boxShadow: '0 2px 6px rgba(239, 68, 68, 0.3)' }}
+                      >
+                        + Add Stock Out Entry
+                      </button>
+                    </div>
+                  </form>
+                </div>
+
+                {/* SEPARATE STOCK OUT TABLE */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
+                  <div style={{ fontSize: '14px', fontWeight: 800, color: '#b91c1c' }}>
+                    📋 Stock Out (Outward) Transactions Table ({filteredOutRows.length} entries)
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    <input
+                      type="text"
+                      className="dd-search"
+                      placeholder="Search Stock Out (Party, Invoice, GST, Item)..."
+                      value={stockSearchText}
+                      onChange={(e) => setStockSearchText(e.target.value)}
+                      style={{ margin: 0, width: '280px', padding: '6px 10px', fontSize: '12px' }}
+                    />
+                    {renderExportToolbar('Stock Out Transactions', 'stockOutTable')}
+                  </div>
+                </div>
+
+                <div className="dd-table-container">
+                  <table className="dd-account-table" id="stockOutTable">
+                    <thead>
+                      <tr style={{ background: '#fff1f2' }}>
+                        <th style={{ width: '40px' }}>#</th>
+                        <th>Date</th>
+                        <th>Invoice / Bill No</th>
+                        <th>Party Name (Customer / Unit)</th>
+                        <th>GST No</th>
+                        <th>Stock Item</th>
+                        <th style={{ textAlign: 'right' }}>Qty</th>
+                        <th style={{ textAlign: 'right' }}>Rate (₹)</th>
+                        <th style={{ textAlign: 'right' }}>Stock Out Value (₹)</th>
+                        <th style={{ textAlign: 'center', width: '70px' }}>Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredOutRows.length === 0 ? (
+                        <tr>
+                          <td colSpan="10" style={{ textAlign: 'center', color: '#64748b', padding: '24px' }}>
+                            No Stock Out entries found. Use the form above to add an outward transaction.
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredOutRows.map((r, idx) => (
+                          <tr key={r.id || idx}>
+                            <td style={{ color: '#94a3b8', fontSize: '11px' }}>{idx + 1}</td>
+                            <td>{formatDate(r.date)}</td>
+                            <td><span style={{ fontWeight: 700, color: '#1e293b' }}>{r.invoiceNo}</span></td>
+                            <td className="acct-name">{r.partyName}</td>
+                            <td style={{ fontSize: '11px', color: '#64748b' }}>{r.gstNo || '—'}</td>
+                            <td><span className="badge" style={{ background: '#fee2e2', color: '#b91c1c' }}>{r.itemName}</span></td>
+                            <td style={{ textAlign: 'right', fontWeight: 600, color: '#b91c1c' }}>{Number(r.qty).toLocaleString()}</td>
+                            <td style={{ textAlign: 'right', color: '#6366f1' }}>{fmtRate(r.rate)}</td>
+                            <td style={{ textAlign: 'right', fontWeight: 700, color: '#dc2626' }}>{fmtINR(r.val)}</td>
+                            <td style={{ textAlign: 'center' }}>
+                              {!r.isTally ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteStockOut(r.id)}
+                                  title="Delete entry"
+                                  style={{ background: '#fee2e2', color: '#dc2626', border: '1px solid #fca5a5', padding: '2px 6px', borderRadius: '4px', cursor: 'pointer', fontSize: '11px' }}
+                                >
+                                  🗑️
+                                </button>
+                              ) : (
+                                <span style={{ fontSize: '10px', color: '#94a3b8' }}>Tally</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                    {filteredOutRows.length > 0 && (
+                      <tfoot>
+                        <tr style={{ background: '#fff1f2', fontWeight: 800 }}>
+                          <td colSpan="6" style={{ textAlign: 'right' }}>Total Stock Out:</td>
+                          <td style={{ textAlign: 'right', color: '#b91c1c' }}>{totalStockOutQty.toLocaleString()}</td>
+                          <td></td>
+                          <td style={{ textAlign: 'right', color: '#dc2626', fontSize: '14px' }}>{fmtINR(totalStockOutVal)}</td>
+                          <td></td>
+                        </tr>
+                      </tfoot>
+                    )}
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* ========================================================================= */}
+            {/* VIEW 3: ALL OVERVIEW & SUMMARY TABLE */}
+            {/* ========================================================================= */}
+            {stockActiveTab === 'all' && (
+              <div>
+                {/* Note + Export Toolbar (Image 1 - placed ABOVE Image 2 tables) */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '8px 0 14px 0', flexWrap: 'wrap', gap: '8px' }}>
+                  <div style={{ fontSize: '13px', color: '#64748b' }}>
+                    📦 Book stock values by item. Conduct physical count and compare.
+                  </div>
+                  {renderExportToolbar('Stock Audit Summary', 'auditStockTable')}
+                </div>
+
+                {/* Side-by-side Card Tables (Image 2) */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '14px', marginBottom: '18px', width: '100%', boxSizing: 'border-box' }}>
+                  
+                  {/* Stock In Card Table (Image 2 style) */}
+                  <div style={{ background: '#fff', borderRadius: '8px', padding: '10px 14px', boxShadow: '0 1px 4px rgba(0,0,0,0.05)', border: '1px solid #e2e8f0', minWidth: 0, boxSizing: 'border-box' }}>
+                    <h3
+                      style={{ fontSize: '13.5px', fontWeight: 700, color: '#7c3aed', marginBottom: '8px', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+                      onClick={() => {
+                        setStockSearchText('');
+                        setStockActiveTab('in');
+                      }}
+                      title="Click to view full Stock In table & add entries"
+                    >
+                      <span>Stock In →</span>
+                      <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#7c3aed' }}>
+                        {fmtINR(totalStockInVal)}
+                      </span>
+                    </h3>
+                    <div style={{ overflowX: 'hidden', overflowY: 'auto', maxHeight: '180px', borderRadius: '6px', border: '1px solid #f1f5f9' }}>
+                      <table className="dd-account-table" style={{ fontSize: '11.5px', width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', margin: 0 }}>
+                        <thead>
+                          <tr>
+                            <th style={{ width: '60%', padding: '6px 10px', fontSize: '10.5px', fontWeight: 700, color: '#475569', background: '#f8fafc', textTransform: 'uppercase', borderBottom: '1px solid #e2e8f0' }}>ACCOUNT</th>
+                            <th style={{ width: '40%', padding: '6px 10px', fontSize: '10.5px', fontWeight: 700, color: '#475569', background: '#f8fafc', textAlign: 'right', textTransform: 'uppercase', borderBottom: '1px solid #e2e8f0' }}>AMOUNT (₹)</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {stockInAccountRows.length === 0 ? (
+                            <tr>
+                              <td colSpan="2" style={{ textAlign: 'center', color: '#94a3b8', padding: '14px 10px', fontSize: '11.5px' }}>
+                                No accounts
+                              </td>
+                            </tr>
+                          ) : (
+                            stockInAccountRows.map((r, i) => (
+                              <tr
+                                key={i}
+                                style={{ cursor: 'pointer' }}
+                                onClick={() => {
+                                  setStockSearchText(r.name);
+                                  setStockActiveTab('in');
+                                }}
+                                title={`Click to view Stock In entries for ${r.name}`}
+                              >
+                                <td className="acct-name" style={{ padding: '6px 10px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '11.5px' }} title={r.name}>
+                                  {r.name} →
+                                </td>
+                                <td style={{ padding: '6px 10px', textAlign: 'right', fontWeight: 600, color: '#059669', fontSize: '11.5px', whiteSpace: 'nowrap' }}>
+                                  {fmtINR(r.val)}
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* Stock Out Card Table (Image 2 style) */}
+                  <div style={{ background: '#fff', borderRadius: '8px', padding: '10px 14px', boxShadow: '0 1px 4px rgba(0,0,0,0.05)', border: '1px solid #e2e8f0', minWidth: 0, boxSizing: 'border-box' }}>
+                    <h3
+                      style={{ fontSize: '13.5px', fontWeight: 700, color: '#059669', marginBottom: '8px', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+                      onClick={() => {
+                        setStockSearchText('');
+                        setStockActiveTab('out');
+                      }}
+                      title="Click to view full Stock Out table & add entries"
+                    >
+                      <span>Stock Out →</span>
+                      <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#059669' }}>
+                        {fmtINR(totalStockOutVal)}
+                      </span>
+                    </h3>
+                    <div style={{ overflowX: 'hidden', overflowY: 'auto', maxHeight: '180px', borderRadius: '6px', border: '1px solid #f1f5f9' }}>
+                      <table className="dd-account-table" style={{ fontSize: '11.5px', width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', margin: 0 }}>
+                        <thead>
+                          <tr>
+                            <th style={{ width: '60%', padding: '6px 10px', fontSize: '10.5px', fontWeight: 700, color: '#475569', background: '#f8fafc', textTransform: 'uppercase', borderBottom: '1px solid #e2e8f0' }}>ACCOUNT</th>
+                            <th style={{ width: '40%', padding: '6px 10px', fontSize: '10.5px', fontWeight: 700, color: '#475569', background: '#f8fafc', textAlign: 'right', textTransform: 'uppercase', borderBottom: '1px solid #e2e8f0' }}>AMOUNT (₹)</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {stockOutAccountRows.length === 0 ? (
+                            <tr>
+                              <td colSpan="2" style={{ textAlign: 'center', color: '#94a3b8', padding: '14px 10px', fontSize: '11.5px' }}>
+                                No accounts
+                              </td>
+                            </tr>
+                          ) : (
+                            stockOutAccountRows.map((r, i) => (
+                              <tr
+                                key={i}
+                                style={{ cursor: 'pointer' }}
+                                onClick={() => {
+                                  setStockSearchText(r.name);
+                                  setStockActiveTab('out');
+                                }}
+                                title={`Click to view Stock Out entries for ${r.name}`}
+                              >
+                                <td className="acct-name" style={{ padding: '6px 10px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '11.5px' }} title={r.name}>
+                                  {r.name} →
+                                </td>
+                                <td style={{ padding: '6px 10px', textAlign: 'right', fontWeight: 600, color: '#dc2626', fontSize: '11.5px', whiteSpace: 'nowrap' }}>
+                                  {fmtINR(r.val)}
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                </div>
+
+                {/* Combined Stock Items Movement Table (Item-wise Opening + In - Out = Closing) */}
+                {(allStockIn.length > 0 || allStockOut.length > 0 || Object.keys(itemOpeningMap).length > 0) && (
+                  <div className="dd-table-container">
+                    <table className="dd-account-table" id="auditStockTable">
+                      <thead>
+                        <tr>
+                          <th>Stock Item</th>
+                          <th style={{ textAlign: 'right' }}>Opening Value (₹)</th>
+                          <th style={{ textAlign: 'right' }}>Stock In Qty</th>
+                          <th style={{ textAlign: 'right' }}>In Value (₹)</th>
+                          <th style={{ textAlign: 'right' }}>Stock Out Qty</th>
+                          <th style={{ textAlign: 'right' }}>Out Value (₹)</th>
+                          <th style={{ textAlign: 'right' }}>Closing Value (₹)</th>
+                          <th style={{ textAlign: 'center' }}>Physical Count</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {Array.from(new Set([...Object.keys(itemOpeningMap), ...allStockIn.map(x => x.itemName), ...allStockOut.map(x => x.itemName)])).filter(Boolean).map((name, i) => {
+                          const opV = itemOpeningMap[name]?.opVal || 0;
+                          const inItems = allStockIn.filter(x => x.itemName === name);
+                          const outItems = allStockOut.filter(x => x.itemName === name);
+                          const inV = inItems.reduce((s, x) => s + (Number(x.val) || 0), 0);
+                          const inQ = inItems.reduce((s, x) => s + (Number(x.qty) || 0), 0);
+                          const outV = outItems.reduce((s, x) => s + (Number(x.val) || 0), 0);
+                          const outQ = outItems.reduce((s, x) => s + (Number(x.qty) || 0), 0);
+                          const itemClosing = opV + inV - outV;
+
+                          return (
+                            <tr key={i}>
+                              <td className="acct-name">{name}</td>
+                              <td style={{ textAlign: 'right', color: '#6366f1', fontWeight: 600 }}>{fmtINR(opV)}</td>
+                              <td style={{ textAlign: 'right', color: '#047857', fontWeight: 600 }}>{inQ.toLocaleString()}</td>
+                              <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(inV)}</td>
+                              <td style={{ textAlign: 'right', color: '#b91c1c', fontWeight: 600 }}>{outQ.toLocaleString()}</td>
+                              <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{fmtINR(outV)}</td>
+                              <td style={{ textAlign: 'right', fontWeight: 700 }} className={itemClosing >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                                {fmtINR(itemClosing)}
+                              </td>
+                              <td style={{ textAlign: 'center' }}>
+                                <span className="audit-tag" style={{ background: '#f1f5f9', color: '#64748b' }}>Pending</span>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                      <tfoot>
+                        <tr style={{ background: '#f8fafc', fontWeight: 800 }}>
+                          <td>Total:</td>
+                          <td style={{ textAlign: 'right', color: '#6366f1' }}>{fmtINR(openingValue)}</td>
+                          <td style={{ textAlign: 'right', color: '#047857' }}>{totalStockInQty.toLocaleString()}</td>
+                          <td style={{ textAlign: 'right', color: '#059669' }}>{fmtINR(inValue)}</td>
+                          <td style={{ textAlign: 'right', color: '#b91c1c' }}>{totalStockOutQty.toLocaleString()}</td>
+                          <td style={{ textAlign: 'right', color: '#dc2626' }}>{fmtINR(outValue)}</td>
+                          <td style={{ textAlign: 'right' }} className={closingValue >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                            {fmtINR(closingValue)}
+                          </td>
+                          <td></td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -5223,7 +7318,7 @@ export default function DrilldownModal({
         const parentLabel = auditSubView === 'distexp' ? 'District Expenditure' : 'Purchase Audit';
         return (
           <>
-            <span onClick={() => { setAuditSubView(null); setAuditPartyView(null); setAuditVerifyReportFilter(null); }} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Audit</span> →{' '}
+            <span onClick={() => { setAuditSubView(null); setAuditPartyView(null); setAuditVerifyReportFilter(null); setAuditBankMonth(null); }} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Audit</span> →{' '}
             <span onClick={() => setAuditPartyView(null)} style={{ cursor: 'pointer', textDecoration: 'underline', color: '#60a5fa' }}>{parentLabel}</span> →{' '}
             <strong>{auditPartyView.partyName}</strong>
           </>
@@ -5234,15 +7329,26 @@ export default function DrilldownModal({
         const statusLabels = { verified: '✅ Verified', observation: '🔍 Observation', nongenuine: '❌ Non Genuine', pending: '⏳ Pending' };
         return (
           <>
-            <span onClick={() => { setAuditSubView(null); setAuditPartyView(null); setAuditVerifyReportFilter(null); }} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Audit</span> →{' '}
+            <span onClick={() => { setAuditSubView(null); setAuditPartyView(null); setAuditVerifyReportFilter(null); setAuditBankMonth(null); }} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Audit</span> →{' '}
             <span onClick={() => setAuditVerifyReportFilter(null)} style={{ cursor: 'pointer', textDecoration: 'underline' }}>{parentLabel}</span> →{' '}
             <strong>{statusLabels[auditVerifyReportFilter.filterStatus]}</strong>
           </>
         );
       }
+      if (auditSubView === 'bank' && auditBankMonth !== null) {
+        const monthNames = { 1: 'January', 2: 'February', 3: 'March', 4: 'April', 5: 'May', 6: 'June', 7: 'July', 8: 'August', 9: 'September', 10: 'October', 11: 'November', 12: 'December' };
+        const mName = monthNames[auditBankMonth] || `Month ${auditBankMonth}`;
+        return (
+          <>
+            <span onClick={() => { setAuditSubView(null); setAuditBankMonth(null); }} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Audit</span> →{' '}
+            <span onClick={() => setAuditBankMonth(null)} style={{ cursor: 'pointer', textDecoration: 'underline', color: '#60a5fa' }}>Bank Reconciliation</span> →{' '}
+            <strong>{mName}</strong>
+          </>
+        );
+      }
       return (
         <>
-          <span onClick={() => { setAuditSubView(null); setAuditPartyView(null); setAuditVerifyReportFilter(null); }} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Audit</span> →{' '}
+          <span onClick={() => { setAuditSubView(null); setAuditPartyView(null); setAuditVerifyReportFilter(null); setAuditBankMonth(null); }} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Audit</span> →{' '}
           <strong>{titles[auditSubView] || 'Audit Module'}</strong>
         </>
       );
@@ -5303,7 +7409,14 @@ export default function DrilldownModal({
 
     if (type === 'audit') {
       if (!auditSubView) return 'Audit Module';
-      if (auditSubView === 'bank') return 'Bank Reconciliation';
+      if (auditSubView === 'bank') {
+        if (auditBankMonth !== null) {
+          const monthNames = { 1: 'January', 2: 'February', 3: 'March', 4: 'April', 5: 'May', 6: 'June', 7: 'July', 8: 'August', 9: 'September', 10: 'October', 11: 'November', 12: 'December' };
+          const mName = monthNames[auditBankMonth] || `Month ${auditBankMonth}`;
+          return `🏦 Bank Reconciliation — ${mName}`;
+        }
+        return 'Bank Reconciliation';
+      }
       if (auditSubView === 'sales') return 'Sales vs GSTR-1 Audit';
       if (auditSubView === 'purchase') {
         if (auditPartyView) return auditPartyView.partyName || 'Party Transactions';
