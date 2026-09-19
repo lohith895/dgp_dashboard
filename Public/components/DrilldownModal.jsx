@@ -1832,8 +1832,8 @@ export default function DrilldownModal({
                 <>
                   <div className="dd-summary-card" style={{ padding: '10px 8px' }}>
                     <div className="dd-sum-label" style={{ fontSize: '9px', letterSpacing: '0.2px' }}>CURRENT ASSETS</div>
-                    <div className={`dd-sum-val ${totals.curAssets >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '12.5px' }}>
-                      {fmtINR(totals.curAssets)}
+                    <div className={`dd-sum-val ${(totals.curAssetsBase !== undefined ? totals.curAssetsBase : totals.curAssets) >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '12.5px' }}>
+                      {fmtINR(totals.curAssetsBase !== undefined ? totals.curAssetsBase : (totals.curAssets - (totals.closingStockVal || 0)))}
                     </div>
                   </div>
                   <div className="dd-summary-card" style={{ padding: '10px 8px' }}>
@@ -1869,7 +1869,7 @@ export default function DrilldownModal({
           )}
           {rType === 'working' && (
             <p style={{ color: '#64748b', fontSize: '13px', margin: '10px 0 4px 0' }}>
-              Working Capital = Current Assets + Closing Stock – other Liabilities
+              Working Capital = Current Assets + Closing Stock – Other Liabilities
             </p>
           )}
 
@@ -1938,7 +1938,7 @@ export default function DrilldownModal({
                       netProfitBeforeDist: k.netProfitBeforeDist || 0,
                       netProfit: k.netProfit,
                       capExp: k.capExp,
-                      curAssets: k.curAssets,
+                      curAssets: k.curAssetsBase !== undefined ? k.curAssetsBase : (k.curAssets - (k.closingStockVal || 0)),
                       capFunds: k.capFunds,
                       netWorth: k.netWorth,
                       curLiab: k.curLiab,
@@ -2186,8 +2186,8 @@ export default function DrilldownModal({
                 </div>
                 <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
                   <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CURRENT ASSETS</div>
-                  <div className={`dd-sum-val ${assetTotals.curAssets >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
-                    {fmtINR(assetTotals.curAssets)}
+                  <div className={`dd-sum-val ${(assetTotals.curAssetsBase !== undefined ? assetTotals.curAssetsBase : assetTotals.curAssets) >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '13.5px' }}>
+                    {fmtINR(assetTotals.curAssetsBase !== undefined ? assetTotals.curAssetsBase : (assetTotals.curAssets - (assetTotals.closingStockVal || 0)))}
                   </div>
                 </div>
                 <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
@@ -2206,7 +2206,7 @@ export default function DrilldownModal({
                 </div>
               </div>
               <p style={{ color: '#64748b', fontSize: '13px', margin: '15px 0' }}>
-                Working Capital = Current Assets + Closing Stock – other Liabilities
+                Working Capital = Current Assets + Closing Stock – Other Liabilities
               </p>
             </>
           ) : (
@@ -2288,7 +2288,7 @@ export default function DrilldownModal({
                       netProfitBeforeDist: k.netProfitBeforeDist || 0,
                       netProfit: k.netProfit,
                       capExp: k.capExp,
-                      curAssets: k.curAssets,
+                      curAssets: k.curAssetsBase !== undefined ? k.curAssetsBase : (k.curAssets - (k.closingStockVal || 0)),
                       capFunds: k.capFunds,
                       netWorth: k.netWorth,
                       curLiab: k.curLiab,
@@ -3339,7 +3339,7 @@ export default function DrilldownModal({
           </div>
 
           <p style={{ color: '#64748b', fontSize: '13px', margin: '15px 0' }}>
-            Working Capital = Current Assets + Closing Stock – other Liabilities
+            Working Capital = Current Assets + Closing Stock – Other Liabilities
           </p>
 
           <div className="dd-tables-scroll">
