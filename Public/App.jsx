@@ -290,32 +290,105 @@ function TallyDashboard() {
       let revIncome = 0, revExp = 0, distExp = 0, curAssetDr = 0, curAssetCr = 0, curLiabDr = 0, curLiabCr = 0;
       let capExpDr = 0, capExpCr = 0, capFundDr = 0, capFundCr = 0;
 
-      data.forEach((r) => {
-        const cat = r.cat || '';
-        const sh = (r.sh || '').toLowerCase();
-        const mh = (r.mh || '').toLowerCase();
-        const lg = (r.lg || '').toLowerCase();
-        const allText = `${mh} ${sh} ${lg}`;
-        const isDist = cat === 'District Expenditure' ||
-          allText.includes('district expenditure') || allText.includes('dist expenditure') || allText.includes('dist. expenditure') ||
-          allText.includes('district expenses') || allText.includes('dist expenses') || allText.includes('dist. expenses') ||
-          allText.includes('district exp') || allText.includes('dist exp') || allText.includes('dist. exp') ||
-          allText.includes('district expense') || allText.includes('district level') || allText.includes('dist level');
+      const matchCategory = (item, targetCat) => {
+        if (!item) return false;
+        const c = (item.cat || '').toLowerCase().trim();
+        const mh = (item.mh || '').toLowerCase().trim();
+        const sh = (item.sh || '').toLowerCase().trim();
+        const lg = (item.lg || '').toLowerCase().trim();
+        const comb = `${c} ${mh} ${sh} ${lg}`;
+        const target = (targetCat || '').toLowerCase().trim();
 
-        if (cat === 'Revenue Income') {
-          revIncome += (r.cr - r.dr);
-        } else if (isDist) {
-          distExp += (r.dr - r.cr);
-        } else if (cat === 'Revenue Expenditure') {
-          revExp += (r.dr - r.cr);
-        } else if (cat === 'Current Assets') {
-          curAssetDr += r.dr; curAssetCr += r.cr;
-        } else if (cat === 'Current Liabilities') {
-          curLiabDr += r.dr; curLiabCr += r.cr;
-        } else if (cat === 'Capital Expenditure') {
-          capExpDr += r.dr; capExpCr += r.cr;
-        } else if (cat === 'Capital Funds') {
-          capFundDr += r.dr; capFundCr += r.cr;
+        // 1. Direct match on item.cat
+        if (c === target) return true;
+
+        // 2. District Expenditure
+        if (target === 'district expenditure' || target === 'dist expenditure' || target.includes('district') || target.includes('dist exp')) {
+          return c === 'district expenditure' || c.includes('district') || c.includes('dist exp') ||
+                 comb.includes('district expenditure') || comb.includes('dist expenditure') ||
+                 comb.includes('district exp') || comb.includes('dist exp') || comb.includes('district expense');
+        }
+
+        // 3. Revenue Income
+        if (target === 'revenue income' || target === 'sales' || target.includes('income')) {
+          if (c === 'district expenditure' || c === 'revenue expenditure') return false;
+          return c === 'revenue income' || c.includes('revenue receipt') || c.includes('sales') || c.includes('income') ||
+                 comb.includes('revenue income') || comb.includes('revenue receipt') || comb.includes('direct income') ||
+                 comb.includes('indirect income') || comb.includes('sales account') || comb.includes('sales income');
+        }
+
+        // 4. Revenue Expenditure (exclude district, capital exp, assets, liabilities)
+        if (target === 'revenue expenditure' || target.includes('revenue exp')) {
+          if (c === 'district expenditure' || c === 'capital expenditure' || c === 'capital funds' || c === 'current assets' || c === 'current liabilities') {
+            return false;
+          }
+          if (c.includes('district') || comb.includes('district')) return false;
+          return c === 'revenue expenditure' || c.includes('revenue exp') || c.includes('expense') ||
+                 comb.includes('revenue expenditure') || comb.includes('revenue exp') || comb.includes('indirect expense') ||
+                 comb.includes('direct expense') || comb.includes('operating expense') || comb.includes('purchase account') ||
+                 comb.includes('bank charge') || comb.includes('bank charges') || comb.includes('service charge');
+        }
+
+        // 5. Capital Expenditure (Fixed Assets)
+        if (target === 'capital expenditure' || target.includes('fixed asset') || target.includes('cap exp')) {
+          if (c === 'current assets' || c === 'current liabilities' || c === 'capital funds' || c === 'revenue income' || c === 'revenue expenditure' || c === 'district expenditure') {
+            return false;
+          }
+          return c === 'capital expenditure' || c.includes('fixed asset') || c.includes('investment') ||
+                 comb.includes('fixed asset') || comb.includes('capital expenditure') || comb.includes('capital exp') ||
+                 comb.includes('investment') || comb.includes('investments');
+        }
+
+        // 6. Current Assets
+        if (target === 'current assets') {
+          if (c === 'capital expenditure' || c === 'capital funds' || c === 'current liabilities' || c === 'revenue income' || c === 'revenue expenditure' || c === 'district expenditure') {
+            return false;
+          }
+          return c === 'current assets' || c.includes('current asset') ||
+                 comb.includes('current asset') || comb.includes('bank account') || comb.includes('cash-in-hand') ||
+                 comb.includes('sundry debtor') || comb.includes('deposits (asset)') || comb.includes('loans & advances') ||
+                 comb.includes('stock');
+        }
+
+        // 7. Capital Funds
+        if (target === 'capital funds') {
+          if (c === 'current liabilities' || c === 'current assets' || c === 'capital expenditure' || c === 'revenue income' || c === 'revenue expenditure' || c === 'district expenditure') {
+            return false;
+          }
+          return c === 'capital funds' || c.includes('capital fund') ||
+                 comb.includes('capital fund') || comb.includes('capital account') || comb.includes('reserve') ||
+                 comb.includes('corpus') || comb.includes('welfare fund') || comb.includes('share capital');
+        }
+
+        // 8. Current Liabilities
+        if (target === 'current liabilities') {
+          if (c === 'capital funds' || c === 'current assets' || c === 'capital expenditure' || c === 'revenue income' || c === 'revenue expenditure' || c === 'district expenditure') {
+            return false;
+          }
+          return c === 'current liabilities' || c.includes('current liabilit') ||
+                 comb.includes('current liabilit') || comb.includes('sundry creditor') || comb.includes('duties & taxes') ||
+                 comb.includes('provisions') || comb.includes('provision') || comb.includes('short term');
+        }
+
+        return false;
+      };
+
+      data.forEach((r) => {
+        const dr = r.dr || 0, cr = r.cr || 0;
+        if (matchCategory(r, 'revenue income')) {
+          revIncome += (cr - dr);
+        } else if (matchCategory(r, 'district expenditure')) {
+          distExp += (dr - cr);
+        } else if (matchCategory(r, 'revenue expenditure')) {
+          revExp += (dr - cr);
+        } else if (matchCategory(r, 'current assets')) {
+          curAssetDr += dr; curAssetCr += cr;
+        } else if (matchCategory(r, 'current liabilities')) {
+          curLiabDr += dr; curLiabCr += cr;
+        } else if (matchCategory(r, 'capital expenditure')) {
+          capExpDr += dr; capExpCr += cr;
+        } else if (matchCategory(r, 'capital funds')) {
+          capFundDr += dr; capFundCr += cr;
         }
       });
 
@@ -323,10 +396,21 @@ function TallyDashboard() {
         const effOB = customOB || getEffectiveOB();
         effOB.forEach((ob) => {
           const dr = ob.obDr || 0, cr = ob.obCr || 0;
-          if (ob.cat === 'Current Assets') { curAssetDr += dr; curAssetCr += cr; }
-          else if (ob.cat === 'Current Liabilities') { curLiabDr += dr; curLiabCr += cr; }
-          else if (ob.cat === 'Capital Expenditure') { capExpDr += dr; capExpCr += cr; }
-          else if (ob.cat === 'Capital Funds') { capFundDr += dr; capFundCr += cr; }
+          if (matchCategory(ob, 'revenue income')) {
+            revIncome += (cr - dr);
+          } else if (matchCategory(ob, 'district expenditure')) {
+            distExp += (dr - cr);
+          } else if (matchCategory(ob, 'revenue expenditure')) {
+            revExp += (dr - cr);
+          } else if (matchCategory(ob, 'current assets')) {
+            curAssetDr += dr; curAssetCr += cr;
+          } else if (matchCategory(ob, 'current liabilities')) {
+            curLiabDr += dr; curLiabCr += cr;
+          } else if (matchCategory(ob, 'capital expenditure')) {
+            capExpDr += dr; capExpCr += cr;
+          } else if (matchCategory(ob, 'capital funds')) {
+            capFundDr += dr; capFundCr += cr;
+          }
         });
       }
 
@@ -378,7 +462,7 @@ function TallyDashboard() {
       const capExp = capExpDr - capExpCr;
       const capFunds = capFundCr - capFundDr;
       const netWorth = capExp + curAssets - curLiab;
-      const workingCapital = curAssets - curLiab;
+      const workingCapital = curAssetsBase + closingStockVal - curLiab;
 
       return { revIncome, closingStockVal, openingStockVal, revExp, distExp, netProfitBeforeDist, netProfitWithDist, netProfit, curAssetsBase, curAssets, curAssetsWithStock, curLiab, capExp, capFunds, netWorth, workingCapital };
     },
@@ -389,40 +473,10 @@ function TallyDashboard() {
 
   // Compute Unit KPIs for comparison
   const computeUnitKPIs = useCallback((data, unitName) => {
-    let revIncome = 0, revExp = 0, distExp = 0;
-    data.forEach((r) => {
-      const cat = r.cat || '';
-      const sh = (r.sh || '').toLowerCase();
-      const mh = (r.mh || '').toLowerCase();
-      const lg = (r.lg || '').toLowerCase();
-      const allText = `${mh} ${sh} ${lg}`;
-      const isDist = cat === 'District Expenditure' ||
-        allText.includes('district expenditure') || allText.includes('dist expenditure') || allText.includes('dist. expenditure') ||
-        allText.includes('district expenses') || allText.includes('dist expenses') || allText.includes('dist. expenses') ||
-        allText.includes('district exp') || allText.includes('dist exp') || allText.includes('dist. exp') ||
-        allText.includes('district expense') || allText.includes('district level') || allText.includes('dist level');
-
-      if (cat === 'Revenue Income') revIncome += (r.cr - r.dr);
-      else if (isDist) distExp += (r.dr - r.cr);
-      else if (cat === 'Revenue Expenditure') revExp += (r.dr - r.cr);
-    });
-    const csVal = (closingStock || []).reduce((acc, cs) => {
-      const uName = (cs.u || cs.unitName || '').trim().toLowerCase();
-      if (unitName && uName && uName !== unitName.trim().toLowerCase()) return acc;
-      const v = cs.val !== undefined ? cs.val : (cs.value || 0);
-      return acc + (v || 0);
-    }, 0);
-    const opVal = (closingStock || []).reduce((acc, cs) => {
-      const uName = (cs.u || cs.unitName || '').trim().toLowerCase();
-      if (unitName && uName && uName !== unitName.trim().toLowerCase()) return acc;
-      const v = cs.opVal !== undefined ? cs.opVal : ((cs.opQty || 0) * (cs.opRate || 0));
-      return acc + (v || 0);
-    }, 0);
-    const netProfitBeforeDist = revIncome + csVal - opVal - revExp;
-    const netProfitWithDist = revIncome + csVal - opVal - revExp - distExp;
-    const netProfit = netProfitWithDist;
-    return { revIncome, closingStockVal: csVal, openingStockVal: opVal, revExp, distExp, netProfitBeforeDist, netProfitWithDist, netProfit };
-  }, [closingStock]);
+    const effOB = getEffectiveOB();
+    const unitOB = unitName ? effOB.filter((ob) => (ob.u || ob.c || '').trim().toLowerCase() === unitName.trim().toLowerCase()) : effOB;
+    return computeKPIs(data, true, unitOB);
+  }, [computeKPIs, getEffectiveOB]);
 
   // Filter actions
   const handleFromDateChange = (val) => {

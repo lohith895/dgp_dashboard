@@ -75,6 +75,19 @@ export default function DrilldownModal({
       return [];
     }
   });
+  const [stockVerificationData, setStockVerificationData] = useState(() => {
+    try {
+      const saved = localStorage.getItem('dgp_stock_verification_data');
+      return saved ? JSON.parse(saved) : {};
+    } catch (e) {
+      return {};
+    }
+  });
+  const [stockEditingItem, setStockEditingItem] = useState(null);
+  const [stockInputQty, setStockInputQty] = useState('');
+  const [stockInputVal, setStockInputVal] = useState('');
+  const [stockAuditFilter, setStockAuditFilter] = useState('all'); // 'all' | 'verified' | 'discrepancy' | 'pending'
+
   const [stockInForm, setStockInForm] = useState({
     date: new Date().toISOString().slice(0, 10),
     partyName: '',
@@ -108,6 +121,12 @@ export default function DrilldownModal({
       localStorage.setItem('dgp_stock_out_entries', JSON.stringify(stockOutEntries));
     } catch (e) {}
   }, [stockOutEntries]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('dgp_stock_verification_data', JSON.stringify(stockVerificationData));
+    } catch (e) {}
+  }, [stockVerificationData]);
 
   useEffect(() => {
     setCurrentView(drilldownConfig);
@@ -1822,7 +1841,7 @@ export default function DrilldownModal({
                     <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '12.5px' }}>{fmtINR(totals.closingStockVal || 0)}</div>
                   </div>
                   <div className="dd-summary-card" style={{ padding: '10px 8px' }}>
-                    <div className="dd-sum-label" style={{ fontSize: '9px', letterSpacing: '0.2px' }}>CURRENT LIABILITIES</div>
+                    <div className="dd-sum-label" style={{ fontSize: '9px', letterSpacing: '0.2px' }}>OTHER LIABILITIES</div>
                     <div className="dd-sum-val dd-bal-negative" style={{ fontSize: '12.5px' }}>{fmtINR(totals.curLiab)}</div>
                   </div>
                   <div className="dd-summary-card" style={{ padding: '10px 8px' }}>
@@ -1850,7 +1869,7 @@ export default function DrilldownModal({
           )}
           {rType === 'working' && (
             <p style={{ color: '#64748b', fontSize: '13px', margin: '10px 0 4px 0' }}>
-              Working Capital = Current Assets + Closing Stock – Current Liabilities
+              Working Capital = Current Assets + Closing Stock – other Liabilities
             </p>
           )}
 
@@ -1894,7 +1913,7 @@ export default function DrilldownModal({
                     <>
                       <th onClick={() => handleSort('curAssets', false)} className={getSortClass('curAssets')} style={{ textAlign: 'right' }}>Current Assets (₹)</th>
                       <th onClick={() => handleSort('closingStockVal', false)} className={getSortClass('closingStockVal')} style={{ textAlign: 'right' }}>Closing Stock (₹)</th>
-                      <th onClick={() => handleSort('curLiab', false)} className={getSortClass('curLiab')} style={{ textAlign: 'right' }}>Current Liabilities (₹)</th>
+                      <th onClick={() => handleSort('curLiab', false)} className={getSortClass('curLiab')} style={{ textAlign: 'right' }}>Other Liabilities (₹)</th>
                       <th onClick={() => handleSort('workingCapital', false)} className={getSortClass('workingCapital')} style={{ textAlign: 'right' }}>Working Capital (₹)</th>
                       <th onClick={() => handleSort('pct', false)} className={getSortClass('pct')} style={{ textAlign: 'right' }}>% Share</th>
                     </>
@@ -2176,7 +2195,7 @@ export default function DrilldownModal({
                   <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '13.5px' }}>{fmtINR(assetTotals.closingStockVal || 0)}</div>
                 </div>
                 <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
-                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>CURRENT LIABILITIES</div>
+                  <div className="dd-sum-label" style={{ fontSize: '9.5px' }}>OTHER LIABILITIES</div>
                   <div className="dd-sum-val dd-bal-negative" style={{ fontSize: '13.5px' }}>{fmtINR(assetTotals.curLiab)}</div>
                 </div>
                 <div className="dd-summary-card" style={{ padding: '10px 6px' }}>
@@ -2187,7 +2206,7 @@ export default function DrilldownModal({
                 </div>
               </div>
               <p style={{ color: '#64748b', fontSize: '13px', margin: '15px 0' }}>
-                Working Capital = Current Assets + Closing Stock – Current Liabilities
+                Working Capital = Current Assets + Closing Stock – other Liabilities
               </p>
             </>
           ) : (
@@ -2243,7 +2262,7 @@ export default function DrilldownModal({
                     <>
                       <th onClick={() => handleSort('curAssets', false)} className={getSortClass('curAssets')} style={{ textAlign: 'right' }}>Current Assets (₹)</th>
                       <th onClick={() => handleSort('closingStockVal', false)} className={getSortClass('closingStockVal')} style={{ textAlign: 'right' }}>Closing Stock (₹)</th>
-                      <th onClick={() => handleSort('curLiab', false)} className={getSortClass('curLiab')} style={{ textAlign: 'right' }}>Current Liabilities (₹)</th>
+                      <th onClick={() => handleSort('curLiab', false)} className={getSortClass('curLiab')} style={{ textAlign: 'right' }}>Other Liabilities (₹)</th>
                       <th onClick={() => handleSort('workingCapital', false)} className={getSortClass('workingCapital')} style={{ textAlign: 'right' }}>Working Capital (₹)</th>
                     </>
                   )}
@@ -3283,6 +3302,10 @@ export default function DrilldownModal({
 
     if (type === 'category' && category === 'Working Capital') {
       const kpis = computeKPIs ? computeKPIs(data) : { curAssets: 0, closingStockVal: 0, curLiab: 0, workingCapital: 0 };
+      const curAssetsBaseVal = kpis.curAssetsBase !== undefined ? kpis.curAssetsBase : (kpis.curAssets - (kpis.closingStockVal || 0));
+      const closingStockVal = kpis.closingStockVal || 0;
+      const otherLiabVal = kpis.curLiab || 0;
+      const workingCapitalVal = curAssetsBaseVal + closingStockVal - otherLiabVal;
 
       return (
         <div>
@@ -3292,31 +3315,31 @@ export default function DrilldownModal({
             <div className="dd-summary" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(180px, 1fr))', minWidth: '760px', gap: '10px' }}>
               <div className="dd-summary-card">
                 <div className="dd-sum-label">CURRENT ASSETS</div>
-                <div className={`dd-sum-val ${kpis.curAssets >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '14.5px' }}>
-                  {fmtINR(kpis.curAssets)}
+                <div className={`dd-sum-val ${curAssetsBaseVal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '14.5px' }}>
+                  {fmtINR(curAssetsBaseVal)}
                 </div>
               </div>
               <div className="dd-summary-card">
                 <div className="dd-sum-label">CLOSING STOCK</div>
-                <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '14.5px' }}>{fmtINR(kpis.closingStockVal || 0)}</div>
+                <div className="dd-sum-val dd-bal-positive" style={{ fontSize: '14.5px' }}>{fmtINR(closingStockVal)}</div>
               </div>
               <div className="dd-summary-card">
                 <div className="dd-sum-label">OTHER LIABILITIES</div>
                 <div className="dd-sum-val" style={{ color: '#d97706', fontSize: '14.5px' }}>
-                  {fmtINR(kpis.curLiab)}
+                  {fmtINR(otherLiabVal)}
                 </div>
               </div>
               <div className="dd-summary-card">
                 <div className="dd-sum-label">WORKING CAPITAL</div>
-                <div className={`dd-sum-val ${kpis.workingCapital >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '15px', color: '#f59e0b' }}>
-                  {fmtINR(kpis.workingCapital)}
+                <div className={`dd-sum-val ${workingCapitalVal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '15px', color: '#f59e0b' }}>
+                  {fmtINR(workingCapitalVal)}
                 </div>
               </div>
             </div>
           </div>
 
           <p style={{ color: '#64748b', fontSize: '13px', margin: '15px 0' }}>
-            Working Capital = Current Assets + Closing Stock – Current Liabilities
+            Working Capital = Current Assets + Closing Stock – other Liabilities
           </p>
 
           <div className="dd-tables-scroll">
@@ -6176,6 +6199,24 @@ export default function DrilldownModal({
         let stockOBQty = 0;
         const itemOpeningMap = {}; // item-wise opening stock from Tally
 
+        // Build map of Tally closing stock items
+        const tallyCSMap = {};
+        (closingStock || []).forEach(cs => {
+          const itemName = cs.itemName || cs.as || cs.at || cs.lg || cs.item || 'Stock Item';
+          const val = cs.val !== undefined ? Number(cs.val) : ((Number(cs.qty) || 0) * (Number(cs.rate) || 0));
+          const qty = Number(cs.qty) || 0;
+          const rate = Number(cs.rate) || 0;
+          const uom = cs.uom || '';
+          if (!tallyCSMap[itemName]) {
+            tallyCSMap[itemName] = { val: 0, qty: 0, rate, uom, count: 0 };
+          }
+          tallyCSMap[itemName].val += val;
+          tallyCSMap[itemName].qty += qty;
+          if (rate > 0) tallyCSMap[itemName].rate = rate;
+          if (uom) tallyCSMap[itemName].uom = uom;
+          tallyCSMap[itemName].count += 1;
+        });
+
         // 1. From Tally closingStock / opening stock records
         (closingStock || []).forEach(cs => {
           const opV = cs.opVal !== undefined ? Number(cs.opVal) : ((Number(cs.opQty) || 0) * (Number(cs.opRate) || 0));
@@ -6183,7 +6224,7 @@ export default function DrilldownModal({
           if (opV > 0 || opQ > 0) {
             stockOB += opV;
             stockOBQty += opQ;
-            const itemName = cs.as || cs.at || cs.lg || cs.item || 'Stock Item';
+            const itemName = cs.itemName || cs.as || cs.at || cs.lg || cs.item || 'Stock Item';
             if (!itemOpeningMap[itemName]) itemOpeningMap[itemName] = { opVal: 0, opQty: 0 };
             itemOpeningMap[itemName].opVal += opV;
             itemOpeningMap[itemName].opQty += opQ;
@@ -6277,6 +6318,82 @@ export default function DrilldownModal({
           stockOutAccountMap[acctName].count += 1;
         });
         const stockOutAccountRows = Object.values(stockOutAccountMap).sort((a, b) => b.val - a.val);
+
+        // Build comprehensive stock audit rows across all items
+        const allStockItemNames = Array.from(new Set([
+          ...Object.keys(itemOpeningMap),
+          ...allStockIn.map(x => x.itemName),
+          ...allStockOut.map(x => x.itemName),
+          ...Object.keys(tallyCSMap)
+        ])).filter(Boolean);
+
+        const stockAuditRows = allStockItemNames.map(name => {
+          const opV = itemOpeningMap[name]?.opVal || 0;
+          const opQ = itemOpeningMap[name]?.opQty || 0;
+          const inItems = allStockIn.filter(x => x.itemName === name);
+          const outItems = allStockOut.filter(x => x.itemName === name);
+          const inV = inItems.reduce((s, x) => s + (Number(x.val) || 0), 0);
+          const inQ = inItems.reduce((s, x) => s + (Number(x.qty) || 0), 0);
+          const outV = outItems.reduce((s, x) => s + (Number(x.val) || 0), 0);
+          const outQ = outItems.reduce((s, x) => s + (Number(x.qty) || 0), 0);
+          const itemClosingVal = opV + inV - outV;
+          const itemClosingQty = opQ + inQ - outQ;
+          const avgRate = (itemClosingQty !== 0 && itemClosingVal !== 0)
+            ? Math.abs(itemClosingVal / itemClosingQty)
+            : (inQ > 0 ? (inV / inQ) : (opQ > 0 ? (opV / opQ) : (tallyCSMap[name]?.rate || 0)));
+
+          const tallyCS = tallyCSMap[name] || null;
+          const userVer = stockVerificationData[name];
+
+          let ver = null;
+          if (userVer) {
+            ver = {
+              ...userVer,
+              diffVal: userVer.diffVal !== undefined ? userVer.diffVal : (Number(userVer.physicalVal || 0) - itemClosingVal),
+              diffQty: userVer.diffQty !== undefined ? userVer.diffQty : (Number(userVer.physicalQty || 0) - itemClosingQty)
+            };
+          } else if (tallyCS) {
+            const diffV = Math.round((tallyCS.val - itemClosingVal) * 100) / 100;
+            const diffQ = Math.round((tallyCS.qty - itemClosingQty) * 100) / 100;
+            const isMatch = Math.abs(diffV) <= 1 && Math.abs(diffQ) <= 0.01;
+            ver = {
+              physicalVal: tallyCS.val,
+              physicalQty: tallyCS.qty,
+              status: isMatch ? 'verified' : 'discrepancy',
+              diffVal: diffV,
+              diffQty: diffQ,
+              source: 'tally_auto',
+              remark: isMatch ? 'Reconciled with Tally Closing Stock' : `Tally CS Diff: ₹${fmtINR(Math.abs(diffV))}`
+            };
+          }
+
+          return {
+            name,
+            opV,
+            opQ,
+            inV,
+            inQ,
+            outV,
+            outQ,
+            itemClosingVal,
+            itemClosingQty,
+            avgRate,
+            tallyCS,
+            ver,
+            uom: tallyCS?.uom || ''
+          };
+        });
+
+        let stockVerifiedCount = 0, stockDiscrepancyCount = 0, stockPendingCount = 0;
+        stockAuditRows.forEach(r => {
+          if (r.ver) {
+            if (r.ver.status === 'verified') stockVerifiedCount++;
+            else stockDiscrepancyCount++;
+          } else {
+            stockPendingCount++;
+          }
+        });
+        const totalStockItems = stockAuditRows.length;
 
         // Auto-calculate Value when Qty or Rate changes in Stock In Form
         const handleStockInChange = (field, value) => {
@@ -6396,6 +6513,91 @@ export default function DrilldownModal({
           }
         };
 
+        const handleSaveStockVerify = (name, bookVal, bookQty, avgR) => {
+          const pQ = parseFloat(stockInputQty);
+          let pV = parseFloat(stockInputVal);
+          if (isNaN(pQ) && isNaN(pV)) {
+            alert('Please enter physical count quantity or value.');
+            return;
+          }
+          const actualQ = !isNaN(pQ) ? pQ : (avgR > 0 ? (pV / avgR) : 0);
+          if (isNaN(pV)) {
+            pV = Math.round(actualQ * (avgR || 1) * 100) / 100;
+          }
+          const diffVal = Math.round((pV - bookVal) * 100) / 100;
+          const diffQty = Math.round((actualQ - bookQty) * 100) / 100;
+          const status = (Math.abs(diffVal) <= 1 && Math.abs(diffQty) <= 0.01) ? 'verified' : 'discrepancy';
+          setStockVerificationData(prev => ({
+            ...prev,
+            [name]: {
+              physicalQty: actualQ,
+              physicalVal: pV,
+              status,
+              diffVal,
+              diffQty,
+              source: 'manual',
+              verifiedAt: new Date().toISOString()
+            }
+          }));
+          setStockEditingItem(null);
+          setStockInputQty('');
+          setStockInputVal('');
+        };
+
+        const handleQuickPass = (name, bookVal, bookQty) => {
+          setStockVerificationData(prev => ({
+            ...prev,
+            [name]: {
+              physicalQty: bookQty,
+              physicalVal: bookVal,
+              status: 'verified',
+              diffVal: 0,
+              diffQty: 0,
+              source: 'quick_pass',
+              verifiedAt: new Date().toISOString()
+            }
+          }));
+          setStockEditingItem(null);
+        };
+
+        const handleAutoValidateAll = () => {
+          const newVer = { ...stockVerificationData };
+          stockAuditRows.forEach(r => {
+            if (r.tallyCS) {
+              const diffV = Math.round((r.tallyCS.val - r.itemClosingVal) * 100) / 100;
+              const diffQ = Math.round((r.tallyCS.qty - r.itemClosingQty) * 100) / 100;
+              const isMatch = Math.abs(diffV) <= 1 && Math.abs(diffQ) <= 0.01;
+              newVer[r.name] = {
+                physicalQty: r.tallyCS.qty,
+                physicalVal: r.tallyCS.val,
+                status: isMatch ? 'verified' : 'discrepancy',
+                diffVal: diffV,
+                diffQty: diffQ,
+                source: 'tally_auto',
+                verifiedAt: new Date().toISOString()
+              };
+            } else {
+              newVer[r.name] = {
+                physicalQty: r.itemClosingQty,
+                physicalVal: r.itemClosingVal,
+                status: 'verified',
+                diffVal: 0,
+                diffQty: 0,
+                source: 'auto_pass',
+                verifiedAt: new Date().toISOString()
+              };
+            }
+          });
+          setStockVerificationData(newVer);
+        };
+
+        const handleResetStockVerifications = () => {
+          if (window.confirm('Reset all stock item verifications back to unverified?')) {
+            setStockVerificationData({});
+            setStockEditingItem(null);
+          }
+        };
+
         const sLower = (stockSearchText || '').toLowerCase();
         const filteredInRows = allStockIn.filter(r => 
           !sLower ||
@@ -6414,6 +6616,15 @@ export default function DrilldownModal({
           (r.invoiceNo && String(r.invoiceNo).toLowerCase().includes(sLower)) ||
           (r.itemName && r.itemName.toLowerCase().includes(sLower))
         );
+
+        const filteredStockAuditRows = stockAuditRows.filter(r => {
+          const matchesSearch = !sLower || r.name.toLowerCase().includes(sLower);
+          if (!matchesSearch) return false;
+          if (stockAuditFilter === 'verified') return r.ver && r.ver.status === 'verified';
+          if (stockAuditFilter === 'discrepancy') return r.ver && r.ver.status === 'discrepancy';
+          if (stockAuditFilter === 'pending') return !r.ver;
+          return true;
+        });
 
         return (
           <div>
@@ -6441,7 +6652,7 @@ export default function DrilldownModal({
                     transition: 'all 0.2s'
                   }}
                 >
-                  📊 All Overview
+                  📊 All Overview & Physical Audit
                 </button>
                 <button
                   type="button"
@@ -6487,12 +6698,12 @@ export default function DrilldownModal({
               
               {/* Card 1: OPENING VALUE (Fetched from Tally only) */}
               <div className="dd-summary-card" style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '14px 16px' }}>
-                <div className="dd-sum-label" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>OPENING VALUE</div>
+                <div className="dd-sum-label" style={{ fontSize: '11px', color: '#4338ca', fontWeight: 700, textTransform: 'uppercase' }}>OPENING STOCK</div>
                 <div className="dd-sum-val" style={{ color: '#6366f1', fontSize: '20px', fontWeight: 800, marginTop: '4px' }}>
                   {fmtINR(openingValue)}
                 </div>
                 <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
-                  Tally Opening Stock {stockOBQty > 0 ? `(${stockOBQty.toLocaleString()} units)` : ''}
+                  Qty: {stockOBQty.toLocaleString()} units (From Tally)
                 </div>
               </div>
 
@@ -6562,7 +6773,7 @@ export default function DrilldownModal({
 
               {/* Card 4: CLOSING VALUE (Opening + In - Out) */}
               <div className="dd-summary-card" style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '14px 16px' }}>
-                <div className="dd-sum-label" style={{ fontSize: '11px', color: '#334155', fontWeight: 700, textTransform: 'uppercase' }}>CLOSING VALUE</div>
+                <div className="dd-sum-label" style={{ fontSize: '11px', color: '#334155', fontWeight: 700, textTransform: 'uppercase' }}>BOOK CLOSING VALUE</div>
                 <div className={`dd-sum-val ${closingValue >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '20px', fontWeight: 800, marginTop: '4px' }}>
                   {fmtINR(closingValue)}
                 </div>
@@ -7023,22 +7234,45 @@ export default function DrilldownModal({
             )}
 
             {/* ========================================================================= */}
-            {/* VIEW 3: ALL OVERVIEW & SUMMARY TABLE */}
+            {/* VIEW 3: ALL OVERVIEW & RECONCILIATION TABLE */}
             {/* ========================================================================= */}
             {stockActiveTab === 'all' && (
               <div>
-                {/* Note + Export Toolbar (Image 1 - placed ABOVE Image 2 tables) */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '8px 0 14px 0', flexWrap: 'wrap', gap: '8px' }}>
-                  <div style={{ fontSize: '13px', color: '#64748b' }}>
-                    📦 Book stock values by item. Conduct physical count and compare.
+                {/* Audit Verification KPI Status Cards */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', marginBottom: '16px' }}>
+                  <div className="audit-summary-card" style={{ borderLeft: '3px solid #6366f1', background: '#fff', padding: '12px 14px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                    <div className="label" style={{ fontSize: '11px', color: '#475569', fontWeight: 700, textTransform: 'uppercase' }}>📦 Total Stock Items</div>
+                    <div className="value" style={{ color: '#1e293b', fontSize: '20px', fontWeight: 800, marginTop: '2px' }}>
+                      {totalStockItems} <span style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 500 }}>items in audit</span>
+                    </div>
                   </div>
-                  {renderExportToolbar('Stock Audit Summary', 'auditStockTable')}
+
+                  <div className="audit-summary-card" style={{ borderLeft: '3px solid #059669', background: '#fff', padding: '12px 14px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                    <div className="label" style={{ fontSize: '11px', color: '#047857', fontWeight: 700, textTransform: 'uppercase' }}>✅ Passed / Verified</div>
+                    <div className="value" style={{ color: '#059669', fontSize: '20px', fontWeight: 800, marginTop: '2px' }}>
+                      {stockVerifiedCount} <span style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 500 }}>/ {totalStockItems} items</span>
+                    </div>
+                  </div>
+
+                  <div className="audit-summary-card" style={{ borderLeft: '3px solid #dc2626', background: '#fff', padding: '12px 14px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                    <div className="label" style={{ fontSize: '11px', color: '#b91c1c', fontWeight: 700, textTransform: 'uppercase' }}>⚠️ Discrepancy / Variance</div>
+                    <div className="value" style={{ color: '#dc2626', fontSize: '20px', fontWeight: 800, marginTop: '2px' }}>
+                      {stockDiscrepancyCount} <span style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 500 }}>items with variance</span>
+                    </div>
+                  </div>
+
+                  <div className="audit-summary-card" style={{ borderLeft: '3px solid #94a3b8', background: '#fff', padding: '12px 14px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                    <div className="label" style={{ fontSize: '11px', color: '#475569', fontWeight: 700, textTransform: 'uppercase' }}>⏳ Pending Physical Audit</div>
+                    <div className="value" style={{ color: '#64748b', fontSize: '20px', fontWeight: 800, marginTop: '2px' }}>
+                      {stockPendingCount} <span style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 500 }}>awaiting count</span>
+                    </div>
+                  </div>
                 </div>
 
-                {/* Side-by-side Card Tables (Image 2) */}
+                {/* Side-by-side Card Tables */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '14px', marginBottom: '18px', width: '100%', boxSizing: 'border-box' }}>
                   
-                  {/* Stock In Card Table (Image 2 style) */}
+                  {/* Stock In Card Table */}
                   <div style={{ background: '#fff', borderRadius: '8px', padding: '10px 14px', boxShadow: '0 1px 4px rgba(0,0,0,0.05)', border: '1px solid #e2e8f0', minWidth: 0, boxSizing: 'border-box' }}>
                     <h3
                       style={{ fontSize: '13.5px', fontWeight: 700, color: '#7c3aed', marginBottom: '8px', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
@@ -7048,7 +7282,7 @@ export default function DrilldownModal({
                       }}
                       title="Click to view full Stock In table & add entries"
                     >
-                      <span>Stock In →</span>
+                      <span>Stock In (Inward) →</span>
                       <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#7c3aed' }}>
                         {fmtINR(totalStockInVal)}
                       </span>
@@ -7057,7 +7291,7 @@ export default function DrilldownModal({
                       <table className="dd-account-table" style={{ fontSize: '11.5px', width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', margin: 0 }}>
                         <thead>
                           <tr>
-                            <th style={{ width: '60%', padding: '6px 10px', fontSize: '10.5px', fontWeight: 700, color: '#475569', background: '#f8fafc', textTransform: 'uppercase', borderBottom: '1px solid #e2e8f0' }}>ACCOUNT</th>
+                            <th style={{ width: '60%', padding: '6px 10px', fontSize: '10.5px', fontWeight: 700, color: '#475569', background: '#f8fafc', textTransform: 'uppercase', borderBottom: '1px solid #e2e8f0' }}>ACCOUNT / SUPPLIER</th>
                             <th style={{ width: '40%', padding: '6px 10px', fontSize: '10.5px', fontWeight: 700, color: '#475569', background: '#f8fafc', textAlign: 'right', textTransform: 'uppercase', borderBottom: '1px solid #e2e8f0' }}>AMOUNT (₹)</th>
                           </tr>
                         </thead>
@@ -7093,7 +7327,7 @@ export default function DrilldownModal({
                     </div>
                   </div>
 
-                  {/* Stock Out Card Table (Image 2 style) */}
+                  {/* Stock Out Card Table */}
                   <div style={{ background: '#fff', borderRadius: '8px', padding: '10px 14px', boxShadow: '0 1px 4px rgba(0,0,0,0.05)', border: '1px solid #e2e8f0', minWidth: 0, boxSizing: 'border-box' }}>
                     <h3
                       style={{ fontSize: '13.5px', fontWeight: 700, color: '#059669', marginBottom: '8px', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
@@ -7103,7 +7337,7 @@ export default function DrilldownModal({
                       }}
                       title="Click to view full Stock Out table & add entries"
                     >
-                      <span>Stock Out →</span>
+                      <span>Stock Out (Outward) →</span>
                       <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#059669' }}>
                         {fmtINR(totalStockOutVal)}
                       </span>
@@ -7112,7 +7346,7 @@ export default function DrilldownModal({
                       <table className="dd-account-table" style={{ fontSize: '11.5px', width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', margin: 0 }}>
                         <thead>
                           <tr>
-                            <th style={{ width: '60%', padding: '6px 10px', fontSize: '10.5px', fontWeight: 700, color: '#475569', background: '#f8fafc', textTransform: 'uppercase', borderBottom: '1px solid #e2e8f0' }}>ACCOUNT</th>
+                            <th style={{ width: '60%', padding: '6px 10px', fontSize: '10.5px', fontWeight: 700, color: '#475569', background: '#f8fafc', textTransform: 'uppercase', borderBottom: '1px solid #e2e8f0' }}>ACCOUNT / CUSTOMER</th>
                             <th style={{ width: '40%', padding: '6px 10px', fontSize: '10.5px', fontWeight: 700, color: '#475569', background: '#f8fafc', textAlign: 'right', textTransform: 'uppercase', borderBottom: '1px solid #e2e8f0' }}>AMOUNT (₹)</th>
                           </tr>
                         </thead>
@@ -7150,68 +7384,318 @@ export default function DrilldownModal({
 
                 </div>
 
-                {/* Combined Stock Items Movement Table (Item-wise Opening + In - Out = Closing) */}
-                {(allStockIn.length > 0 || allStockOut.length > 0 || Object.keys(itemOpeningMap).length > 0) && (
-                  <div className="dd-table-container">
-                    <table className="dd-account-table" id="auditStockTable">
-                      <thead>
+                {/* Filter and Action Toolbar */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '14px 0 12px 0', flexWrap: 'wrap', gap: '10px' }}>
+                  <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className={`audit-filter-btn ${stockAuditFilter === 'all' ? 'active' : ''}`}
+                      onClick={() => setStockAuditFilter('all')}
+                      style={{ padding: '4px 10px', fontSize: '11.5px' }}
+                    >
+                      All ({totalStockItems})
+                    </button>
+                    <button
+                      type="button"
+                      className={`audit-filter-btn ${stockAuditFilter === 'verified' ? 'active' : ''}`}
+                      onClick={() => setStockAuditFilter('verified')}
+                      style={{ padding: '4px 10px', fontSize: '11.5px', color: stockAuditFilter === 'verified' ? '#fff' : '#059669' }}
+                    >
+                      ✅ Passed ({stockVerifiedCount})
+                    </button>
+                    <button
+                      type="button"
+                      className={`audit-filter-btn ${stockAuditFilter === 'discrepancy' ? 'active' : ''}`}
+                      onClick={() => setStockAuditFilter('discrepancy')}
+                      style={{ padding: '4px 10px', fontSize: '11.5px', color: stockAuditFilter === 'discrepancy' ? '#fff' : '#dc2626' }}
+                    >
+                      ⚠️ Discrepancy ({stockDiscrepancyCount})
+                    </button>
+                    <button
+                      type="button"
+                      className={`audit-filter-btn ${stockAuditFilter === 'pending' ? 'active' : ''}`}
+                      onClick={() => setStockAuditFilter('pending')}
+                      style={{ padding: '4px 10px', fontSize: '11.5px' }}
+                    >
+                      ⏳ Pending ({stockPendingCount})
+                    </button>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <input
+                      type="text"
+                      className="dd-search"
+                      placeholder="Search Stock Item..."
+                      value={stockSearchText}
+                      onChange={(e) => setStockSearchText(e.target.value)}
+                      style={{ margin: 0, width: '200px', padding: '5px 10px', fontSize: '12px' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAutoValidateAll}
+                      style={{ padding: '6px 12px', background: 'linear-gradient(135deg, #059669, #047857)', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', boxShadow: '0 2px 4px rgba(5,150,105,0.2)' }}
+                      title="Validate all stock items matching Tally closing stock and manual entries"
+                    >
+                      <span>⚡ Auto-Validate All</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleResetStockVerifications}
+                      style={{ padding: '6px 10px', background: '#f1f5f9', color: '#64748b', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer' }}
+                      title="Reset all verifications"
+                    >
+                      🔄 Reset
+                    </button>
+                    {renderExportToolbar('Stock Audit Summary', 'auditStockTable')}
+                  </div>
+                </div>
+
+                {/* Combined Stock Items Movement & Physical Count Validation Table */}
+                <div className="dd-table-container">
+                  <table className="dd-account-table" id="auditStockTable">
+                    <thead>
+                      <tr style={{ background: '#f8fafc' }}>
+                        <th>Stock Item</th>
+                        <th style={{ textAlign: 'right' }}>Opening Value (₹)</th>
+                        <th style={{ textAlign: 'right' }}>Stock In Qty</th>
+                        <th style={{ textAlign: 'right' }}>In Value (₹)</th>
+                        <th style={{ textAlign: 'right' }}>Stock Out Qty</th>
+                        <th style={{ textAlign: 'right' }}>Out Value (₹)</th>
+                        <th style={{ textAlign: 'right' }}>Book Closing (₹)</th>
+                        <th style={{ textAlign: 'right', minWidth: '160px' }}>Physical Count</th>
+                        <th style={{ textAlign: 'right', minWidth: '110px' }}>Variance (₹)</th>
+                        <th style={{ textAlign: 'center', minWidth: '160px' }}>Validation Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredStockAuditRows.length === 0 ? (
                         <tr>
-                          <th>Stock Item</th>
-                          <th style={{ textAlign: 'right' }}>Opening Value (₹)</th>
-                          <th style={{ textAlign: 'right' }}>Stock In Qty</th>
-                          <th style={{ textAlign: 'right' }}>In Value (₹)</th>
-                          <th style={{ textAlign: 'right' }}>Stock Out Qty</th>
-                          <th style={{ textAlign: 'right' }}>Out Value (₹)</th>
-                          <th style={{ textAlign: 'right' }}>Closing Value (₹)</th>
-                          <th style={{ textAlign: 'center' }}>Physical Count</th>
+                          <td colSpan="10" style={{ textAlign: 'center', color: '#64748b', padding: '30px' }}>
+                            No stock items match the current filter.
+                          </td>
                         </tr>
-                      </thead>
-                      <tbody>
-                        {Array.from(new Set([...Object.keys(itemOpeningMap), ...allStockIn.map(x => x.itemName), ...allStockOut.map(x => x.itemName)])).filter(Boolean).map((name, i) => {
-                          const opV = itemOpeningMap[name]?.opVal || 0;
-                          const inItems = allStockIn.filter(x => x.itemName === name);
-                          const outItems = allStockOut.filter(x => x.itemName === name);
-                          const inV = inItems.reduce((s, x) => s + (Number(x.val) || 0), 0);
-                          const inQ = inItems.reduce((s, x) => s + (Number(x.qty) || 0), 0);
-                          const outV = outItems.reduce((s, x) => s + (Number(x.val) || 0), 0);
-                          const outQ = outItems.reduce((s, x) => s + (Number(x.qty) || 0), 0);
-                          const itemClosing = opV + inV - outV;
+                      ) : (
+                        filteredStockAuditRows.map((r, i) => {
+                          const isEditing = stockEditingItem === r.name;
+                          const hasVer = !!r.ver;
+                          const isVerified = hasVer && r.ver.status === 'verified';
+                          const isDiscrepancy = hasVer && r.ver.status === 'discrepancy';
 
                           return (
-                            <tr key={i}>
-                              <td className="acct-name">{name}</td>
-                              <td style={{ textAlign: 'right', color: '#6366f1', fontWeight: 600 }}>{fmtINR(opV)}</td>
-                              <td style={{ textAlign: 'right', color: '#047857', fontWeight: 600 }}>{inQ.toLocaleString()}</td>
-                              <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(inV)}</td>
-                              <td style={{ textAlign: 'right', color: '#b91c1c', fontWeight: 600 }}>{outQ.toLocaleString()}</td>
-                              <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{fmtINR(outV)}</td>
-                              <td style={{ textAlign: 'right', fontWeight: 700 }} className={itemClosing >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                                {fmtINR(itemClosing)}
+                            <tr key={i} style={{ background: isEditing ? '#f8fafc' : undefined }}>
+                              <td className="acct-name">
+                                <span style={{ fontWeight: 700, color: '#1e293b' }}>{r.name}</span>
+                                {r.uom && (
+                                  <span style={{ fontSize: '10px', marginLeft: '6px', color: '#64748b', background: '#f1f5f9', padding: '1px 5px', borderRadius: '3px' }}>
+                                    {r.uom}
+                                  </span>
+                                )}
+                                {r.tallyCS && (
+                                  <div style={{ fontSize: '10px', color: '#7c3aed', marginTop: '1px' }}>
+                                    Tally CS: {r.tallyCS.qty.toLocaleString()} @ {fmtINR(r.tallyCS.val)}
+                                  </div>
+                                )}
                               </td>
+                              <td style={{ textAlign: 'right', color: '#6366f1', fontWeight: 600 }}>{fmtINR(r.opV)}</td>
+                              <td style={{ textAlign: 'right', color: '#047857', fontWeight: 600 }}>{r.inQ.toLocaleString()}</td>
+                              <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(r.inV)}</td>
+                              <td style={{ textAlign: 'right', color: '#b91c1c', fontWeight: 600 }}>{r.outQ.toLocaleString()}</td>
+                              <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{fmtINR(r.outV)}</td>
+                              <td style={{ textAlign: 'right', fontWeight: 700 }} className={r.itemClosingVal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                                <div>{fmtINR(r.itemClosingVal)}</div>
+                                <div style={{ fontSize: '10px', color: '#64748b', fontWeight: 500 }}>{r.itemClosingQty.toLocaleString()} units</div>
+                              </td>
+
+                              {/* Physical Count Column */}
+                              <td style={{ textAlign: 'right' }}>
+                                {isEditing ? (
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-end' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                      <span style={{ fontSize: '10px', color: '#64748b' }}>Qty:</span>
+                                      <input
+                                        type="number"
+                                        step="any"
+                                        placeholder="Qty"
+                                        value={stockInputQty}
+                                        onChange={(e) => {
+                                          const q = e.target.value;
+                                          setStockInputQty(q);
+                                          const numQ = parseFloat(q);
+                                          if (!isNaN(numQ) && r.avgRate > 0) {
+                                            setStockInputVal(String(Math.round(numQ * r.avgRate * 100) / 100));
+                                          }
+                                        }}
+                                        style={{ padding: '3px 6px', fontSize: '11px', width: '85px', borderRadius: '4px', border: '1px solid #3b82f6', textAlign: 'right' }}
+                                        autoFocus
+                                      />
+                                    </div>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                      <span style={{ fontSize: '10px', color: '#64748b' }}>₹:</span>
+                                      <input
+                                        type="number"
+                                        step="any"
+                                        placeholder="Value"
+                                        value={stockInputVal}
+                                        onChange={(e) => setStockInputVal(e.target.value)}
+                                        onKeyDown={(e) => e.key === 'Enter' && handleSaveStockVerify(r.name, r.itemClosingVal, r.itemClosingQty, r.avgRate)}
+                                        style={{ padding: '3px 6px', fontSize: '11px', width: '85px', borderRadius: '4px', border: '1px solid #3b82f6', textAlign: 'right' }}
+                                      />
+                                    </div>
+                                  </div>
+                                ) : hasVer ? (
+                                  <div>
+                                    <div style={{ fontWeight: 700, color: isVerified ? '#059669' : '#dc2626', fontSize: '12px' }}>
+                                      {fmtINR(r.ver.physicalVal)}
+                                    </div>
+                                    <div style={{ fontSize: '10px', color: '#64748b' }}>
+                                      {Number(r.ver.physicalQty || 0).toLocaleString()} units
+                                      {r.ver.source === 'tally_auto' && <span style={{ color: '#7c3aed', marginLeft: '4px' }}>(Tally)</span>}
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <span style={{ color: '#94a3b8' }}>—</span>
+                                )}
+                              </td>
+
+                              {/* Variance Column */}
+                              <td style={{ textAlign: 'right' }}>
+                                {hasVer ? (
+                                  isVerified ? (
+                                    <span style={{ color: '#059669', fontWeight: 700, fontSize: '11.5px' }}>✓ 0.00 (Pass)</span>
+                                  ) : (
+                                    <div>
+                                      <div style={{ color: '#dc2626', fontWeight: 800, fontSize: '12px' }}>
+                                        {r.ver.diffVal > 0 ? `+${fmtINR(r.ver.diffVal)}` : fmtINR(r.ver.diffVal)}
+                                      </div>
+                                      <div style={{ fontSize: '10px', color: '#b91c1c' }}>
+                                        {r.ver.diffQty > 0 ? `+${r.ver.diffQty}` : r.ver.diffQty} units
+                                      </div>
+                                    </div>
+                                  )
+                                ) : (
+                                  <span style={{ color: '#94a3b8' }}>—</span>
+                                )}
+                              </td>
+
+                              {/* Action & Status Column */}
                               <td style={{ textAlign: 'center' }}>
-                                <span className="audit-tag" style={{ background: '#f1f5f9', color: '#64748b' }}>Pending</span>
+                                {isEditing ? (
+                                  <div style={{ display: 'flex', gap: '4px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleSaveStockVerify(r.name, r.itemClosingVal, r.itemClosingQty, r.avgRate)}
+                                      style={{ padding: '3px 8px', background: '#059669', color: '#fff', border: 'none', borderRadius: '4px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                                    >
+                                      Save
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleQuickPass(r.name, r.itemClosingVal, r.itemClosingQty)}
+                                      style={{ padding: '3px 8px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: '4px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                                      title="Match Book Stock exactly as Pass"
+                                    >
+                                      Match (Pass)
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setStockEditingItem(null)}
+                                      style={{ padding: '3px 6px', background: '#f1f5f9', color: '#64748b', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11px', cursor: 'pointer' }}
+                                    >
+                                      ✕
+                                    </button>
+                                  </div>
+                                ) : hasVer ? (
+                                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+                                    <span
+                                      className={`audit-tag ${isVerified ? 'audit-status-matched' : 'audit-status-unmatched'}`}
+                                      style={{
+                                        cursor: 'pointer',
+                                        background: isVerified ? '#dcfce7' : '#fee2e2',
+                                        color: isVerified ? '#166534' : '#991b1b',
+                                        fontWeight: 700,
+                                        padding: '3px 8px',
+                                        borderRadius: '4px',
+                                        fontSize: '11px'
+                                      }}
+                                      onClick={() => {
+                                        setStockEditingItem(r.name);
+                                        setStockInputQty(String(r.ver.physicalQty ?? ''));
+                                        setStockInputVal(String(r.ver.physicalVal ?? ''));
+                                      }}
+                                      title="Click to edit physical count"
+                                    >
+                                      {isVerified ? '✓ Pass' : `⚠️ ${fmtINR(Math.abs(r.ver.diffVal))} Diff`}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setStockEditingItem(r.name);
+                                        setStockInputQty(String(r.ver.physicalQty ?? ''));
+                                        setStockInputVal(String(r.ver.physicalVal ?? ''));
+                                      }}
+                                      style={{ padding: '2px 6px', background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '10px', cursor: 'pointer', color: '#475569' }}
+                                      title="Edit count"
+                                    >
+                                      ✏️ Edit
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+                                    <span className="audit-tag" style={{ background: '#f1f5f9', color: '#64748b', fontSize: '11px', padding: '3px 8px', borderRadius: '4px' }}>
+                                      ⏳ Pending
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setStockEditingItem(r.name);
+                                        setStockInputQty(String(r.itemClosingQty || ''));
+                                        setStockInputVal(String(r.itemClosingVal || ''));
+                                      }}
+                                      style={{ padding: '3px 8px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: '4px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}
+                                      title="Enter physical count"
+                                    >
+                                      🔍 Verify
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleQuickPass(r.name, r.itemClosingVal, r.itemClosingQty)}
+                                      style={{ padding: '3px 8px', background: '#10b981', color: '#fff', border: 'none', borderRadius: '4px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}
+                                      title="Quick Pass (Match Book Stock)"
+                                    >
+                                      ⚡ Pass
+                                    </button>
+                                  </div>
+                                )}
                               </td>
                             </tr>
                           );
-                        })}
-                      </tbody>
-                      <tfoot>
-                        <tr style={{ background: '#f8fafc', fontWeight: 800 }}>
-                          <td>Total:</td>
-                          <td style={{ textAlign: 'right', color: '#6366f1' }}>{fmtINR(openingValue)}</td>
-                          <td style={{ textAlign: 'right', color: '#047857' }}>{totalStockInQty.toLocaleString()}</td>
-                          <td style={{ textAlign: 'right', color: '#059669' }}>{fmtINR(inValue)}</td>
-                          <td style={{ textAlign: 'right', color: '#b91c1c' }}>{totalStockOutQty.toLocaleString()}</td>
-                          <td style={{ textAlign: 'right', color: '#dc2626' }}>{fmtINR(outValue)}</td>
-                          <td style={{ textAlign: 'right' }} className={closingValue >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                            {fmtINR(closingValue)}
-                          </td>
-                          <td></td>
-                        </tr>
-                      </tfoot>
-                    </table>
-                  </div>
-                )}
+                        })
+                      )}
+                    </tbody>
+                    <tfoot>
+                      <tr style={{ background: '#f8fafc', fontWeight: 800 }}>
+                        <td>Total ({stockAuditRows.length} items):</td>
+                        <td style={{ textAlign: 'right', color: '#6366f1' }}>{fmtINR(openingValue)}</td>
+                        <td style={{ textAlign: 'right', color: '#047857' }}>{totalStockInQty.toLocaleString()}</td>
+                        <td style={{ textAlign: 'right', color: '#059669' }}>{fmtINR(inValue)}</td>
+                        <td style={{ textAlign: 'right', color: '#b91c1c' }}>{totalStockOutQty.toLocaleString()}</td>
+                        <td style={{ textAlign: 'right', color: '#dc2626' }}>{fmtINR(outValue)}</td>
+                        <td style={{ textAlign: 'right' }} className={closingValue >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                          {fmtINR(closingValue)}
+                        </td>
+                        <td style={{ textAlign: 'right', color: '#059669' }}>
+                          {fmtINR(stockAuditRows.reduce((sum, r) => sum + (r.ver ? Number(r.ver.physicalVal || 0) : 0), 0))}
+                        </td>
+                        <td style={{ textAlign: 'right', color: '#dc2626' }}>
+                          {fmtINR(stockAuditRows.reduce((sum, r) => sum + (r.ver ? Number(r.ver.diffVal || 0) : 0), 0))}
+                        </td>
+                        <td style={{ textAlign: 'center', fontSize: '11px', color: '#059669' }}>
+                          {stockVerifiedCount} / {totalStockItems} Passed
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
               </div>
             )}
           </div>

@@ -217,7 +217,7 @@ export default function FinancialCards({ kpis, onOpenDrilldown }) {
           </div>
 
           <div className="stmt-comp">
-            <div className="comp-label">Current Liabilities</div>
+            <div className="comp-label">Other Liabilities</div>
             <div className={getValueClass(kpis.curLiab)} title={fmtINR(kpis.curLiab)}>
               {fmtINRShort(kpis.curLiab)}
             </div>
