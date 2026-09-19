@@ -454,7 +454,7 @@ export default function DrilldownModal({
       const capExp = k.capExp || 0;
       const capFunds = k.capFunds || 0;
       const netWorth = capExp + curAssetsBase + csVal - curLiab;
-      const workingCapital = curAssetsBase + csVal - curLiab;
+      const workingCapital = curAssets + csVal - curLiab;
 
       return {
         ...k,
@@ -3305,7 +3305,7 @@ export default function DrilldownModal({
       const curAssetsVal = kpis.curAssets || 0;
       const closingStockVal = kpis.closingStockVal || 0;
       const otherLiabVal = kpis.curLiab || 0;
-      const workingCapitalVal = kpis.workingCapital !== undefined ? kpis.workingCapital : (curAssetsVal - otherLiabVal);
+      const workingCapitalVal = curAssetsVal + closingStockVal - otherLiabVal;
 
       return (
         <div>
