@@ -3302,10 +3302,10 @@ export default function DrilldownModal({
 
     if (type === 'category' && category === 'Working Capital') {
       const kpis = computeKPIs ? computeKPIs(data) : { curAssets: 0, closingStockVal: 0, curLiab: 0, workingCapital: 0 };
-      const curAssetsBaseVal = kpis.curAssetsBase !== undefined ? kpis.curAssetsBase : (kpis.curAssets - (kpis.closingStockVal || 0));
+      const curAssetsVal = kpis.curAssets || 0;
       const closingStockVal = kpis.closingStockVal || 0;
       const otherLiabVal = kpis.curLiab || 0;
-      const workingCapitalVal = curAssetsBaseVal + closingStockVal - otherLiabVal;
+      const workingCapitalVal = kpis.workingCapital !== undefined ? kpis.workingCapital : (curAssetsVal - otherLiabVal);
 
       return (
         <div>
@@ -3315,8 +3315,8 @@ export default function DrilldownModal({
             <div className="dd-summary" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(180px, 1fr))', minWidth: '760px', gap: '10px' }}>
               <div className="dd-summary-card">
                 <div className="dd-sum-label">CURRENT ASSETS</div>
-                <div className={`dd-sum-val ${curAssetsBaseVal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '14.5px' }}>
-                  {fmtINR(curAssetsBaseVal)}
+                <div className={`dd-sum-val ${curAssetsVal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '14.5px' }}>
+                  {fmtINR(curAssetsVal)}
                 </div>
               </div>
               <div className="dd-summary-card">
