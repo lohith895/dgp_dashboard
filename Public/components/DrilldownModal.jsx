@@ -6347,23 +6347,14 @@ export default function DrilldownModal({
 
           let ver = null;
           if (userVer) {
+            const diffVal = userVer.diffVal !== undefined ? userVer.diffVal : (Number(userVer.physicalVal || 0) - itemClosingVal);
+            const diffQty = userVer.diffQty !== undefined ? userVer.diffQty : (Number(userVer.physicalQty || 0) - itemClosingQty);
+            const isMatch = Math.abs(diffVal) <= 1 && Math.abs(diffQty) <= 0.01;
             ver = {
               ...userVer,
-              diffVal: userVer.diffVal !== undefined ? userVer.diffVal : (Number(userVer.physicalVal || 0) - itemClosingVal),
-              diffQty: userVer.diffQty !== undefined ? userVer.diffQty : (Number(userVer.physicalQty || 0) - itemClosingQty)
-            };
-          } else if (tallyCS) {
-            const diffV = Math.round((tallyCS.val - itemClosingVal) * 100) / 100;
-            const diffQ = Math.round((tallyCS.qty - itemClosingQty) * 100) / 100;
-            const isMatch = Math.abs(diffV) <= 1 && Math.abs(diffQ) <= 0.01;
-            ver = {
-              physicalVal: tallyCS.val,
-              physicalQty: tallyCS.qty,
-              status: isMatch ? 'verified' : 'discrepancy',
-              diffVal: diffV,
-              diffQty: diffQ,
-              source: 'tally_auto',
-              remark: isMatch ? 'Reconciled with Tally Closing Stock' : `Tally CS Diff: ₹${fmtINR(Math.abs(diffV))}`
+              diffVal,
+              diffQty,
+              status: isMatch ? 'verified' : 'discrepancy'
             };
           }
 
