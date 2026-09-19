@@ -461,7 +461,7 @@ function TallyDashboard() {
       const curLiab = curLiabCr - curLiabDr;
       const capExp = capExpDr - capExpCr;
       const capFunds = capFundCr - capFundDr;
-      const netWorth = capExp + curAssets - curLiab;
+      const netWorth = capExp + curAssets + closingStockVal - curLiab;
       const workingCapital = curAssets + closingStockVal - curLiab;
 
       return { revIncome, closingStockVal, openingStockVal, revExp, distExp, netProfitBeforeDist, netProfitWithDist, netProfit, curAssetsBase, curAssets, curAssetsWithStock, curLiab, capExp, capFunds, netWorth, workingCapital };

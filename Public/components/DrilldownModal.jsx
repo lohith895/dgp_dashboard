@@ -453,7 +453,7 @@ export default function DrilldownModal({
       const curLiab = k.curLiab || 0;
       const capExp = k.capExp || 0;
       const capFunds = k.capFunds || 0;
-      const netWorth = capExp + curAssetsBase + csVal - curLiab;
+      const netWorth = capExp + curAssets + csVal - curLiab;
       const workingCapital = curAssets + csVal - curLiab;
 
       return {
