@@ -1214,24 +1214,29 @@ function classifyMainHead(mh, sh, lg) {
     const m = (mh || "").toLowerCase().replace(/[\r\n]/g, "").trim();
     const s = (sh || "").toLowerCase().replace(/[\r\n]/g, "").trim();
     const l = (lg || "").toLowerCase().replace(/[\r\n]/g, "").trim();
+    const norm = `${m} ${s} ${l}`.replace(/[\r\n\t._\-\/]/g, " ").replace(/\s+/g, " ");
     const comb = `${m} ${s} ${l}`;
 
     // 1. Check for District Expenditure (sub head / group / ledger contains district exp)
     const isBankOrCash = m.includes("bank") || s.includes("bank") || l.includes("bank") || m.includes("cash") || s.includes("cash") || l.includes("cash");
-    const isLiabilityOrFund = m.includes("capital fund") || s.includes("capital fund") || l.includes("welfare fund") || l.includes("corpus") || m.includes("sundry creditor") || s.includes("sundry creditor") || m.includes("current liabilities") || s.includes("current liabilities");
-    const isAssetOrIncome = m.includes("fixed asset") || m.includes("sundry debtor") || s.includes("sundry debtor") || m.includes("current assets") || s.includes("current assets") || m.includes("sales") || s.includes("sales") || m.includes("revenue income") || s.includes("revenue income");
+    const isFund = (m.includes("capital") && m.includes("fund")) || (s.includes("capital") && s.includes("fund")) || l.includes("welfare fund") || l.includes("corpus fund");
 
-    if (
-        !isBankOrCash && !isLiabilityOrFund && !isAssetOrIncome && (
-            s.includes("district") || s.includes("dist exp") || s.includes("dist. exp") ||
-            l.includes("district") || l.includes("dist exp") || l.includes("dist. exp") ||
-            comb.includes("district expenditure") || comb.includes("dist expenditure") ||
-            comb.includes("district expenses") || comb.includes("dist expenses") ||
-            comb.includes("district exp") || comb.includes("dist exp") ||
-            comb.includes("district expense") || comb.includes("district level") ||
-            comb.includes("district")
-        )
-    ) {
+    if (!isBankOrCash && !isFund && (
+        norm.includes("district expenditure") || norm.includes("dist expenditure") ||
+        norm.includes("district expense") || norm.includes("dist expense") ||
+        norm.includes("district exp") || norm.includes("dist exp") ||
+        norm.includes("distexp") ||
+        norm.includes("district level") || norm.includes("dist level") ||
+        norm.includes("district office") || norm.includes("dist office") ||
+        norm.includes("district admin") || norm.includes("dist admin") ||
+        norm.includes("district head") || norm.includes("dist head") ||
+        norm.includes("district police") || norm.includes("dist police") ||
+        norm.includes("district share") || norm.includes("dist share") ||
+        norm.includes("district charge") || norm.includes("dist charge") ||
+        norm.includes("district fee") || norm.includes("dist fee") ||
+        norm.includes("district") ||
+        /\bdist\b/i.test(s) || /\bdist\b/i.test(l)
+    )) {
         return "District Expenditure";
     }
 

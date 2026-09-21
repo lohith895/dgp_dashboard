@@ -18,7 +18,7 @@ import DrilldownModal from './components/DrilldownModal';
 import AssetMasterModal from './components/AssetMasterModal';
 import UnitUserModal from './components/UnitUserModal';
 import FuelStationsModal from './components/FuelStationsModal';
-import { filterBalanceOB, isUnitMatch } from './utils/balanceUtils';
+import { filterBalanceOB, isUnitMatch, isDistrictExpenseRecord } from './utils/balanceUtils';
 
 function TallyDashboard() {
   const { user, token, logout } = useAuth();
@@ -304,18 +304,12 @@ function TallyDashboard() {
 
         // 2. District Expenditure
         if (target === 'district expenditure' || target === 'dist expenditure' || target.includes('district') || target.includes('dist exp')) {
-          if (c === 'capital expenditure' || c === 'capital funds' || c === 'current assets' || c === 'current liabilities' || c === 'revenue income') {
-            return false;
-          }
-          return c === 'district expenditure' || c.includes('district') || c.includes('dist exp') ||
-                 comb.includes('district expenditure') || comb.includes('dist expenditure') ||
-                 comb.includes('district exp') || comb.includes('dist exp') || comb.includes('district expense') ||
-                 comb.includes('district');
+          return isDistrictExpenseRecord(item);
         }
 
         // 3. Revenue Income
         if (target === 'revenue income' || target === 'sales' || target.includes('income')) {
-          if (c === 'district expenditure' || c === 'revenue expenditure') return false;
+          if (c === 'district expenditure' || isDistrictExpenseRecord(item) || c === 'revenue expenditure') return false;
           return c === 'revenue income' || c.includes('revenue receipt') || c.includes('sales') || c.includes('income') ||
                  comb.includes('revenue income') || comb.includes('revenue receipt') || comb.includes('direct income') ||
                  comb.includes('indirect income') || comb.includes('sales account') || comb.includes('sales income');
@@ -323,7 +317,7 @@ function TallyDashboard() {
 
         // 4. Revenue Expenditure (exclude district, capital exp, assets, liabilities)
         if (target === 'revenue expenditure' || target.includes('revenue exp')) {
-          if (c === 'district expenditure' || c === 'capital expenditure' || c === 'capital funds' || c === 'current assets' || c === 'current liabilities') {
+          if (c === 'district expenditure' || isDistrictExpenseRecord(item) || c === 'capital expenditure' || c === 'capital funds' || c === 'current assets' || c === 'current liabilities') {
             return false;
           }
           if (c.includes('district') || comb.includes('district')) return false;
@@ -335,7 +329,7 @@ function TallyDashboard() {
 
         // 5. Capital Expenditure (Fixed Assets)
         if (target === 'capital expenditure' || target.includes('fixed asset') || target.includes('cap exp')) {
-          if (c === 'current assets' || c === 'current liabilities' || c === 'capital funds' || c === 'revenue income' || c === 'revenue expenditure' || c === 'district expenditure') {
+          if (c === 'current assets' || c === 'current liabilities' || c === 'capital funds' || c === 'revenue income' || c === 'revenue expenditure' || c === 'district expenditure' || isDistrictExpenseRecord(item)) {
             return false;
           }
           return c === 'capital expenditure' || c.includes('fixed asset') || c.includes('investment') ||
@@ -345,7 +339,7 @@ function TallyDashboard() {
 
         // 6. Current Assets
         if (target === 'current assets') {
-          if (c === 'capital expenditure' || c === 'capital funds' || c === 'current liabilities' || c === 'revenue income' || c === 'revenue expenditure' || c === 'district expenditure') {
+          if (c === 'capital expenditure' || c === 'capital funds' || c === 'current liabilities' || c === 'revenue income' || c === 'revenue expenditure' || c === 'district expenditure' || isDistrictExpenseRecord(item)) {
             return false;
           }
           return c === 'current assets' || c.includes('current asset') ||
@@ -356,7 +350,7 @@ function TallyDashboard() {
 
         // 7. Capital Funds
         if (target === 'capital funds') {
-          if (c === 'current liabilities' || c === 'current assets' || c === 'capital expenditure' || c === 'revenue income' || c === 'revenue expenditure' || c === 'district expenditure') {
+          if (c === 'current liabilities' || c === 'current assets' || c === 'capital expenditure' || c === 'revenue income' || c === 'revenue expenditure' || c === 'district expenditure' || isDistrictExpenseRecord(item)) {
             return false;
           }
           return c === 'capital funds' || c.includes('capital fund') ||
@@ -366,7 +360,7 @@ function TallyDashboard() {
 
         // 8. Current Liabilities
         if (target === 'current liabilities') {
-          if (c === 'capital funds' || c === 'current assets' || c === 'capital expenditure' || c === 'revenue income' || c === 'revenue expenditure' || c === 'district expenditure') {
+          if (c === 'capital funds' || c === 'current assets' || c === 'capital expenditure' || c === 'revenue income' || c === 'revenue expenditure' || c === 'district expenditure' || isDistrictExpenseRecord(item)) {
             return false;
           }
           return c === 'current liabilities' || c.includes('current liabilit') ||
@@ -379,10 +373,11 @@ function TallyDashboard() {
 
       data.forEach((r) => {
         const dr = r.dr || 0, cr = r.cr || 0;
-        if (matchCategory(r, 'revenue income')) {
+        if (isDistrictExpenseRecord(r)) {
+          const val = (dr !== 0 ? (dr - cr) : (cr - dr));
+          distExp += (val !== 0 ? val : (dr || cr));
+        } else if (matchCategory(r, 'revenue income')) {
           revIncome += (cr - dr);
-        } else if (matchCategory(r, 'district expenditure')) {
-          distExp += (dr - cr);
         } else if (matchCategory(r, 'revenue expenditure')) {
           revExp += (dr - cr);
         } else if (matchCategory(r, 'current assets')) {
@@ -400,10 +395,11 @@ function TallyDashboard() {
         const effOB = customOB || getEffectiveOB();
         effOB.forEach((ob) => {
           const dr = ob.obDr || 0, cr = ob.obCr || 0;
-          if (matchCategory(ob, 'revenue income')) {
+          if (isDistrictExpenseRecord(ob)) {
+            const val = (dr !== 0 ? (dr - cr) : (cr - dr));
+            distExp += (val !== 0 ? val : (dr || cr));
+          } else if (matchCategory(ob, 'revenue income')) {
             revIncome += (cr - dr);
-          } else if (matchCategory(ob, 'district expenditure')) {
-            distExp += (dr - cr);
           } else if (matchCategory(ob, 'revenue expenditure')) {
             revExp += (dr - cr);
           } else if (matchCategory(ob, 'current assets')) {
