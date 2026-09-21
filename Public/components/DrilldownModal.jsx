@@ -2396,7 +2396,7 @@ export default function DrilldownModal({
             return c === 'revenue income' || c.includes('sales') || c.includes('income') || comb.includes('revenue income') || comb.includes('direct income') || comb.includes('indirect income');
           }
           if (target === 'revenue expenditure' || target.includes('revenue exp')) {
-            if (c.includes('district') || comb.includes('district')) return false;
+            if (c.includes('district') || (item.mh || '').toLowerCase().includes('district')) return false;
             return c === 'revenue expenditure' || c.includes('expense') || comb.includes('revenue expenditure') || comb.includes('indirect expense') || comb.includes('direct expense') || comb.includes('bank charge') || comb.includes('charge');
           }
           return false;
@@ -2749,7 +2749,7 @@ export default function DrilldownModal({
           if (c === 'district expenditure' || c === 'capital expenditure' || c === 'capital funds' || c === 'current assets' || c === 'current liabilities') {
             return false;
           }
-          if (c.includes('district') || comb.includes('district')) return false;
+          if (c.includes('district') || (item.mh || '').toLowerCase().includes('district')) return false;
           return c === 'revenue expenditure' || c.includes('revenue exp') || c.includes('expense') ||
                  comb.includes('revenue expenditure') || comb.includes('revenue exp') || comb.includes('indirect expense') ||
                  comb.includes('direct expense') || comb.includes('operating expense') || comb.includes('purchase account') ||
@@ -3396,7 +3396,7 @@ export default function DrilldownModal({
 
         if (target === 'revenue expenditure' || target.includes('revenue exp')) {
           if (c === 'district expenditure' || isDistrictExpenseRecord(item) || c === 'capital expenditure' || c === 'capital funds' || c === 'current assets' || c === 'current liabilities') return false;
-          if (c.includes('district') || comb.includes('district')) return false;
+          if (c.includes('district') || (item.mh || '').toLowerCase().includes('district')) return false;
           return c === 'revenue expenditure' || c.includes('revenue exp') || c.includes('expense') ||
                  comb.includes('revenue expenditure') || comb.includes('revenue exp') || comb.includes('indirect expense') ||
                  comb.includes('direct expense') || comb.includes('operating expense') || comb.includes('purchase account') ||

@@ -216,8 +216,9 @@ function extractLedgerGroup(item, fallback = "General") {
 function extractMainGroup(item, fallback = "") {
     if (!item) return fallback;
     const candidates = [
-        item.MAINGROUP, item["@_MAINGROUP"], item.DGPMAINGROUP, item["@_DGPMAINGROUP"],
         item.MAINHEAD, item["@_MAINHEAD"], item.DGPMAINHEAD, item["@_DGPMAINHEAD"],
+        item.MAIN_HEAD, item["@_MAIN_HEAD"], item.HEAD, item["@_HEAD"],
+        item.MAINGROUP, item["@_MAINGROUP"], item.DGPMAINGROUP, item["@_DGPMAINGROUP"],
         item.PRIMARYGROUP, item["@_PRIMARYGROUP"], item.DGPPRIMARYGROUP, item["@_DGPPRIMARYGROUP"],
         item.PARENTGROUP, item["@_PARENTGROUP"], item.DGPPARENTGROUP, item["@_DGPPARENTGROUP"],
         item.CATEGORY, item["@_CATEGORY"], item.DGPCATEGORY, item["@_DGPCATEGORY"],
@@ -1217,25 +1218,26 @@ function classifyMainHead(mh, sh, lg) {
     const norm = `${m} ${s} ${l}`.replace(/[\r\n\t._\-\/]/g, " ").replace(/\s+/g, " ");
     const comb = `${m} ${s} ${l}`;
 
-    // 1. Check for District Expenditure (sub head / group / ledger contains district exp)
-    const isBankOrCash = m.includes("bank") || s.includes("bank") || l.includes("bank") || m.includes("cash") || s.includes("cash") || l.includes("cash");
-    const isFund = (m.includes("capital") && m.includes("fund")) || (s.includes("capital") && s.includes("fund")) || l.includes("welfare fund") || l.includes("corpus fund");
+    // 1. Check for District Expenditure (depending on Main Head ONLY)
+    const mNorm = m.replace(/[\r\n\t._\-\/]/g, " ").replace(/\s+/g, " ");
+    const isBankOrCash = m.includes("bank") || m.includes("cash");
+    const isFund = (m.includes("capital") && m.includes("fund")) || m.includes("welfare fund") || m.includes("corpus fund");
 
     if (!isBankOrCash && !isFund && (
-        norm.includes("district expenditure") || norm.includes("dist expenditure") ||
-        norm.includes("district expense") || norm.includes("dist expense") ||
-        norm.includes("district exp") || norm.includes("dist exp") ||
-        norm.includes("distexp") ||
-        norm.includes("district level") || norm.includes("dist level") ||
-        norm.includes("district office") || norm.includes("dist office") ||
-        norm.includes("district admin") || norm.includes("dist admin") ||
-        norm.includes("district head") || norm.includes("dist head") ||
-        norm.includes("district police") || norm.includes("dist police") ||
-        norm.includes("district share") || norm.includes("dist share") ||
-        norm.includes("district charge") || norm.includes("dist charge") ||
-        norm.includes("district fee") || norm.includes("dist fee") ||
-        norm.includes("district") ||
-        /\bdist\b/i.test(s) || /\bdist\b/i.test(l)
+        mNorm.includes("district expenditure") || mNorm.includes("dist expenditure") ||
+        mNorm.includes("district expense") || mNorm.includes("dist expense") ||
+        mNorm.includes("district exp") || mNorm.includes("dist exp") ||
+        mNorm.includes("distexp") ||
+        mNorm.includes("district level") || mNorm.includes("dist level") ||
+        mNorm.includes("district office") || mNorm.includes("dist office") ||
+        mNorm.includes("district admin") || mNorm.includes("dist admin") ||
+        mNorm.includes("district head") || mNorm.includes("dist head") ||
+        mNorm.includes("district police") || mNorm.includes("dist police") ||
+        mNorm.includes("district share") || mNorm.includes("dist share") ||
+        mNorm.includes("district charge") || mNorm.includes("dist charge") ||
+        mNorm.includes("district fee") || mNorm.includes("dist fee") ||
+        mNorm.includes("district") ||
+        /\bdist\b/i.test(m)
     )) {
         return "District Expenditure";
     }

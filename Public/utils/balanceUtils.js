@@ -253,53 +253,35 @@ export function filterBalanceOB(effOB = [], type, bankLedgers = [], cashSubHeads
 export function isDistrictExpenseRecord(r) {
   if (!r) return false;
   const c = (r.cat || '').toLowerCase().trim();
-  const mh = (r.mh || r.mainGroup || '').toLowerCase().trim();
-  const sh = (r.sh || r.lGroup || r.stockGroup || '').toLowerCase().trim();
-  const lg = (r.lg || r.lName || r.name || '').toLowerCase().trim();
-  const vt = (r.vt || r.vchType || '').toLowerCase().trim();
-  const di = (r.di || r.narration || '').toLowerCase().trim();
+  const mh = (r.mh || r.mainGroup || r.mainHead || '').toLowerCase().trim();
 
-  // Definite exclusion: Cash or Bank accounts
+  // Definite exclusion: Cash, Bank, Stock, Capital Funds in Main Head
   if (
-    mh.includes('bank') || sh.includes('bank') || lg.includes('bank') ||
-    sh.includes('cash in hand') || sh.includes('cash-in-hand') ||
-    lg === 'cash' || lg === 'cash in hand' || lg.startsWith('cash-') || lg.startsWith('cash ')
+    mh.includes('bank') || mh.includes('cash') || mh.includes('stock') ||
+    mh.includes('capital fund') || mh.includes('corpus')
   ) {
     return false;
   }
 
-  // Definite exclusion: Stock / Inventory
-  if (sh.includes('stock') || lg.includes('stock-in-hand') || lg.includes('closing stock') || r.val !== undefined || r.value !== undefined) {
-    return false;
-  }
+  if (c === 'district expenditure' || c === 'dist expenditure') return true;
 
-  // Definite exclusion: Capital funds / corpus
-  if (sh.includes('capital fund') || sh.includes('corpus') || sh.includes('share capital')) {
-    return false;
-  }
-
-  if (c === 'district expenditure') return true;
-
-  const raw = `${c} ${mh} ${sh} ${lg} ${vt} ${di}`;
-  const norm = raw.replace(/[\r\n\t._\-\/]/g, ' ').replace(/\s+/g, ' ').toLowerCase();
+  // Check and depend on Main Head (mh) ONLY
+  const mNorm = mh.replace(/[\r\n\t._\-\/]/g, ' ').replace(/\s+/g, ' ');
 
   return (
-    norm.includes('district expenditure') || norm.includes('dist expenditure') ||
-    norm.includes('district expense') || norm.includes('dist expense') ||
-    norm.includes('district exp') || norm.includes('dist exp') ||
-    norm.includes('distexp') ||
-    norm.includes('district level') || norm.includes('dist level') ||
-    norm.includes('district office') || norm.includes('dist office') ||
-    norm.includes('district admin') || norm.includes('dist admin') ||
-    norm.includes('district head') || norm.includes('dist head') ||
-    norm.includes('district police') || norm.includes('dist police') ||
-    norm.includes('district share') || norm.includes('dist share') ||
-    norm.includes('district charge') || norm.includes('dist charge') ||
-    norm.includes('district fee') || norm.includes('dist fee') ||
-    norm.includes('district') ||
-    /\bdist\b/i.test(sh) ||
-    /\bdist\b/i.test(lg) ||
-    /\bdist\b/i.test(vt) ||
-    /\bdist\b/i.test(di)
+    mNorm.includes('district expenditure') || mNorm.includes('dist expenditure') ||
+    mNorm.includes('district expense') || mNorm.includes('dist expense') ||
+    mNorm.includes('district exp') || mNorm.includes('dist exp') ||
+    mNorm.includes('distexp') ||
+    mNorm.includes('district level') || mNorm.includes('dist level') ||
+    mNorm.includes('district office') || mNorm.includes('dist office') ||
+    mNorm.includes('district admin') || mNorm.includes('dist admin') ||
+    mNorm.includes('district head') || mNorm.includes('dist head') ||
+    mNorm.includes('district police') || mNorm.includes('dist police') ||
+    mNorm.includes('district share') || mNorm.includes('dist share') ||
+    mNorm.includes('district charge') || mNorm.includes('dist charge') ||
+    mNorm.includes('district fee') || mNorm.includes('dist fee') ||
+    mNorm.includes('district') ||
+    /\bdist\b/i.test(mh)
   );
 }
