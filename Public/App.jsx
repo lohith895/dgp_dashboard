@@ -304,9 +304,13 @@ function TallyDashboard() {
 
         // 2. District Expenditure
         if (target === 'district expenditure' || target === 'dist expenditure' || target.includes('district') || target.includes('dist exp')) {
+          if (c === 'capital expenditure' || c === 'capital funds' || c === 'current assets' || c === 'current liabilities' || c === 'revenue income') {
+            return false;
+          }
           return c === 'district expenditure' || c.includes('district') || c.includes('dist exp') ||
                  comb.includes('district expenditure') || comb.includes('dist expenditure') ||
-                 comb.includes('district exp') || comb.includes('dist exp') || comb.includes('district expense');
+                 comb.includes('district exp') || comb.includes('dist exp') || comb.includes('district expense') ||
+                 comb.includes('district');
         }
 
         // 3. Revenue Income

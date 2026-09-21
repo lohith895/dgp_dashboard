@@ -1743,8 +1743,8 @@ export default function DrilldownModal({
         unitMap[u].totalCr += r.cr;
 
         if (r.cat === 'Revenue Income') unitMap[u].revIncome += r.cr;
+        else if (r.cat === 'District Expenditure' || (((r.cat || '').toLowerCase().includes('district') || (r.sh || '').toLowerCase().includes('district') || (r.lg || '').toLowerCase().includes('district')) && r.cat !== 'Current Assets' && r.cat !== 'Current Liabilities' && r.cat !== 'Capital Funds' && r.cat !== 'Revenue Income')) unitMap[u].distExp += r.dr;
         else if (r.cat === 'Revenue Expenditure') unitMap[u].revExp += r.dr;
-        else if (r.cat === 'District Expenditure') unitMap[u].distExp += r.dr;
         else if (r.cat === 'Capital Expenditure') unitMap[u].capExp += (r.dr - r.cr);
         else if (r.cat === 'Current Assets') unitMap[u].curAssets += (r.dr - r.cr);
         else if (r.cat === 'Capital Funds') unitMap[u].capFunds += (r.cr - r.dr);
@@ -2389,7 +2389,11 @@ export default function DrilldownModal({
           const target = catName.toLowerCase().trim();
           if (c === target) return true;
           if (target.includes('district') || target.includes('dist exp')) {
-            return c.includes('district') || c.includes('dist exp') || comb.includes('district expenditure') || comb.includes('dist expenditure');
+            if (c === 'capital expenditure' || c === 'capital funds' || c === 'current assets' || c === 'current liabilities' || c === 'revenue income') return false;
+            return c === 'district expenditure' || c.includes('district') || c.includes('dist exp') ||
+                   comb.includes('district expenditure') || comb.includes('dist expenditure') ||
+                   comb.includes('district exp') || comb.includes('dist exp') || comb.includes('district expense') ||
+                   comb.includes('district');
           }
           if (target === 'revenue income' || target.includes('income')) {
             return c === 'revenue income' || c.includes('sales') || c.includes('income') || comb.includes('revenue income') || comb.includes('direct income') || comb.includes('indirect income');
@@ -2731,9 +2735,11 @@ export default function DrilldownModal({
 
         // 2. District Expenditure
         if (target === 'district expenditure' || target === 'dist expenditure' || target.includes('district') || target.includes('dist exp')) {
+          if (c === 'capital expenditure' || c === 'capital funds' || c === 'current assets' || c === 'current liabilities' || c === 'revenue income') return false;
           return c === 'district expenditure' || c.includes('district') || c.includes('dist exp') ||
                  comb.includes('district expenditure') || comb.includes('dist expenditure') ||
-                 comb.includes('district exp') || comb.includes('dist exp') || comb.includes('district expense');
+                 comb.includes('district exp') || comb.includes('dist exp') || comb.includes('district expense') ||
+                 comb.includes('district');
         }
 
         // 3. Revenue Income
@@ -3009,12 +3015,12 @@ export default function DrilldownModal({
         if (r.cat === 'Revenue Income') {
           assetMap[a].revIncome += r.cr;
           unitRevInc += r.cr;
+        } else if (r.cat === 'District Expenditure' || (((r.cat || '').toLowerCase().includes('district') || (r.sh || '').toLowerCase().includes('district') || (r.lg || '').toLowerCase().includes('district')) && r.cat !== 'Current Assets' && r.cat !== 'Current Liabilities' && r.cat !== 'Capital Funds' && r.cat !== 'Revenue Income')) {
+          assetMap[a].distExp += r.dr;
+          unitDistExp += r.dr;
         } else if (r.cat === 'Revenue Expenditure') {
           assetMap[a].revExp += r.dr;
           unitRevExp += r.dr;
-        } else if (r.cat === 'District Expenditure') {
-          assetMap[a].distExp += r.dr;
-          unitDistExp += r.dr;
         }
       });
 
@@ -3138,8 +3144,8 @@ export default function DrilldownModal({
         totalDr += r.dr;
         totalCr += r.cr;
         if (r.cat === 'Revenue Income') revInc += r.cr;
+        else if (r.cat === 'District Expenditure' || (((r.cat || '').toLowerCase().includes('district') || (r.sh || '').toLowerCase().includes('district') || (r.lg || '').toLowerCase().includes('district')) && r.cat !== 'Current Assets' && r.cat !== 'Current Liabilities' && r.cat !== 'Capital Funds' && r.cat !== 'Revenue Income')) distExp += r.dr;
         else if (r.cat === 'Revenue Expenditure') revExp += r.dr;
-        else if (r.cat === 'District Expenditure') distExp += r.dr;
       });
       const netVal = revInc - revExp - distExp;
       let runBal = 0;
@@ -3383,9 +3389,11 @@ export default function DrilldownModal({
         if (c === target) return true;
 
         if (target === 'district expenditure' || target === 'dist expenditure' || target.includes('district') || target.includes('dist exp')) {
+          if (c === 'capital expenditure' || c === 'capital funds' || c === 'current assets' || c === 'current liabilities' || c === 'revenue income') return false;
           return c === 'district expenditure' || c.includes('district') || c.includes('dist exp') ||
                  comb.includes('district expenditure') || comb.includes('dist expenditure') ||
-                 comb.includes('district exp') || comb.includes('dist exp') || comb.includes('district expense');
+                 comb.includes('district exp') || comb.includes('dist exp') || comb.includes('district expense') ||
+                 comb.includes('district');
         }
 
         if (target === 'revenue income' || target === 'sales' || target.includes('income')) {
@@ -5501,7 +5509,7 @@ export default function DrilldownModal({
         const verifyStore = isDistExp ? distExpVerifyData : purchaseVerifyData;
 
         const purchaseTxns = isDistExp
-          ? data.filter((r) => r.cat === 'District Expenditure')
+          ? data.filter((r) => r.cat === 'District Expenditure' || (((r.cat || '').toLowerCase().includes('district') || (r.sh || '').toLowerCase().includes('district') || (r.lg || '').toLowerCase().includes('district')) && r.cat !== 'Current Assets' && r.cat !== 'Current Liabilities' && r.cat !== 'Capital Funds' && r.cat !== 'Revenue Income'))
           : data.filter((r) => r.cat === 'Revenue Expenditure' || r.cat === 'District Expenditure');
 
         const partyMap = {};
