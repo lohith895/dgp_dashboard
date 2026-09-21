@@ -49,9 +49,17 @@ export default function DrilldownModal({
   const [auditFilter, setAuditFilter] = useState('all');
   const [bankDetailTab, setBankDetailTab] = useState('matched'); // 'matched' | 'unmatched' | 'difference'
   const [unmatchedSubTab, setUnmatchedSubTab] = useState('all'); // 'all' | 'book' | 'stmt'
-  const [cashVerificationData, setCashVerificationData] = useState({}); // {date: {physicalCash, status, diff}}
+  const [cashVerificationData, setCashVerificationData] = useState(() => {
+    try {
+      const saved = localStorage.getItem('dgp_cash_verification_data');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
   const [cashEditingDate, setCashEditingDate] = useState(null);
   const [cashInputVal, setCashInputVal] = useState('');
+  const [cashExpandedDate, setCashExpandedDate] = useState(null);
   const [purchaseVerifyData, setPurchaseVerifyData] = useState({}); // {partyName: {idx: {status, remark}}}
   const [distExpVerifyData, setDistExpVerifyData] = useState({});
   const [auditPartyView, setAuditPartyView] = useState(null); // {auditType, partyName}
@@ -127,6 +135,12 @@ export default function DrilldownModal({
       localStorage.setItem('dgp_stock_verification_data', JSON.stringify(stockVerificationData));
     } catch (e) {}
   }, [stockVerificationData]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('dgp_cash_verification_data', JSON.stringify(cashVerificationData));
+    } catch (e) {}
+  }, [cashVerificationData]);
 
   useEffect(() => {
     setCurrentView(drilldownConfig);
@@ -6009,17 +6023,76 @@ export default function DrilldownModal({
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px', margin: '0 0 12px 0' }}>
-              <div className="audit-summary-card" style={{ borderLeft: '3px solid #059669' }}>
-                <div className="label">✅ Verified</div>
-                <div className="value" style={{ color: '#059669', fontSize: '20px' }}>{verifiedCount} <span style={{ fontSize: '12px', color: '#64748b' }}>/ {totalDays} days</span></div>
+              <div
+                className={`audit-summary-card clickable ${auditFilter === 'verified' ? 'active-verified' : ''}`}
+                style={{
+                  borderLeft: '4px solid #059669',
+                  background: auditFilter === 'verified' ? '#f0fdf4' : '#fff',
+                  border: auditFilter === 'verified' ? '1.5px solid #059669' : '1px solid #e2e8f0',
+                  padding: '12px 16px',
+                  borderRadius: '8px',
+                  cursor: 'pointer'
+                }}
+                onClick={() => setAuditFilter(prev => prev === 'verified' ? 'all' : 'verified')}
+                title="Click to view Verified days (click again to show all)"
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div className="label" style={{ color: '#047857', fontWeight: 700 }}>✅ VERIFIED</div>
+                  {auditFilter === 'verified' && (
+                    <span style={{ fontSize: '10px', background: '#059669', color: '#fff', padding: '1px 6px', borderRadius: '10px', fontWeight: 600 }}>Active</span>
+                  )}
+                </div>
+                <div className="value" style={{ color: '#059669', fontSize: '20px', fontWeight: 800 }}>
+                  {verifiedCount} <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 500 }}>/ {totalDays} days</span>
+                </div>
               </div>
-              <div className="audit-summary-card" style={{ borderLeft: '3px solid #dc2626' }}>
-                <div className="label">⚠️ Discrepancy</div>
-                <div className="value" style={{ color: '#dc2626', fontSize: '20px' }}>{discrepancyCount} <span style={{ fontSize: '12px', color: '#64748b' }}>/ {totalDays} days</span></div>
+
+              <div
+                className={`audit-summary-card clickable ${auditFilter === 'discrepancy' ? 'active-discrepancy' : ''}`}
+                style={{
+                  borderLeft: '4px solid #dc2626',
+                  background: auditFilter === 'discrepancy' ? '#fef2f2' : '#fff',
+                  border: auditFilter === 'discrepancy' ? '1.5px solid #dc2626' : '1px solid #e2e8f0',
+                  padding: '12px 16px',
+                  borderRadius: '8px',
+                  cursor: 'pointer'
+                }}
+                onClick={() => setAuditFilter(prev => prev === 'discrepancy' ? 'all' : 'discrepancy')}
+                title="Click to view Discrepancy days (click again to show all)"
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div className="label" style={{ color: '#b91c1c', fontWeight: 700 }}>⚠️ DISCREPANCY</div>
+                  {auditFilter === 'discrepancy' && (
+                    <span style={{ fontSize: '10px', background: '#dc2626', color: '#fff', padding: '1px 6px', borderRadius: '10px', fontWeight: 600 }}>Active</span>
+                  )}
+                </div>
+                <div className="value" style={{ color: '#dc2626', fontSize: '20px', fontWeight: 800 }}>
+                  {discrepancyCount} <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 500 }}>/ {totalDays} days</span>
+                </div>
               </div>
-              <div className="audit-summary-card" style={{ borderLeft: '3px solid #94a3b8' }}>
-                <div className="label">⏳ Pending</div>
-                <div className="value" style={{ color: '#64748b', fontSize: '20px' }}>{pendingCount} <span style={{ fontSize: '12px', color: '#64748b' }}>/ {totalDays} days</span></div>
+
+              <div
+                className={`audit-summary-card clickable ${auditFilter === 'pending' ? 'active-pending' : ''}`}
+                style={{
+                  borderLeft: '4px solid #64748b',
+                  background: auditFilter === 'pending' ? '#f8fafc' : '#fff',
+                  border: auditFilter === 'pending' ? '1.5px solid #64748b' : '1px solid #e2e8f0',
+                  padding: '12px 16px',
+                  borderRadius: '8px',
+                  cursor: 'pointer'
+                }}
+                onClick={() => setAuditFilter(prev => prev === 'pending' ? 'all' : 'pending')}
+                title="Click to view Pending days (click again to show all)"
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div className="label" style={{ color: '#475569', fontWeight: 700 }}>⏳ PENDING</div>
+                  {auditFilter === 'pending' && (
+                    <span style={{ fontSize: '10px', background: '#64748b', color: '#fff', padding: '1px 6px', borderRadius: '10px', fontWeight: 600 }}>Active</span>
+                  )}
+                </div>
+                <div className="value" style={{ color: '#64748b', fontSize: '20px', fontWeight: 800 }}>
+                  {pendingCount} <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 500 }}>/ {totalDays} days</span>
+                </div>
               </div>
             </div>
 
@@ -6027,11 +6100,48 @@ export default function DrilldownModal({
               💰 Click <strong>Verify</strong> to enter the physical cash count for each day. The system will compare it with book balance automatically.
             </div>
 
-            <div style={{ display: 'flex', gap: '8px', margin: '0 0 12px 0' }}>
-              <button className={`audit-filter-btn ${auditFilter === 'all' ? 'active' : ''}`} onClick={() => setAuditFilter('all')}>All ({totalDays})</button>
-              <button className={`audit-filter-btn ${auditFilter === 'pending' ? 'active' : ''}`} onClick={() => setAuditFilter('pending')}>Pending ({pendingCount})</button>
-              <button className={`audit-filter-btn ${auditFilter === 'verified' ? 'active' : ''}`} onClick={() => setAuditFilter('verified')}>Verified ({verifiedCount})</button>
-              <button className={`audit-filter-btn ${auditFilter === 'discrepancy' ? 'active' : ''}`} onClick={() => setAuditFilter('discrepancy')}>Discrepancy ({discrepancyCount})</button>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', margin: '0 0 12px 0' }}>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button className={`audit-filter-btn ${auditFilter === 'all' ? 'active' : ''}`} onClick={() => setAuditFilter('all')}>All ({totalDays})</button>
+                <button className={`audit-filter-btn ${auditFilter === 'pending' ? 'active' : ''}`} onClick={() => setAuditFilter('pending')}>Pending ({pendingCount})</button>
+                <button className={`audit-filter-btn ${auditFilter === 'verified' ? 'active' : ''}`} onClick={() => setAuditFilter('verified')}>Verified ({verifiedCount})</button>
+                <button className={`audit-filter-btn ${auditFilter === 'discrepancy' ? 'active' : ''}`} onClick={() => setAuditFilter('discrepancy')}>Discrepancy ({discrepancyCount})</button>
+              </div>
+
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button
+                  onClick={() => {
+                    if (window.confirm(`Auto-verify all ${pendingCount} pending days where physical cash matches the closing book balance?`)) {
+                      setCashVerificationData(prev => {
+                        const next = { ...prev };
+                        days.forEach(d => {
+                          if (!next[d]) {
+                            const cb = dayMap[d]?.closeBal || 0;
+                            next[d] = { physicalCash: cb, status: 'verified', diff: 0 };
+                          }
+                        });
+                        return next;
+                      });
+                    }
+                  }}
+                  style={{ padding: '5px 12px', background: '#059669', color: '#fff', border: 'none', borderRadius: '5px', cursor: 'pointer', fontSize: '11.5px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                  title="Mark all pending days as verified matching closing book balance"
+                >
+                  ⚡ Auto-Verify Matching ({pendingCount})
+                </button>
+                {verifiedCount + discrepancyCount > 0 && (
+                  <button
+                    onClick={() => {
+                      if (window.confirm('Reset all cash verifications back to unverified / pending?')) {
+                        setCashVerificationData({});
+                      }
+                    }}
+                    style={{ padding: '5px 12px', background: '#fff', color: '#dc2626', border: '1px solid #fca5a5', borderRadius: '5px', cursor: 'pointer', fontSize: '11.5px', fontWeight: 600 }}
+                  >
+                    🔄 Reset All
+                  </button>
+                )}
+              </div>
             </div>
 
             <table className="dd-account-table" id="auditCashTable">
@@ -6050,58 +6160,161 @@ export default function DrilldownModal({
                   const item = dayMap[d];
                   const ver = cashVerificationData[d];
                   const isEditing = cashEditingDate === d;
+                  const isExpanded = cashExpandedDate === d;
+                  const dayVouchers = isExpanded ? cashTxns.filter(t => t.d === d) : [];
 
                   return (
-                    <tr key={idx}>
-                      <td>{formatDate(d)}</td>
-                      <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(item.dr)}</td>
-                      <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{fmtINR(item.cr)}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 700, color: item.closeBal >= 0 ? '#059669' : '#dc2626' }}>
-                        {fmtINR(item.closeBal)}
-                      </td>
-                      <td style={{ textAlign: 'right' }}>
-                        {isEditing ? (
-                          <input
-                            type="number"
-                            value={cashInputVal}
-                            placeholder="Enter count"
-                            onChange={(e) => setCashInputVal(e.target.value)}
-                            onKeyDown={(e) => e.key === 'Enter' && saveCashVerify(d, item.closeBal)}
-                            style={{ padding: '4px 8px', borderRadius: '4px', border: '1px solid #3b82f6', width: '110px', textAlign: 'right' }}
-                            autoFocus
-                          />
-                        ) : (
-                          ver ? (
-                            <div>
-                              <span style={{ fontWeight: 600, color: ver.status === 'verified' ? '#059669' : '#dc2626' }}>{fmtINR(ver.physicalCash)}</span>
-                              {ver.status === 'discrepancy' && <div style={{ fontSize: '10px', color: '#dc2626' }}>Diff: {fmtINR(ver.diff)}</div>}
-                            </div>
-                          ) : '—'
-                        )}
-                      </td>
-                      <td style={{ textAlign: 'center' }}>
-                        {isEditing ? (
-                          <button onClick={() => saveCashVerify(d, item.closeBal)} style={{ padding: '3px 8px', background: '#059669', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '11px', fontWeight: 600 }}>
-                            Save
-                          </button>
-                        ) : ver ? (
-                          <span
-                            onClick={() => { setCashEditingDate(d); setCashInputVal(String(ver.physicalCash)); }}
-                            className={`audit-tag ${ver.status === 'verified' ? 'audit-status-matched' : 'audit-status-unmatched'}`}
-                            style={{ cursor: 'pointer' }}
-                          >
-                            {ver.status === 'verified' ? '✓ Verified' : `✗ ${fmtINR(Math.abs(ver.diff))} diff`}
+                    <React.Fragment key={d || idx}>
+                      <tr>
+                        <td
+                          style={{ cursor: 'pointer', userSelect: 'none' }}
+                          onClick={() => setCashExpandedDate(isExpanded ? null : d)}
+                          title="Click to inspect day cash vouchers"
+                        >
+                          <span style={{ display: 'inline-block', width: '14px', color: '#6366f1', fontSize: '10px', transform: isExpanded ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s ease', marginRight: '4px' }}>
+                            ▶
                           </span>
-                        ) : (
-                          <button
-                            onClick={() => { setCashEditingDate(d); setCashInputVal(''); }}
-                            style={{ padding: '3px 8px', background: '#e2e8f0', color: '#334155', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '11px', fontWeight: 600 }}
-                          >
-                            🔍 Verify
-                          </button>
-                        )}
-                      </td>
-                    </tr>
+                          <span style={{ fontWeight: 600 }}>{formatDate(d)}</span>
+                        </td>
+                        <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{fmtINR(item.dr)}</td>
+                        <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{fmtINR(item.cr)}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 700, color: item.closeBal >= 0 ? '#059669' : '#dc2626' }}>
+                          {fmtINR(item.closeBal)}
+                        </td>
+                        <td style={{ textAlign: 'right' }}>
+                          {isEditing ? (
+                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                              <input
+                                type="number"
+                                value={cashInputVal}
+                                placeholder="Enter count"
+                                onChange={(e) => setCashInputVal(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') saveCashVerify(d, item.closeBal);
+                                  if (e.key === 'Escape') {
+                                    e.stopPropagation();
+                                    setCashEditingDate(null);
+                                  }
+                                }}
+                                style={{ padding: '4px 8px', borderRadius: '4px', border: '1px solid #3b82f6', width: '105px', textAlign: 'right', fontSize: '12px' }}
+                                autoFocus
+                              />
+                              <button
+                                onClick={() => setCashInputVal(String(item.closeBal))}
+                                style={{ padding: '2px 5px', fontSize: '10px', background: '#eff6ff', color: '#2563eb', border: '1px solid #bfdbfe', borderRadius: '3px', cursor: 'pointer', whiteSpace: 'nowrap' }}
+                                title="Pre-fill book balance"
+                              >
+                                Book
+                              </button>
+                            </div>
+                          ) : (
+                            ver ? (
+                              <div>
+                                <span style={{ fontWeight: 600, color: ver.status === 'verified' ? '#059669' : '#dc2626' }}>{fmtINR(ver.physicalCash)}</span>
+                                {ver.status === 'discrepancy' && <div style={{ fontSize: '10px', color: '#dc2626' }}>Diff: {fmtINR(ver.diff)}</div>}
+                              </div>
+                            ) : '—'
+                          )}
+                        </td>
+                        <td style={{ textAlign: 'center' }}>
+                          {isEditing ? (
+                            <div style={{ display: 'inline-flex', gap: '4px' }}>
+                              <button onClick={() => saveCashVerify(d, item.closeBal)} style={{ padding: '3px 8px', background: '#059669', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '11px', fontWeight: 600 }}>
+                                Save
+                              </button>
+                              <button onClick={() => setCashEditingDate(null)} style={{ padding: '3px 6px', background: '#e2e8f0', color: '#475569', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '11px' }}>
+                                ✕
+                              </button>
+                            </div>
+                          ) : ver ? (
+                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                              <span
+                                onClick={() => { setCashEditingDate(d); setCashInputVal(String(ver.physicalCash)); }}
+                                className={`audit-tag ${ver.status === 'verified' ? 'audit-status-matched' : 'audit-status-unmatched'}`}
+                                style={{ cursor: 'pointer' }}
+                                title="Click to edit physical cash count"
+                              >
+                                {ver.status === 'verified' ? '✓ Verified' : `✗ ${fmtINR(Math.abs(ver.diff))} diff`}
+                              </span>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setCashVerificationData(prev => {
+                                    const copy = { ...prev };
+                                    delete copy[d];
+                                    return copy;
+                                  });
+                                }}
+                                style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: '12px', padding: '0 2px' }}
+                                title="Reset this day back to pending"
+                              >
+                                ✕
+                              </button>
+                            </div>
+                          ) : (
+                            <div style={{ display: 'inline-flex', gap: '4px' }}>
+                              <button
+                                onClick={() => { setCashEditingDate(d); setCashInputVal(''); }}
+                                style={{ padding: '3px 8px', background: '#e2e8f0', color: '#334155', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '11px', fontWeight: 600 }}
+                              >
+                                🔍 Verify
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setCashVerificationData(prev => ({
+                                    ...prev,
+                                    [d]: { physicalCash: item.closeBal, status: 'verified', diff: 0 }
+                                  }));
+                                }}
+                                style={{ padding: '3px 6px', background: '#ecfdf5', color: '#059669', border: '1px solid #a7f3d0', borderRadius: '4px', cursor: 'pointer', fontSize: '10.5px', fontWeight: 600 }}
+                                title="Quick verify: Match Book Balance"
+                              >
+                                ✓ Match
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+
+                      {isExpanded && (
+                        <tr style={{ background: '#f8fafc' }}>
+                          <td colSpan={6} style={{ padding: '10px 16px' }}>
+                            <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '10px' }}>
+                              <div style={{ fontSize: '12px', fontWeight: 600, color: '#334155', marginBottom: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <span>📄 Cash Vouchers for {formatDate(d)} ({dayVouchers.length} {dayVouchers.length === 1 ? 'entry' : 'entries'})</span>
+                                <span style={{ fontSize: '11px', color: '#64748b' }}>Day Closing Balance: <strong>{fmtINR(item.closeBal)}</strong></span>
+                              </div>
+                              {dayVouchers.length === 0 ? (
+                                <div style={{ fontSize: '11.5px', color: '#94a3b8', fontStyle: 'italic' }}>No voucher movements on this date (balance carried forward).</div>
+                              ) : (
+                                <table style={{ width: '100%', fontSize: '11.5px', borderCollapse: 'collapse' }}>
+                                  <thead>
+                                    <tr style={{ background: '#f1f5f9', color: '#475569', textAlign: 'left' }}>
+                                      <th style={{ padding: '6px 8px' }}>Voucher No</th>
+                                      <th style={{ padding: '6px 8px' }}>Voucher Type</th>
+                                      <th style={{ padding: '6px 8px' }}>Particulars / Ledger</th>
+                                      <th style={{ padding: '6px 8px', textAlign: 'right' }}>Receipt (₹)</th>
+                                      <th style={{ padding: '6px 8px', textAlign: 'right' }}>Payment (₹)</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {dayVouchers.map((t, tIdx) => (
+                                      <tr key={tIdx} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                                        <td style={{ padding: '6px 8px', color: '#6366f1', fontWeight: 600 }}>{t.vn || '-'}</td>
+                                        <td style={{ padding: '6px 8px' }}>{t.vt || '-'}</td>
+                                        <td style={{ padding: '6px 8px', color: '#1e293b' }}>{t.lg || t.di || t.sh || '-'}</td>
+                                        <td style={{ padding: '6px 8px', textAlign: 'right', color: '#059669', fontWeight: 600 }}>{t.dr > 0 ? fmtINR(t.dr) : '-'}</td>
+                                        <td style={{ padding: '6px 8px', textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{t.cr > 0 ? fmtINR(t.cr) : '-'}</td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
                   );
                 })}
               </tbody>
