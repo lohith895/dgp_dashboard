@@ -766,7 +766,16 @@ export default function DrilldownModal({
               </thead>
               <tbody>
                 {filteredRows.map((r, idx) => (
-                  <tr key={idx} onClick={() => pushState({ type: 'balUnitAssets', balType, unit: r.name })}>
+                  <tr
+                    key={idx}
+                    onClick={() =>
+                      pushState(
+                        balType === 'bankod'
+                          ? { type: 'balAssetAccounts', balType, unit: r.name, asset: 'General' }
+                          : { type: 'balUnitAssets', balType, unit: r.name }
+                      )
+                    }
+                  >
                     <td className="acct-name">{r.name} →</td>
                     <td style={{ textAlign: 'right' }} className={r.ob >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
                       {fmtINR(r.ob || 0)}
@@ -788,7 +797,7 @@ export default function DrilldownModal({
 
     // Level 2: Asset Breakdown within a Unit
     if (type === 'balUnitAssets') {
-      const titles = { cash: 'Cash in Hand', bank: 'Bank Balance', stock: 'Stock in Hand' };
+      const titles = { cash: 'Cash in Hand', bank: 'Bank Balance', bankod: 'Bank OD', stock: 'Stock in Hand' };
 
       // ==========================================
       // SPECIALIZED STOCK DRILLDOWN (LEVEL 2)
@@ -1075,7 +1084,7 @@ export default function DrilldownModal({
 
     // Level 3: Accounts List for a Unit + Asset
     if (type === 'balAssetAccounts') {
-      const titles = { cash: 'Cash in Hand', bank: 'Bank Balance', stock: 'Stock in Hand' };
+      const titles = { cash: 'Cash in Hand', bank: 'Bank Balance', bankod: 'Bank OD', stock: 'Stock in Hand' };
 
       // ==========================================
       // SPECIALIZED STOCK DRILLDOWN (LEVEL 3)
@@ -1273,7 +1282,7 @@ export default function DrilldownModal({
       }
 
       // CASH & BANK (LEVEL 3)
-      const relevantData = getBalTypeData(balType).filter((r) => isUnitMatch(r.u || r.c, unit) && isAssetMatch(r, asset));
+      const relevantData = getBalTypeData(balType).filter((r) => isUnitMatch(r.u || r.c, unit) && (balType === 'bankod' ? true : isAssetMatch(r, asset)));
 
       const acctMap = {};
       relevantData.forEach((r) => {
@@ -1284,7 +1293,7 @@ export default function DrilldownModal({
         acctMap[lgKey].count++;
       });
 
-      const typeOBs = getBalTypeOB(balType).filter((ob) => isUnitMatch(ob.u || ob.c, unit) && isAssetMatch(ob, asset));
+      const typeOBs = getBalTypeOB(balType).filter((ob) => isUnitMatch(ob.u || ob.c, unit) && (balType === 'bankod' ? true : isAssetMatch(ob, asset)));
       typeOBs.forEach((ob) => {
         const lgKey = ob.lg || ob.sh || 'General Ledger';
         if (!acctMap[lgKey]) acctMap[lgKey] = { dr: 0, cr: 0, obDr: 0, obCr: 0, count: 0 };
@@ -1312,14 +1321,14 @@ export default function DrilldownModal({
 
       return (
         <div>
-          <button className="dd-back-btn" onClick={() => pushState({ type: 'balUnitAssets', balType, unit })}>
-            ← Back to Assets
+          <button className="dd-back-btn" onClick={() => pushState(balType === 'bankod' ? { type: 'balance', balType } : { type: 'balUnitAssets', balType, unit })}>
+            ← Back to {balType === 'bankod' ? 'Units' : 'Assets'}
           </button>
 
           <div className="dd-summary">
             <div className="dd-summary-card">
-              <div className="dd-sum-label">Asset</div>
-              <div className="dd-sum-val" style={{ fontSize: '14px', color: '#1e293b' }}>{asset}</div>
+              <div className="dd-sum-label">{balType === 'bankod' ? 'Unit' : 'Asset'}</div>
+              <div className="dd-sum-val" style={{ fontSize: '14px', color: '#1e293b' }}>{balType === 'bankod' ? unit : asset}</div>
             </div>
             <div className="dd-summary-card">
               <div className="dd-sum-label">Total Inflow</div>
@@ -1337,7 +1346,7 @@ export default function DrilldownModal({
             </div>
           </div>
 
-          {renderExportToolbar(`${titles[balType]} - ${unit} - ${asset} Accounts`, 'ddBalAcctsTable')}
+          {renderExportToolbar(`${titles[balType] || 'Bank OD'} - ${unit}${balType === 'bankod' ? '' : ` - ${asset}`} Accounts`, 'ddBalAcctsTable')}
 
           <input
             type="text"
@@ -1361,7 +1370,7 @@ export default function DrilldownModal({
               </thead>
               <tbody>
                 {filteredRows.map((r, idx) => (
-                  <tr key={idx} onClick={() => pushState({ type: 'balAccountTxns', balType, unit, asset, ledgerName: r.name })}>
+                  <tr key={idx} onClick={() => pushState({ type: 'balAccountTxns', balType, unit, asset: asset || 'General', ledgerName: r.name })}>
                     <td className="acct-name">{r.name} →</td>
                     <td style={{ textAlign: 'right' }} className={r.ob >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
                       {fmtINR(r.ob || 0)}
@@ -1385,9 +1394,9 @@ export default function DrilldownModal({
     if (type === 'balAccountTxns') {
       const relevantTxns = applySort(
         getBalTypeData(balType).filter(
-          (r) => (r.u || r.c || 'General').trim().toLowerCase() === (unit || '').trim().toLowerCase() &&
-            (r.as || r.at || 'General').trim().toLowerCase() === (asset || '').trim().toLowerCase() &&
-            (r.lg || '').trim().toLowerCase() === (ledgerName || '').trim().toLowerCase()
+          (r) => isUnitMatch(r.u || r.c, unit) &&
+            (balType === 'bankod' ? true : (r.as || r.at || 'General').trim().toLowerCase() === (asset || '').trim().toLowerCase()) &&
+            (r.lg || r.sh || '').trim().toLowerCase() === (ledgerName || '').trim().toLowerCase()
         ),
         'd',
         true,
@@ -1634,7 +1643,7 @@ export default function DrilldownModal({
       const typeOBs = getBalTypeOB(balType);
       typeOBs.forEach((ob) => {
         const uMatch = isUnitMatch(ob.u || ob.c, unit);
-        const asMatch = isAssetMatch(ob, asset);
+        const asMatch = balType === 'bankod' ? true : isAssetMatch(ob, asset);
         const lgMatch = (ob.lg || ob.sh || '').trim().toLowerCase() === (ledgerName || '').trim().toLowerCase();
         if (uMatch && asMatch && lgMatch) {
           obAmount += (ob.obDr || 0) - (ob.obCr || 0);
@@ -1648,7 +1657,7 @@ export default function DrilldownModal({
 
       return (
         <div>
-          <button className="dd-back-btn" onClick={() => pushState({ type: 'balAssetAccounts', balType, unit, asset })}>
+          <button className="dd-back-btn" onClick={() => pushState({ type: 'balAssetAccounts', balType, unit, asset: asset || 'General' })}>
             ← Back to Accounts
           </button>
 
@@ -7928,10 +7937,29 @@ export default function DrilldownModal({
     }
     if (type === 'balAssetAccounts') {
       const titles = { cash: 'Cash in Hand', bank: 'Bank Balances', bankod: 'Bank OD', stock: 'Stock in Hand' };
+      if (balType === 'bankod') {
+        return (
+          <>
+            <span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> →{' '}
+            <span onClick={() => pushState({ type: 'balance', balType })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>{titles[balType]}</span> →{' '}
+            <strong>{unit}</strong>
+          </>
+        );
+      }
       return <><span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> → <span onClick={() => pushState({ type: 'balance', balType })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>{titles[balType]}</span> → <span onClick={() => pushState({ type: 'balUnitAssets', balType, unit })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>{unit}</span> → <strong>{asset}</strong></>;
     }
     if (type === 'balAccountTxns') {
       const titles = { cash: 'Cash in Hand', bank: 'Bank Balances', bankod: 'Bank OD', stock: 'Stock in Hand' };
+      if (balType === 'bankod') {
+        return (
+          <>
+            <span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> →{' '}
+            <span onClick={() => pushState({ type: 'balance', balType })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>{titles[balType] || 'Balances'}</span> →{' '}
+            <span onClick={() => pushState({ type: 'balAssetAccounts', balType, unit, asset: asset || 'General' })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>{unit}</span> →{' '}
+            <strong>{ledgerName}</strong>
+          </>
+        );
+      }
       return (
         <>
           <span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> →{' '}
@@ -8078,9 +8106,10 @@ export default function DrilldownModal({
       }
       if (ledgerName) return ledgerName;
       if (asset) return `${unit} / ${asset} — Accounts`;
-      if (unit) return `${unit} — ${(activeBal || '').toUpperCase()} Assets`;
+      if (unit) return activeBal === 'bankod' ? `💳 ${unit} — Bank OD Accounts` : `${unit} — ${(activeBal || '').toUpperCase()} Assets`;
       if (activeBal === 'cash') return '💵 Cash in Hand Accounts';
       if (activeBal === 'bank') return '🏦 Bank Accounts & Balances';
+      if (activeBal === 'bankod') return '💳 Bank OD Accounts & Balances';
       if (activeBal === 'stock') return '📦 Stock & Inventory Balances';
     }
 

@@ -110,9 +110,9 @@ export function isCashRecord(r, cashSubHeads = []) {
 export function isBankODRecord(r) {
   if (!r) return false;
   const cat = (r.cat || '').toLowerCase().trim();
-  const sh = (r.sh || r.lGroup || '').trim().toLowerCase();
-  const lg = (r.lg || r.lName || '').trim().toLowerCase();
-  const mh = (r.mh || r.mainGroup || '').trim().toLowerCase();
+  const sh = (r.sh || r.lGroup || '').toLowerCase().trim();
+  const lg = (r.lg || r.lName || r.name || '').toLowerCase().trim();
+  const mh = (r.mh || r.mainGroup || '').toLowerCase().trim();
 
   // Exclude actual expenditure, income and charges
   if (
@@ -133,14 +133,31 @@ export function isBankODRecord(r) {
     return false;
   }
 
-  return (
-    sh === 'bank od a/c' || sh === 'bank occ a/c' ||
-    sh.includes('bank od') || sh.includes('bank occ') ||
-    sh.includes('overdraft') || sh.includes('cash credit') ||
-    mh.includes('bank od') || mh.includes('bank occ') ||
-    lg.includes('bank od') || lg.includes('bank occ') ||
-    lg.includes('overdraft') || lg.includes('cash credit')
-  );
+  // Pattern matching for OD / OCC / Overdraft accounts
+  const isODPattern = (str) => {
+    if (!str) return false;
+    return (
+      str === 'bank od a/c' ||
+      str === 'bank occ a/c' ||
+      str.includes('bank od') ||
+      str.includes('bank occ') ||
+      str.includes('overdraft') ||
+      str.includes('cash credit') ||
+      str.includes('od a/c') ||
+      str.includes('occ a/c') ||
+      str.includes('od ac') ||
+      str.includes('occ ac') ||
+      str.includes('od account') ||
+      str.includes('occ account') ||
+      str.includes('o.d. a/c') ||
+      str.includes('o.c.c. a/c') ||
+      str.includes('c/c a/c') ||
+      str.includes('cc a/c') ||
+      /\b(od|occ)\b/i.test(str)
+    );
+  };
+
+  return isODPattern(sh) || isODPattern(mh) || isODPattern(lg);
 }
 
 export function isBankRecord(r, bankLedgers = []) {
@@ -261,8 +278,10 @@ export function isUnitMatch(recordUnit, filterUnit) {
 export function isAssetMatch(record, filterAsset) {
   if (!filterAsset || filterAsset === 'All') return true;
   if (!record) return false;
-  const rAs = (record.as || record.at || record.u || record.c || '').trim();
-  if (!rAs) return false;
+  const rAs = (record.as || record.at || '').trim();
+  if (!rAs) {
+    return filterAsset.toLowerCase() === 'general' || filterAsset.toLowerCase() === 'all';
+  }
   if (filterAsset.toLowerCase() === 'general' && rAs.toLowerCase() !== 'general') {
     return false;
   }
