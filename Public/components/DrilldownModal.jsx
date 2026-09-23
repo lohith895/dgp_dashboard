@@ -503,8 +503,8 @@ export default function DrilldownModal({
     // Level 1: Unit-Wise Balance Summary
     if (type === 'balance' || type === 'stock') {
       const activeBalType = type === 'stock' ? 'stock' : balType;
-      const titles = { cash: 'Cash in Hand', bank: 'Bank Balance', stock: 'Stock in Hand' };
-      const icons = { cash: '💵', bank: '🏦', stock: '📦' };
+      const titles = { cash: 'Cash in Hand', bank: 'Bank Balance', bankod: 'Bank OD', stock: 'Stock in Hand' };
+      const icons = { cash: '💵', bank: '🏦', bankod: '💳', stock: '📦' };
 
       // ==========================================
       // SPECIALIZED STOCK DRILLDOWN (LEVEL 1)
@@ -7919,19 +7919,19 @@ export default function DrilldownModal({
 
     if (type === 'balance' || type === 'stock') {
       const activeBal = type === 'stock' ? 'stock' : balType;
-      const titles = { cash: 'Cash in Hand', bank: 'Bank Balances', stock: 'Stock in Hand' };
+      const titles = { cash: 'Cash in Hand', bank: 'Bank Balances', bankod: 'Bank OD', stock: 'Stock in Hand' };
       return <><span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> → <strong>{titles[activeBal] || 'Balances'}</strong></>;
     }
     if (type === 'balUnitAssets') {
-      const titles = { cash: 'Cash in Hand', bank: 'Bank Balances', stock: 'Stock in Hand' };
+      const titles = { cash: 'Cash in Hand', bank: 'Bank Balances', bankod: 'Bank OD', stock: 'Stock in Hand' };
       return <><span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> → <span onClick={() => pushState({ type: 'balance', balType })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>{titles[balType]}</span> → <strong>{unit}</strong></>;
     }
     if (type === 'balAssetAccounts') {
-      const titles = { cash: 'Cash in Hand', bank: 'Bank Balances', stock: 'Stock in Hand' };
+      const titles = { cash: 'Cash in Hand', bank: 'Bank Balances', bankod: 'Bank OD', stock: 'Stock in Hand' };
       return <><span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> → <span onClick={() => pushState({ type: 'balance', balType })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>{titles[balType]}</span> → <span onClick={() => pushState({ type: 'balUnitAssets', balType, unit })} style={{ cursor: 'pointer', textDecoration: 'underline' }}>{unit}</span> → <strong>{asset}</strong></>;
     }
     if (type === 'balAccountTxns') {
-      const titles = { cash: 'Cash in Hand', bank: 'Bank Balances', stock: 'Stock in Hand' };
+      const titles = { cash: 'Cash in Hand', bank: 'Bank Balances', bankod: 'Bank OD', stock: 'Stock in Hand' };
       return (
         <>
           <span onClick={() => onClose()} style={{ cursor: 'pointer', textDecoration: 'underline' }}>Dashboard</span> →{' '}

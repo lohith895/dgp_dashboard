@@ -107,8 +107,45 @@ export function isCashRecord(r, cashSubHeads = []) {
   return false;
 }
 
+export function isBankODRecord(r) {
+  if (!r) return false;
+  const cat = (r.cat || '').toLowerCase().trim();
+  const sh = (r.sh || r.lGroup || '').trim().toLowerCase();
+  const lg = (r.lg || r.lName || '').trim().toLowerCase();
+  const mh = (r.mh || r.mainGroup || '').trim().toLowerCase();
+
+  // Exclude actual expenditure, income and charges
+  if (
+    cat.includes('expenditure') ||
+    cat.includes('income') ||
+    cat === 'revenue expenditure' ||
+    cat === 'revenue income' ||
+    cat === 'indirect expenses' ||
+    cat === 'direct expenses' ||
+    sh.includes('indirect expense') ||
+    sh.includes('direct expense') ||
+    sh.includes('revenue expenditure') ||
+    sh.includes('operating expense') ||
+    lg.includes('bank charge') ||
+    lg.includes('bank charges') ||
+    lg.includes('interest received')
+  ) {
+    return false;
+  }
+
+  return (
+    sh === 'bank od a/c' || sh === 'bank occ a/c' ||
+    sh.includes('bank od') || sh.includes('bank occ') ||
+    sh.includes('overdraft') || sh.includes('cash credit') ||
+    mh.includes('bank od') || mh.includes('bank occ') ||
+    lg.includes('bank od') || lg.includes('bank occ') ||
+    lg.includes('overdraft') || lg.includes('cash credit')
+  );
+}
+
 export function isBankRecord(r, bankLedgers = []) {
   if (!r || isExpenseOrLiability(r)) return false;
+  if (isBankODRecord(r)) return false; // Handled separately under Bank OD
   const sh = (r.sh || r.lGroup || '').trim().toLowerCase();
   const lg = (r.lg || r.lName || '').trim();
   const lgLower = lg.toLowerCase();
@@ -147,8 +184,6 @@ export function isBankRecord(r, bankLedgers = []) {
     sh === 'bank account' ||
     sh.includes('bank account') ||
     sh.includes('bank accounts') ||
-    sh.includes('bank od') ||
-    sh.includes('bank occ') ||
     sh === 'bank' ||
     mh === 'bank accounts' ||
     mh === 'bank account' ||
@@ -238,6 +273,7 @@ export function filterBalanceData(data = [], type, bankLedgers = [], cashSubHead
   if (!Array.isArray(data)) return [];
   if (type === 'cash') return data.filter(r => isCashRecord(r, cashSubHeads));
   if (type === 'bank') return data.filter(r => isBankRecord(r, bankLedgers));
+  if (type === 'bankod' || type === 'bank_od' || type === 'od') return data.filter(isBankODRecord);
   if (type === 'stock') return data.filter(isStockRecord);
   return [];
 }
@@ -246,6 +282,7 @@ export function filterBalanceOB(effOB = [], type, bankLedgers = [], cashSubHeads
   if (!Array.isArray(effOB)) return [];
   if (type === 'cash') return effOB.filter(r => isCashRecord(r, cashSubHeads));
   if (type === 'bank') return effOB.filter(ob => isBankRecord(ob, bankLedgers));
+  if (type === 'bankod' || type === 'bank_od' || type === 'od') return effOB.filter(isBankODRecord);
   if (type === 'stock') return effOB.filter(isStockRecord);
   return [];
 }

@@ -72,6 +72,27 @@ export default function CashBankBalances({
   Object.values(bankAccounts).forEach((a) => (totalBank += a.dr - a.cr));
   const bankNames = Object.keys(bankAccounts).sort();
 
+  // 2B. BANK OD (Overdraft / Cash Credit)
+  const bankODOBs = getBalTypeOB('bankod');
+  const totalBankODOB = bankODOBs.reduce((acc, ob) => acc + ((ob.obDr || 0) - (ob.obCr || 0)), 0);
+  const bankODTxns = filterBalanceData(filteredData, 'bankod');
+  const bankODAccounts = {};
+  bankODTxns.forEach((r) => {
+    const key = r.lg || 'Bank OD';
+    if (!bankODAccounts[key]) bankODAccounts[key] = { dr: 0, cr: 0 };
+    bankODAccounts[key].dr += r.dr;
+    bankODAccounts[key].cr += r.cr;
+  });
+  bankODOBs.forEach((ob) => {
+    const key = ob.lg || 'Bank OD';
+    if (!bankODAccounts[key]) bankODAccounts[key] = { dr: 0, cr: 0 };
+    bankODAccounts[key].dr += ob.obDr || 0;
+    bankODAccounts[key].cr += ob.obCr || 0;
+  });
+  let totalBankOD = 0;
+  Object.values(bankODAccounts).forEach((a) => (totalBankOD += a.dr - a.cr));
+  const bankODNames = Object.keys(bankODAccounts).sort();
+
   // 3. STOCK IN HAND (Available stock is positive, Deficit is negative)
   const stockTxns = filterBalanceData(filteredData, 'stock');
   const stockAccounts = {};
@@ -149,6 +170,29 @@ export default function CashBankBalances({
             <div className="bal-closing-heading">Closing Balance</div>
             <div className={`bal-closing-val ${totalBank >= 0 ? 'pos' : 'neg'}`}>
               {fmtINR(totalBank)}
+            </div>
+          </div>
+        </div>
+
+        {/* Bank OD */}
+        <div
+          className="balance-card"
+          onClick={() => onOpenBalanceDrilldown('bankod')}
+        >
+          <div className="bal-header">
+            <div className="bal-icon">💳</div>
+            <div className="bal-title">Bank OD</div>
+          </div>
+          <div className="bal-ob-top">
+            <span className="bal-ob-label">Opening Balance:</span>{' '}
+            <span className={`bal-ob-val ${totalBankODOB >= 0 ? 'pos' : 'neg'}`}>
+              {fmtINR(totalBankODOB)}
+            </span>
+          </div>
+          <div className="bal-closing-section">
+            <div className="bal-closing-heading">Closing Balance</div>
+            <div className={`bal-closing-val ${totalBankOD >= 0 ? 'pos' : 'neg'}`}>
+              {fmtINR(totalBankOD)}
             </div>
           </div>
         </div>
