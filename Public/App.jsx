@@ -681,6 +681,7 @@ function TallyDashboard() {
         closingStock={closingStock}
         bankLedgers={bankLedgers}
         cashSubHeads={cashSubHeads}
+        units={units}
       />
 
       <AssetMasterModal

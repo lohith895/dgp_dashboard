@@ -15,7 +15,8 @@ export default function DrilldownModal({
   openingBalances,
   closingStock = [],
   bankLedgers = [],
-  cashSubHeads = []
+  cashSubHeads = [],
+  units = []
 }) {
   const [accountSearch, setAccountSearch] = useState('');
   const [history, setHistory] = useState([]);
@@ -62,8 +63,34 @@ export default function DrilldownModal({
   const [cashExpandedDate, setCashExpandedDate] = useState(null);
   const [purchaseVerifyData, setPurchaseVerifyData] = useState({}); // {partyName: {idx: {status, remark}}}
   const [distExpVerifyData, setDistExpVerifyData] = useState({});
-  const [auditPartyView, setAuditPartyView] = useState(null); // {auditType, partyName}
   const [auditVerifyReportFilter, setAuditVerifyReportFilter] = useState(null); // {auditType, filterStatus}
+
+  // Manual Unit OD Balances
+  const [manualODBalances, setManualODBalances] = useState(() => {
+    try {
+      const saved = localStorage.getItem('dgp_manual_unit_od_balances');
+      return saved ? JSON.parse(saved) : {};
+    } catch (e) {
+      return {};
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('dgp_manual_unit_od_balances', JSON.stringify(manualODBalances));
+      window.dispatchEvent(new Event('dgp_od_balances_updated'));
+    } catch (e) {}
+  }, [manualODBalances]);
+
+  const handleODBalanceChange = (unitName, val) => {
+    setManualODBalances((prev) => ({
+      ...prev,
+      [unitName]: val
+    }));
+  };
+
+  const [showAddUnit, setShowAddUnit] = useState(false);
+  const [newUnitName, setNewUnitName] = useState('');
 
   // Stock In / Stock Out Interactive States
   const [stockActiveTab, setStockActiveTab] = useState('all'); // 'all' | 'in' | 'out'
@@ -681,37 +708,100 @@ export default function DrilldownModal({
       const typeOBs = getBalTypeOB(balType);
       const unitsMap = {};
 
+      const allKnownUnits = new Set(units && units.length > 0 ? units : []);
+      (rawData || []).forEach((r) => {
+        const u = String(r.u || r.c || '').trim();
+        if (u && u.toUpperCase() !== 'CITY POLICE SERVICE STATION') allKnownUnits.add(u);
+      });
+      (data || []).forEach((r) => {
+        const u = String(r.u || r.c || '').trim();
+        if (u && u.toUpperCase() !== 'CITY POLICE SERVICE STATION') allKnownUnits.add(u);
+      });
+      (openingBalances || []).forEach((ob) => {
+        const u = String(ob.u || ob.c || '').trim();
+        if (u && u.toUpperCase() !== 'CITY POLICE SERVICE STATION') allKnownUnits.add(u);
+      });
+      (closingStock || []).forEach((cs) => {
+        const u = String(cs.u || cs.c || '').trim();
+        if (u && u.toUpperCase() !== 'CITY POLICE SERVICE STATION') allKnownUnits.add(u);
+      });
+      Object.keys(manualODBalances).forEach((u) => {
+        if (u && u.toUpperCase() !== 'CITY POLICE SERVICE STATION') allKnownUnits.add(u);
+      });
+      if (allKnownUnits.size === 0) {
+        [
+          'Ananthapuramu', 'Chittoor', 'East Godavari', 'Guntur Urban', 'Guntur Rural',
+          'Kadapa', 'Krishna', 'Kurnool', 'Nellore', 'Prakasam', 'Srikakulam',
+          'Visakhapatnam City', 'Visakhapatnam Rural', 'Vizianagaram', 'West Godavari',
+          'Tirupati Urban', 'Vijayawada City'
+        ].forEach((u) => allKnownUnits.add(u));
+      }
+
+      if (balType === 'bankod') {
+        allKnownUnits.forEach((uName) => {
+          unitsMap[uName] = { dr: 0, cr: 0, obDr: 0, obCr: 0, accts: new Set() };
+        });
+      }
+
       relevantData.forEach((r) => {
-        const uKey = (r.u || r.c || 'General').trim();
-        if (!unitsMap[uKey]) unitsMap[uKey] = { dr: 0, cr: 0, obDr: 0, obCr: 0, accts: new Set() };
-        unitsMap[uKey].dr += r.dr;
-        unitsMap[uKey].cr += r.cr;
-        unitsMap[uKey].accts.add(r.lg || r.sh || 'General Ledger');
+        const rawU = (r.u || r.c || 'General').trim();
+        let targetUnit = rawU;
+        for (const known of allKnownUnits) {
+          if (isUnitMatch(rawU, known)) {
+            targetUnit = known;
+            break;
+          }
+        }
+        if (!unitsMap[targetUnit]) unitsMap[targetUnit] = { dr: 0, cr: 0, obDr: 0, obCr: 0, accts: new Set() };
+        unitsMap[targetUnit].dr += r.dr;
+        unitsMap[targetUnit].cr += r.cr;
+        unitsMap[targetUnit].accts.add(r.lg || r.sh || 'General Ledger');
       });
 
       typeOBs.forEach((ob) => {
-        const uKey = (ob.u || ob.c || 'General').trim();
-        if (!unitsMap[uKey]) unitsMap[uKey] = { dr: 0, cr: 0, obDr: 0, obCr: 0, accts: new Set() };
-        unitsMap[uKey].obDr += ob.obDr || 0;
-        unitsMap[uKey].obCr += ob.obCr || 0;
-        unitsMap[uKey].accts.add(ob.lg || ob.sh || 'General Ledger');
+        const rawU = (ob.u || ob.c || 'General').trim();
+        let targetUnit = rawU;
+        for (const known of allKnownUnits) {
+          if (isUnitMatch(rawU, known)) {
+            targetUnit = known;
+            break;
+          }
+        }
+        if (!unitsMap[targetUnit]) unitsMap[targetUnit] = { dr: 0, cr: 0, obDr: 0, obCr: 0, accts: new Set() };
+        unitsMap[targetUnit].obDr += ob.obDr || 0;
+        unitsMap[targetUnit].obCr += ob.obCr || 0;
+        unitsMap[targetUnit].accts.add(ob.lg || ob.sh || 'General Ledger');
       });
 
-      let totalDr = 0, totalCr = 0, totalOB = 0;
+      let totalDr = 0, totalCr = 0, totalOB = 0, totalManualOD = 0;
       relevantData.forEach((r) => { totalDr += r.dr; totalCr += r.cr; });
       Object.values(unitsMap).forEach((u) => { totalOB += (u.obDr - u.obCr); });
-      const netBal = totalOB + totalDr - totalCr;
 
       const unitRows = Object.entries(unitsMap).map(([uName, u]) => {
         const ob = u.obDr - u.obCr;
-        return { name: uName, dr: u.dr, cr: u.cr, ob, bal: ob + u.dr - u.cr, acctCount: u.accts.size };
+        const manualODRaw = manualODBalances[uName];
+        const manualOD = manualODRaw !== undefined && manualODRaw !== '' ? parseFloat(manualODRaw) || 0 : 0;
+        totalManualOD += manualOD;
+        const effectiveOB = (balType === 'bankod' && manualODRaw !== undefined && manualODRaw !== '') ? manualOD : (ob + manualOD);
+        const bal = effectiveOB + u.dr - u.cr;
+        return {
+          name: uName,
+          odBal: manualOD,
+          dr: u.dr,
+          cr: u.cr,
+          ob,
+          bal,
+          acctCount: u.accts.size
+        };
       });
+
+      const netBal = (balType === 'bankod' ? (totalManualOD !== 0 ? totalManualOD : totalOB) : (totalOB + totalManualOD)) + totalDr - totalCr;
 
       const filteredRows = applySort(
         unitRows.filter((r) => r.name.toLowerCase().includes(accountSearch.toLowerCase())),
         'bal',
         false,
-        ['dr', 'cr', 'ob', 'bal', 'acctCount']
+        ['odBal', 'dr', 'cr', 'ob', 'bal', 'acctCount']
       );
       const title = titles[balType] || 'Balance Summary';
 
@@ -724,6 +814,12 @@ export default function DrilldownModal({
                 {fmtINR(netBal)}
               </div>
             </div>
+            {balType === 'bankod' && (
+              <div className="dd-summary-card" style={{ border: '1.5px solid #bfdbfe', background: '#eff6ff' }}>
+                <div className="dd-sum-label" style={{ color: '#1d4ed8', fontWeight: 700 }}>💳 Total OD Balance</div>
+                <div className="dd-sum-val" style={{ color: '#1d4ed8' }}>{fmtINR(totalManualOD)}</div>
+              </div>
+            )}
             {totalOB !== 0 && (
               <div className="dd-summary-card">
                 <div className="dd-sum-label">Opening Balance</div>
@@ -742,6 +838,50 @@ export default function DrilldownModal({
 
           {renderExportToolbar(title + ' - Unit Wise', 'ddBalUnitTable')}
 
+          {balType === 'bankod' && (
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '12px' }}>
+              <button
+                type="button"
+                className="dd-back-btn"
+                style={{ margin: 0, padding: '5px 12px', fontSize: '12px', background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '6px', cursor: 'pointer' }}
+                onClick={() => setShowAddUnit(!showAddUnit)}
+              >
+                {showAddUnit ? '✕ Cancel' : '➕ Add Custom Unit'}
+              </button>
+              {showAddUnit && (
+                <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                  <input
+                    type="text"
+                    placeholder="Enter unit name..."
+                    value={newUnitName}
+                    onChange={(e) => setNewUnitName(e.target.value)}
+                    style={{ padding: '5px 10px', fontSize: '12px', borderRadius: '6px', border: '1.5px solid #cbd5e1', outline: 'none' }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && newUnitName.trim()) {
+                        handleODBalanceChange(newUnitName.trim(), '0');
+                        setNewUnitName('');
+                        setShowAddUnit(false);
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    style={{ padding: '5px 12px', fontSize: '12px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}
+                    onClick={() => {
+                      if (newUnitName.trim()) {
+                        handleODBalanceChange(newUnitName.trim(), '0');
+                        setNewUnitName('');
+                        setShowAddUnit(false);
+                      }
+                    }}
+                  >
+                    Save Unit
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           <input
             type="text"
             className="dd-search"
@@ -757,6 +897,9 @@ export default function DrilldownModal({
               <thead>
                 <tr>
                   <th onClick={() => handleSort('name')} className={getSortClass('name')}>Unit Name</th>
+                  {balType === 'bankod' && (
+                    <th onClick={() => handleSort('odBal', false)} className={getSortClass('odBal')} style={{ textAlign: 'right' }}>OD Balance (₹)</th>
+                  )}
                   <th onClick={() => handleSort('ob', false)} className={getSortClass('ob')} style={{ textAlign: 'right' }}>Opening Bal (₹)</th>
                   <th onClick={() => handleSort('dr', false)} className={getSortClass('dr')} style={{ textAlign: 'right' }}>Total Inflow (₹)</th>
                   <th onClick={() => handleSort('cr', false)} className={getSortClass('cr')} style={{ textAlign: 'right' }}>Total Outflow (₹)</th>
@@ -777,6 +920,34 @@ export default function DrilldownModal({
                     }
                   >
                     <td className="acct-name">{r.name} →</td>
+                    {balType === 'bankod' && (
+                      <td style={{ textAlign: 'right', padding: '4px 8px' }} onClick={(e) => e.stopPropagation()}>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: '4px' }}>
+                          <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>₹</span>
+                          <input
+                            type="number"
+                            step="any"
+                            placeholder="0.00"
+                            value={manualODBalances[r.name] !== undefined ? manualODBalances[r.name] : ''}
+                            onChange={(e) => handleODBalanceChange(r.name, e.target.value)}
+                            style={{
+                              width: '120px',
+                              padding: '5px 8px',
+                              fontSize: '12px',
+                              fontWeight: 600,
+                              textAlign: 'right',
+                              border: '1.5px solid #cbd5e1',
+                              borderRadius: '6px',
+                              outline: 'none',
+                              color: (parseFloat(manualODBalances[r.name]) || 0) < 0 ? '#dc2626' : '#0f172a',
+                              background: '#fff'
+                            }}
+                            onFocus={(e) => { e.target.style.borderColor = '#3b82f6'; e.target.style.boxShadow = '0 0 0 2px rgba(59,130,246,0.15)'; }}
+                            onBlur={(e) => { e.target.style.borderColor = '#cbd5e1'; e.target.style.boxShadow = 'none'; }}
+                          />
+                        </div>
+                      </td>
+                    )}
                     <td style={{ textAlign: 'right' }} className={r.ob >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
                       {fmtINR(r.ob || 0)}
                     </td>
@@ -789,6 +960,23 @@ export default function DrilldownModal({
                   </tr>
                 ))}
               </tbody>
+              {filteredRows.length > 0 && (
+                <tfoot>
+                  <tr style={{ background: '#f8fafc', fontWeight: 700, borderTop: '2px solid #cbd5e1' }}>
+                    <td style={{ padding: '8px 12px' }}>Total ({filteredRows.length} Units)</td>
+                    {balType === 'bankod' && (
+                      <td style={{ textAlign: 'right', padding: '8px 12px', color: '#1d4ed8' }}>{fmtINR(totalManualOD)}</td>
+                    )}
+                    <td style={{ textAlign: 'right', padding: '8px 12px' }}>{fmtINR(totalOB)}</td>
+                    <td style={{ textAlign: 'right', padding: '8px 12px', color: '#059669' }}>{fmtINR(totalDr)}</td>
+                    <td style={{ textAlign: 'right', padding: '8px 12px', color: '#dc2626' }}>{fmtINR(totalCr)}</td>
+                    <td style={{ textAlign: 'right', padding: '8px 12px' }} className={netBal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                      {fmtINR(netBal)}
+                    </td>
+                    <td style={{ textAlign: 'center', padding: '8px 12px' }}>-</td>
+                  </tr>
+                </tfoot>
+              )}
             </table>
           </div>
         </div>
@@ -1305,12 +1493,29 @@ export default function DrilldownModal({
       let totalDr = 0, totalCr = 0, totalOB = 0;
       relevantData.forEach((r) => { totalDr += r.dr; totalCr += r.cr; });
       Object.values(acctMap).forEach((a) => { totalOB += (a.obDr - a.obCr); });
+
+      const manualODRaw = manualODBalances[unit];
+      const manualOD = manualODRaw !== undefined && manualODRaw !== '' ? parseFloat(manualODRaw) || 0 : 0;
+      if (balType === 'bankod' && manualODRaw !== undefined && manualODRaw !== '') {
+        totalOB = manualOD;
+      }
       const netBal = totalOB + totalDr - totalCr;
 
       const acctRows = Object.entries(acctMap).map(([lgName, a]) => {
-        const ob = a.obDr - a.obCr;
+        const ob = balType === 'bankod' ? (manualODRaw !== undefined && manualODRaw !== '' ? manualOD : (a.obDr - a.obCr)) : (a.obDr - a.obCr);
         return { name: lgName, dr: a.dr, cr: a.cr, ob, bal: ob + a.dr - a.cr, count: a.count };
       });
+
+      if (balType === 'bankod' && acctRows.length === 0) {
+        acctRows.push({
+          name: `${unit} Bank OD A/c`,
+          dr: totalDr,
+          cr: totalCr,
+          ob: totalOB,
+          bal: netBal,
+          count: 0
+        });
+      }
 
       const filteredRows = applySort(
         acctRows.filter((r) => r.name.toLowerCase().includes(accountSearch.toLowerCase())),
@@ -1330,6 +1535,12 @@ export default function DrilldownModal({
               <div className="dd-sum-label">{balType === 'bankod' ? 'Unit' : 'Asset'}</div>
               <div className="dd-sum-val" style={{ fontSize: '14px', color: '#1e293b' }}>{balType === 'bankod' ? unit : asset}</div>
             </div>
+            {balType === 'bankod' && (
+              <div className="dd-summary-card" style={{ border: '1.5px solid #bfdbfe', background: '#eff6ff' }}>
+                <div className="dd-sum-label" style={{ color: '#1d4ed8', fontWeight: 700 }}>💳 OD Balance</div>
+                <div className="dd-sum-val" style={{ color: '#1d4ed8' }}>{fmtINR(manualOD)}</div>
+              </div>
+            )}
             <div className="dd-summary-card">
               <div className="dd-sum-label">Total Inflow</div>
               <div className="dd-sum-val" style={{ color: '#059669' }}>{fmtINR(totalDr)}</div>

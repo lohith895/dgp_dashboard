@@ -136,28 +136,37 @@ export function isBankODRecord(r) {
   // Pattern matching for OD / OCC / Overdraft accounts
   const isODPattern = (str) => {
     if (!str) return false;
+    const s = str.toLowerCase().trim();
     return (
-      str === 'bank od a/c' ||
-      str === 'bank occ a/c' ||
-      str.includes('bank od') ||
-      str.includes('bank occ') ||
-      str.includes('overdraft') ||
-      str.includes('cash credit') ||
-      str.includes('od a/c') ||
-      str.includes('occ a/c') ||
-      str.includes('od ac') ||
-      str.includes('occ ac') ||
-      str.includes('od account') ||
-      str.includes('occ account') ||
-      str.includes('o.d. a/c') ||
-      str.includes('o.c.c. a/c') ||
-      str.includes('c/c a/c') ||
-      str.includes('cc a/c') ||
-      /\b(od|occ)\b/i.test(str)
+      s === 'bank od a/c' ||
+      s === 'bank occ a/c' ||
+      s === 'bank od' ||
+      s === 'bank occ' ||
+      s.includes('bank od') ||
+      s.includes('bank occ') ||
+      s.includes('overdraft') ||
+      s.includes('cash credit') ||
+      s.includes('od a/c') ||
+      s.includes('occ a/c') ||
+      s.includes('od ac') ||
+      s.includes('occ ac') ||
+      s.includes('od account') ||
+      s.includes('occ account') ||
+      s.includes('o.d. a/c') ||
+      s.includes('o.c.c. a/c') ||
+      s.includes('c/c a/c') ||
+      s.includes('cc a/c') ||
+      s.includes('cc limit') ||
+      s.includes('od limit') ||
+      s.includes('bank limit') ||
+      s.includes('credit limit') ||
+      s.includes('cash credit limit') ||
+      /\b(od|occ)\b/i.test(s) ||
+      (/\b(c\/c|cc)\b/i.test(s) && (s.includes('bank') || s.includes('loan') || s.includes('limit') || s.includes('a/c') || s.includes('ac')))
     );
   };
 
-  return isODPattern(sh) || isODPattern(mh) || isODPattern(lg);
+  return isODPattern(sh) || isODPattern(mh) || isODPattern(lg) || isODPattern(cat);
 }
 
 export function isBankRecord(r, bankLedgers = []) {
