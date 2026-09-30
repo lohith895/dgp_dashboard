@@ -29,6 +29,7 @@ export default function DrilldownModal({
 
   // Audit local states
   const [auditSubView, setAuditSubView] = useState(null); // null | 'bank' | 'sales' | 'purchase' | 'cash' | 'tds' | 'stock' | 'distexp'
+  const [auditPartyView, setAuditPartyView] = useState(null); // null | { auditType, partyName }
   const [auditUploadedData, setAuditUploadedData] = useState(null);
   const [auditBankSelect, setAuditBankSelect] = useState('');
   const [auditBankMonth, setAuditBankMonth] = useState(null); // null (12-month summary) | 1..12 (month number)

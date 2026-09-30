@@ -82,6 +82,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/assets", assetsRoutes);
 app.use("/api/fuel-stations", fuelStationsRoutes);
+app.get("/favicon.ico", (req, res) => res.status(204).end());
 
 // ===== SERVE STATIC FILES (from Public folder with UTF-8 charset) =====
 app.use(express.static(path.join(__dirname, "Public"), {
