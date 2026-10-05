@@ -46,7 +46,7 @@ export default function DrilldownModal({
   useEffect(() => {
     try {
       localStorage.setItem('dgp_bank_monthly_balances', JSON.stringify(monthlyBankBalances));
-    } catch (e) {}
+    } catch (e) { }
   }, [monthlyBankBalances]);
 
   const [auditFilter, setAuditFilter] = useState('all');
@@ -71,7 +71,7 @@ export default function DrilldownModal({
   const [purchaseVerifyData, setPurchaseVerifyData] = useState({}); // {partyName: {idx: {status, remark}}}
   const [distExpVerifyData, setDistExpVerifyData] = useState({});
   const [auditVerifyReportFilter, setAuditVerifyReportFilter] = useState(null); // {auditType, filterStatus}
-
+  const [auditParty, setAuditParty] = useState(null);
   // Stock In / Stock Out Interactive States
   const [stockActiveTab, setStockActiveTab] = useState('all'); // 'all' | 'in' | 'out'
   const [stockInEntries, setStockInEntries] = useState(() => {
@@ -128,25 +128,25 @@ export default function DrilldownModal({
   useEffect(() => {
     try {
       localStorage.setItem('dgp_stock_in_entries', JSON.stringify(stockInEntries));
-    } catch (e) {}
+    } catch (e) { }
   }, [stockInEntries]);
 
   useEffect(() => {
     try {
       localStorage.setItem('dgp_stock_out_entries', JSON.stringify(stockOutEntries));
-    } catch (e) {}
+    } catch (e) { }
   }, [stockOutEntries]);
 
   useEffect(() => {
     try {
       localStorage.setItem('dgp_stock_verification_data', JSON.stringify(stockVerificationData));
-    } catch (e) {}
+    } catch (e) { }
   }, [stockVerificationData]);
 
   useEffect(() => {
     try {
       localStorage.setItem('dgp_cash_verification_data', JSON.stringify(cashVerificationData));
-    } catch (e) {}
+    } catch (e) { }
   }, [cashVerificationData]);
 
   useEffect(() => {
@@ -724,8 +724,8 @@ export default function DrilldownModal({
           }
         }
         if (!unitsMap[targetUnit]) unitsMap[targetUnit] = { dr: 0, cr: 0, obDr: 0, obCr: 0, accts: new Set() };
-        unitsMap[targetUnit].dr += r.dr;
-        unitsMap[targetUnit].cr += r.cr;
+        unitsMap[targetUnit].dr += (r.dr || 0);
+        unitsMap[targetUnit].cr += (r.cr || 0);
         unitsMap[targetUnit].accts.add(r.lg || r.sh || 'General Ledger');
       });
 
@@ -739,35 +739,46 @@ export default function DrilldownModal({
           }
         }
         if (!unitsMap[targetUnit]) unitsMap[targetUnit] = { dr: 0, cr: 0, obDr: 0, obCr: 0, accts: new Set() };
-        unitsMap[targetUnit].obDr += ob.obDr || 0;
-        unitsMap[targetUnit].obCr += ob.obCr || 0;
+        unitsMap[targetUnit].obDr += (ob.obDr || 0);
+        unitsMap[targetUnit].obCr += (ob.obCr || 0);
         unitsMap[targetUnit].accts.add(ob.lg || ob.sh || 'General Ledger');
       });
 
-      let totalDr = 0, totalCr = 0, totalOB = 0;
-      relevantData.forEach((r) => { totalDr += r.dr; totalCr += r.cr; });
-      Object.values(unitsMap).forEach((u) => { totalOB += (u.obDr - u.obCr); });
+      let totalDr = 0, totalCr = 0, totalOB = 0, totalManualOD = 0, totalClosingBal = 0, totalAvailedBal = 0;
 
       const unitRows = Object.entries(unitsMap).map(([uName, u]) => {
-        const ob = u.obDr - u.obCr;
-        const bal = ob + u.dr - u.cr;
+        const ob = (u.obDr || 0) - (u.obCr || 0);
+        const dr = u.dr || 0;
+        const cr = u.cr || 0;
+        const closingBal = ob + dr - cr;
+        const manualODRaw = manualODBalances[uName];
+        const odBal = manualODRaw !== undefined && manualODRaw !== '' ? parseFloat(manualODRaw) || 0 : 0;
+        const availedBal = odBal - closingBal;
+
+        totalOB += ob;
+        totalDr += dr;
+        totalCr += cr;
+        totalClosingBal += closingBal;
+        totalManualOD += odBal;
+        totalAvailedBal += availedBal;
+
         return {
           name: uName,
-          dr: u.dr,
-          cr: u.cr,
+          odBal,
           ob,
-          bal,
+          dr,
+          cr,
+          bal: closingBal,
+          availedBal,
           acctCount: u.accts.size
         };
       });
-
-      const netBal = totalOB + totalDr - totalCr;
 
       const filteredRows = applySort(
         unitRows.filter((r) => r.name.toLowerCase().includes(accountSearch.toLowerCase())),
         'bal',
         false,
-        ['dr', 'cr', 'ob', 'bal', 'acctCount']
+        ['odBal', 'dr', 'cr', 'ob', 'bal', 'availedBal', 'acctCount']
       );
       const title = titles[balType] || 'Balance Summary';
 
@@ -776,16 +787,28 @@ export default function DrilldownModal({
           <div className="dd-summary">
             <div className="dd-summary-card">
               <div className="dd-sum-label">{icons[balType]} {title}</div>
-              <div className={`dd-sum-val ${netBal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '24px' }}>
-                {fmtINR(netBal)}
+              <div className={`dd-sum-val ${totalClosingBal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ fontSize: '24px' }}>
+                {fmtINR(totalClosingBal)}
               </div>
             </div>
-            {totalOB !== 0 && (
-              <div className="dd-summary-card">
-                <div className="dd-sum-label">Opening Balance</div>
-                <div className="dd-sum-val" style={{ color: totalOB >= 0 ? '#6366f1' : '#dc2626' }}>{fmtINR(totalOB)}</div>
+            {balType === 'bankod' && (
+              <div className="dd-summary-card" style={{ border: '1.5px solid #bfdbfe', background: '#eff6ff' }}>
+                <div className="dd-sum-label" style={{ color: '#1d4ed8', fontWeight: 700 }}>💳 Total OD Balance</div>
+                <div className="dd-sum-val" style={{ color: '#1d4ed8' }}>{fmtINR(totalManualOD)}</div>
               </div>
             )}
+            {balType === 'bankod' && (
+              <div className="dd-summary-card" style={{ border: '1.5px solid #bbf7d0', background: '#f0fdf4' }}>
+                <div className="dd-sum-label" style={{ color: '#15803d', fontWeight: 700 }}>📊 Total Availed Balance</div>
+                <div className={`dd-sum-val ${totalAvailedBal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`} style={{ color: totalAvailedBal >= 0 ? '#15803d' : '#dc2626' }}>
+                  {fmtINR(totalAvailedBal)}
+                </div>
+              </div>
+            )}
+            <div className="dd-summary-card">
+              <div className="dd-sum-label">Opening Balance</div>
+              <div className={`dd-sum-val ${totalOB >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}`}>{fmtINR(totalOB)}</div>
+            </div>
             <div className="dd-summary-card">
               <div className="dd-sum-label">Total Inflow (Debit)</div>
               <div className="dd-sum-val" style={{ color: '#059669' }}>{fmtINR(totalDr)}</div>
@@ -798,6 +821,50 @@ export default function DrilldownModal({
 
           {renderExportToolbar(title + ' - Unit Wise', 'ddBalUnitTable')}
 
+          {balType === 'bankod' && (
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '12px' }}>
+              <button
+                type="button"
+                className="dd-back-btn"
+                style={{ margin: 0, padding: '5px 12px', fontSize: '12px', background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '6px', cursor: 'pointer' }}
+                onClick={() => setShowAddUnit(!showAddUnit)}
+              >
+                {showAddUnit ? '✕ Cancel' : '➕ Add Custom Unit'}
+              </button>
+              {showAddUnit && (
+                <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                  <input
+                    type="text"
+                    placeholder="Enter unit name..."
+                    value={newUnitName}
+                    onChange={(e) => setNewUnitName(e.target.value)}
+                    style={{ padding: '5px 10px', fontSize: '12px', borderRadius: '6px', border: '1.5px solid #cbd5e1', outline: 'none' }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && newUnitName.trim()) {
+                        handleODBalanceChange(newUnitName.trim(), '0');
+                        setNewUnitName('');
+                        setShowAddUnit(false);
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    style={{ padding: '5px 12px', fontSize: '12px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}
+                    onClick={() => {
+                      if (newUnitName.trim()) {
+                        handleODBalanceChange(newUnitName.trim(), '0');
+                        setNewUnitName('');
+                        setShowAddUnit(false);
+                      }
+                    }}
+                  >
+                    Save Unit
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           <input
             type="text"
             className="dd-search"
@@ -808,65 +875,108 @@ export default function DrilldownModal({
 
           <div className="dd-row-count">{filteredRows.length} units listed</div>
 
-          {filteredRows.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '36px 20px', color: '#64748b', fontSize: '14px', background: '#f8fafc', borderRadius: '8px', margin: '16px 0', border: '1px dashed #cbd5e1' }}>
-              No {title} accounts or transactions found in Tally for the selected criteria.
-            </div>
-          ) : (
-            <div className="dd-table-container">
-              <table className="dd-account-table" id="ddBalUnitTable">
-                <thead>
-                  <tr>
-                    <th onClick={() => handleSort('name')} className={getSortClass('name')}>Unit Name</th>
-                    <th onClick={() => handleSort('ob', false)} className={getSortClass('ob')} style={{ textAlign: 'right' }}>Opening Bal (₹)</th>
-                    <th onClick={() => handleSort('dr', false)} className={getSortClass('dr')} style={{ textAlign: 'right' }}>Total Inflow (₹)</th>
-                    <th onClick={() => handleSort('cr', false)} className={getSortClass('cr')} style={{ textAlign: 'right' }}>Total Outflow (₹)</th>
-                    <th onClick={() => handleSort('bal', false)} className={getSortClass('bal')} style={{ textAlign: 'right' }}>Closing Bal (₹)</th>
-                    <th onClick={() => handleSort('acctCount', false)} className={getSortClass('acctCount')} style={{ textAlign: 'center' }}>Accounts</th>
+          <div className="dd-table-container">
+            <table className="dd-account-table" id="ddBalUnitTable">
+              <thead>
+                <tr>
+                  <th onClick={() => handleSort('name')} className={getSortClass('name')}>Unit Name</th>
+                  {balType === 'bankod' && (
+                    <th onClick={() => handleSort('odBal', false)} className={getSortClass('odBal')} style={{ textAlign: 'right' }}>OD Balance (₹)</th>
+                  )}
+                  <th onClick={() => handleSort('ob', false)} className={getSortClass('ob')} style={{ textAlign: 'right' }}>Opening Bal (₹)</th>
+                  <th onClick={() => handleSort('dr', false)} className={getSortClass('dr')} style={{ textAlign: 'right' }}>Total Inflow (₹)</th>
+                  <th onClick={() => handleSort('cr', false)} className={getSortClass('cr')} style={{ textAlign: 'right' }}>Total Outflow (₹)</th>
+                  <th onClick={() => handleSort('bal', false)} className={getSortClass('bal')} style={{ textAlign: 'right' }}>Closing Bal (₹)</th>
+                  {balType === 'bankod' && (
+                    <th onClick={() => handleSort('availedBal', false)} className={getSortClass('availedBal')} style={{ textAlign: 'right' }}>Availed Balance (₹)</th>
+                  )}
+                  <th onClick={() => handleSort('acctCount', false)} className={getSortClass('acctCount')} style={{ textAlign: 'center' }}>Accounts</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredRows.map((r, idx) => (
+                  <tr
+                    key={idx}
+                    onClick={() =>
+                      pushState(
+                        balType === 'bankod'
+                          ? { type: 'balAssetAccounts', balType, unit: r.name, asset: 'General' }
+                          : { type: 'balUnitAssets', balType, unit: r.name }
+                      )
+                    }
+                  >
+                    <td className="acct-name">{r.name} →</td>
+                    {balType === 'bankod' && (
+                      <td style={{ textAlign: 'right', padding: '4px 8px' }} onClick={(e) => e.stopPropagation()}>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: '4px' }}>
+                          <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>₹</span>
+                          <input
+                            type="number"
+                            step="any"
+                            placeholder="0.00"
+                            value={manualODBalances[r.name] !== undefined ? manualODBalances[r.name] : ''}
+                            onChange={(e) => handleODBalanceChange(r.name, e.target.value)}
+                            style={{
+                              width: '120px',
+                              padding: '5px 8px',
+                              fontSize: '12px',
+                              fontWeight: 600,
+                              textAlign: 'right',
+                              border: '1.5px solid #cbd5e1',
+                              borderRadius: '6px',
+                              outline: 'none',
+                              color: (parseFloat(manualODBalances[r.name]) || 0) < 0 ? '#dc2626' : '#0f172a',
+                              background: '#fff'
+                            }}
+                            onFocus={(e) => { e.target.style.borderColor = '#3b82f6'; e.target.style.boxShadow = '0 0 0 2px rgba(59,130,246,0.15)'; }}
+                            onBlur={(e) => { e.target.style.borderColor = '#cbd5e1'; e.target.style.boxShadow = 'none'; }}
+                          />
+                        </div>
+                      </td>
+                    )}
+                    <td style={{ textAlign: 'right', fontWeight: 600 }} className={r.ob >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                      {fmtINR(r.ob || 0)}
+                    </td>
+                    <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
+                    <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
+                    <td style={{ textAlign: 'right', fontWeight: 700 }} className={r.bal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                      {fmtINR(r.bal)}
+                    </td>
+                    {balType === 'bankod' && (
+                      <td style={{ textAlign: 'right', fontWeight: 700, color: r.availedBal >= 0 ? '#2563eb' : '#dc2626' }}>
+                        {fmtINR(r.availedBal)}
+                      </td>
+                    )}
+                    <td style={{ textAlign: 'center' }}>{r.acctCount}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {filteredRows.map((r, idx) => (
-                    <tr
-                      key={idx}
-                      onClick={() =>
-                        pushState(
-                          balType === 'bankod'
-                            ? { type: 'balAssetAccounts', balType, unit: r.name, asset: 'General' }
-                            : { type: 'balUnitAssets', balType, unit: r.name }
-                        )
-                      }
-                    >
-                      <td className="acct-name">{r.name} →</td>
-                      <td style={{ textAlign: 'right' }} className={r.ob >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                        {fmtINR(r.ob || 0)}
+                ))}
+              </tbody>
+              {filteredRows.length > 0 && (
+                <tfoot>
+                  <tr style={{ background: '#f8fafc', fontWeight: 700, borderTop: '2px solid #cbd5e1' }}>
+                    <td style={{ padding: '8px 12px' }}>Total ({filteredRows.length} Units)</td>
+                    {balType === 'bankod' && (
+                      <td style={{ textAlign: 'right', padding: '8px 12px', color: '#1d4ed8' }}>{fmtINR(totalManualOD)}</td>
+                    )}
+                    <td style={{ textAlign: 'right', padding: '8px 12px', fontWeight: 700 }} className={totalOB >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                      {fmtINR(totalOB)}
+                    </td>
+                    <td style={{ textAlign: 'right', padding: '8px 12px', color: '#059669' }}>{fmtINR(totalDr)}</td>
+                    <td style={{ textAlign: 'right', padding: '8px 12px', color: '#dc2626' }}>{fmtINR(totalCr)}</td>
+                    <td style={{ textAlign: 'right', padding: '8px 12px', fontWeight: 700 }} className={totalClosingBal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                      {fmtINR(totalClosingBal)}
+                    </td>
+                    {balType === 'bankod' && (
+                      <td style={{ textAlign: 'right', padding: '8px 12px', fontWeight: 700, color: totalAvailedBal >= 0 ? '#2563eb' : '#dc2626' }}>
+                        {fmtINR(totalAvailedBal)}
                       </td>
-                      <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
-                      <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 700 }} className={r.bal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                        {fmtINR(r.bal)}
-                      </td>
-                      <td style={{ textAlign: 'center' }}>{r.acctCount}</td>
-                    </tr>
-                  ))}
-                </tbody>
-                {filteredRows.length > 0 && (
-                  <tfoot>
-                    <tr style={{ background: '#f8fafc', fontWeight: 700, borderTop: '2px solid #cbd5e1' }}>
-                      <td style={{ padding: '8px 12px' }}>Total ({filteredRows.length} Units)</td>
-                      <td style={{ textAlign: 'right', padding: '8px 12px' }}>{fmtINR(totalOB)}</td>
-                      <td style={{ textAlign: 'right', padding: '8px 12px', color: '#059669' }}>{fmtINR(totalDr)}</td>
-                      <td style={{ textAlign: 'right', padding: '8px 12px', color: '#dc2626' }}>{fmtINR(totalCr)}</td>
-                      <td style={{ textAlign: 'right', padding: '8px 12px' }} className={netBal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                        {fmtINR(netBal)}
-                      </td>
-                      <td style={{ textAlign: 'center', padding: '8px 12px' }}>-</td>
-                    </tr>
-                  </tfoot>
-                )}
-              </table>
-            </div>
-          )}
+                    )}
+                    <td style={{ textAlign: 'center', padding: '8px 12px' }}>-</td>
+                  </tr>
+                </tfoot>
+              )}
+            </table>
+          </div>
         </div>
       );
     }
@@ -874,6 +984,7 @@ export default function DrilldownModal({
     // Level 2: Asset Breakdown within a Unit
     if (type === 'balUnitAssets') {
       const titles = { cash: 'Cash in Hand', bank: 'Bank Balance', bankod: 'Bank OD', stock: 'Stock in Hand' };
+      const icons = { cash: '💵', bank: '🏦', bankod: '💳', stock: '📦' };
 
       // ==========================================
       // SPECIALIZED STOCK DRILLDOWN (LEVEL 2)
@@ -2825,8 +2936,8 @@ export default function DrilldownModal({
         if (target === 'revenue income' || target === 'sales' || target.includes('income')) {
           if (c === 'district expenditure' || c === 'revenue expenditure') return false;
           return c === 'revenue income' || c.includes('revenue receipt') || c.includes('sales') || c.includes('income') ||
-                 comb.includes('revenue income') || comb.includes('revenue receipt') || comb.includes('direct income') ||
-                 comb.includes('indirect income') || comb.includes('sales account') || comb.includes('sales income');
+            comb.includes('revenue income') || comb.includes('revenue receipt') || comb.includes('direct income') ||
+            comb.includes('indirect income') || comb.includes('sales account') || comb.includes('sales income');
         }
 
         // 4. Revenue Expenditure (exclude district, capital exp, assets, liabilities)
@@ -2836,9 +2947,9 @@ export default function DrilldownModal({
           }
           if (c.includes('district') || (item.mh || '').toLowerCase().includes('district')) return false;
           return c === 'revenue expenditure' || c.includes('revenue exp') || c.includes('expense') ||
-                 comb.includes('revenue expenditure') || comb.includes('revenue exp') || comb.includes('indirect expense') ||
-                 comb.includes('direct expense') || comb.includes('operating expense') || comb.includes('purchase account') ||
-                 comb.includes('bank charge') || comb.includes('bank charges') || comb.includes('service charge');
+            comb.includes('revenue expenditure') || comb.includes('revenue exp') || comb.includes('indirect expense') ||
+            comb.includes('direct expense') || comb.includes('operating expense') || comb.includes('purchase account') ||
+            comb.includes('bank charge') || comb.includes('bank charges') || comb.includes('service charge');
         }
 
         // 5. Capital Expenditure (Fixed Assets)
@@ -2847,8 +2958,8 @@ export default function DrilldownModal({
             return false;
           }
           return c === 'capital expenditure' || c.includes('fixed asset') || c.includes('investment') ||
-                 comb.includes('fixed asset') || comb.includes('capital expenditure') || comb.includes('capital exp') ||
-                 comb.includes('investment') || comb.includes('investments');
+            comb.includes('fixed asset') || comb.includes('capital expenditure') || comb.includes('capital exp') ||
+            comb.includes('investment') || comb.includes('investments');
         }
 
         // 6. Current Assets
@@ -2857,9 +2968,9 @@ export default function DrilldownModal({
             return false;
           }
           return c === 'current assets' || c.includes('current asset') ||
-                 comb.includes('current asset') || comb.includes('bank account') || comb.includes('cash-in-hand') ||
-                 comb.includes('sundry debtor') || comb.includes('deposits (asset)') || comb.includes('loans & advances') ||
-                 comb.includes('stock');
+            comb.includes('current asset') || comb.includes('bank account') || comb.includes('cash-in-hand') ||
+            comb.includes('sundry debtor') || comb.includes('deposits (asset)') || comb.includes('loans & advances') ||
+            comb.includes('stock');
         }
 
         // 7. Capital Funds (Net Worth Liabilities: Capital Account, Welfare Fund, Corpus, Reserves)
@@ -2868,8 +2979,8 @@ export default function DrilldownModal({
             return false;
           }
           return c === 'capital funds' || c.includes('capital fund') ||
-                 comb.includes('capital fund') || comb.includes('capital account') || comb.includes('reserve') ||
-                 comb.includes('corpus') || comb.includes('welfare fund') || comb.includes('share capital');
+            comb.includes('capital fund') || comb.includes('capital account') || comb.includes('reserve') ||
+            comb.includes('corpus') || comb.includes('welfare fund') || comb.includes('share capital');
         }
 
         // 8. Current Liabilities (Creditors, Duties & Taxes, Provisions)
@@ -2878,8 +2989,8 @@ export default function DrilldownModal({
             return false;
           }
           return c === 'current liabilities' || c.includes('current liabilit') ||
-                 comb.includes('current liabilit') || comb.includes('sundry creditor') || comb.includes('duties & taxes') ||
-                 comb.includes('provisions') || comb.includes('provision') || comb.includes('short term');
+            comb.includes('current liabilit') || comb.includes('sundry creditor') || comb.includes('duties & taxes') ||
+            comb.includes('provisions') || comb.includes('provision') || comb.includes('short term');
         }
 
         // 9. Generic Liabilities
@@ -3475,46 +3586,46 @@ export default function DrilldownModal({
         if (target === 'revenue income' || target === 'sales' || target.includes('income')) {
           if (c === 'district expenditure' || isDistrictExpenseRecord(item) || c === 'revenue expenditure') return false;
           return c === 'revenue income' || c.includes('revenue receipt') || c.includes('sales') || c.includes('income') ||
-                 comb.includes('revenue income') || comb.includes('revenue receipt') || comb.includes('direct income') ||
-                 comb.includes('indirect income') || comb.includes('sales account') || comb.includes('sales income');
+            comb.includes('revenue income') || comb.includes('revenue receipt') || comb.includes('direct income') ||
+            comb.includes('indirect income') || comb.includes('sales account') || comb.includes('sales income');
         }
 
         if (target === 'revenue expenditure' || target.includes('revenue exp')) {
           if (c === 'district expenditure' || isDistrictExpenseRecord(item) || c === 'capital expenditure' || c === 'capital funds' || c === 'current assets' || c === 'current liabilities') return false;
           if (c.includes('district') || (item.mh || '').toLowerCase().includes('district')) return false;
           return c === 'revenue expenditure' || c.includes('revenue exp') || c.includes('expense') ||
-                 comb.includes('revenue expenditure') || comb.includes('revenue exp') || comb.includes('indirect expense') ||
-                 comb.includes('direct expense') || comb.includes('operating expense') || comb.includes('purchase account') ||
-                 comb.includes('bank charge') || comb.includes('bank charges') || comb.includes('service charge');
+            comb.includes('revenue expenditure') || comb.includes('revenue exp') || comb.includes('indirect expense') ||
+            comb.includes('direct expense') || comb.includes('operating expense') || comb.includes('purchase account') ||
+            comb.includes('bank charge') || comb.includes('bank charges') || comb.includes('service charge');
         }
 
         if (target === 'capital expenditure' || target.includes('fixed asset') || target.includes('cap exp')) {
           if (c === 'current assets' || c === 'current liabilities' || c === 'capital funds' || c === 'revenue income' || c === 'revenue expenditure' || c === 'district expenditure') return false;
           return c === 'capital expenditure' || c.includes('fixed asset') || c.includes('investment') ||
-                 comb.includes('fixed asset') || comb.includes('capital expenditure') || comb.includes('capital exp') ||
-                 comb.includes('investment') || comb.includes('investments');
+            comb.includes('fixed asset') || comb.includes('capital expenditure') || comb.includes('capital exp') ||
+            comb.includes('investment') || comb.includes('investments');
         }
 
         if (target === 'current assets') {
           if (c === 'capital expenditure' || c === 'capital funds' || c === 'current liabilities' || c === 'revenue income' || c === 'revenue expenditure' || c === 'district expenditure') return false;
           return c === 'current assets' || c.includes('current asset') ||
-                 comb.includes('current asset') || comb.includes('bank account') || comb.includes('cash-in-hand') ||
-                 comb.includes('sundry debtor') || comb.includes('deposits (asset)') || comb.includes('loans & advances') ||
-                 comb.includes('stock');
+            comb.includes('current asset') || comb.includes('bank account') || comb.includes('cash-in-hand') ||
+            comb.includes('sundry debtor') || comb.includes('deposits (asset)') || comb.includes('loans & advances') ||
+            comb.includes('stock');
         }
 
         if (target === 'capital funds') {
           if (c === 'current liabilities' || c === 'current assets' || c === 'capital expenditure' || c === 'revenue income' || c === 'revenue expenditure' || c === 'district expenditure') return false;
           return c === 'capital funds' || c.includes('capital fund') ||
-                 comb.includes('capital fund') || comb.includes('capital account') || comb.includes('reserve') ||
-                 comb.includes('corpus') || comb.includes('welfare fund') || comb.includes('share capital');
+            comb.includes('capital fund') || comb.includes('capital account') || comb.includes('reserve') ||
+            comb.includes('corpus') || comb.includes('welfare fund') || comb.includes('share capital');
         }
 
         if (target === 'current liabilities') {
           if (c === 'capital funds' || c === 'current assets' || c === 'capital expenditure' || c === 'revenue income' || c === 'revenue expenditure' || c === 'district expenditure') return false;
           return c === 'current liabilities' || c.includes('current liabilit') ||
-                 comb.includes('current liabilit') || comb.includes('sundry creditor') || comb.includes('duties & taxes') ||
-                 comb.includes('provisions') || comb.includes('provision') || comb.includes('short term');
+            comb.includes('current liabilit') || comb.includes('sundry creditor') || comb.includes('duties & taxes') ||
+            comb.includes('provisions') || comb.includes('provision') || comb.includes('short term');
         }
 
         if (target === 'liabilities') {
@@ -4028,7 +4139,7 @@ export default function DrilldownModal({
           try {
             const d = new Date(s);
             if (!isNaN(d)) return d.getMonth() + 1;
-          } catch (e) {}
+          } catch (e) { }
           return null;
         };
 
@@ -6911,7 +7022,7 @@ export default function DrilldownModal({
         const stockInAccountMap = {};
         allStockIn.forEach((r) => {
           const acctName = (r.partyName && r.partyName !== '—' && r.partyName !== 'Tally Inward')
-            ? r.partyName 
+            ? r.partyName
             : (r.itemName && r.itemName !== 'Stock Item' ? r.itemName : (r.partyName || r.itemName || 'Stock Inward Entry'));
           if (!stockInAccountMap[acctName]) {
             stockInAccountMap[acctName] = { name: acctName, val: 0, qty: 0, count: 0, raw: r };
@@ -6925,7 +7036,7 @@ export default function DrilldownModal({
         const stockOutAccountMap = {};
         allStockOut.forEach((r) => {
           const acctName = (r.partyName && r.partyName !== '—' && r.partyName !== 'Tally Outward')
-            ? r.partyName 
+            ? r.partyName
             : (r.itemName && r.itemName !== 'Stock Item' ? r.itemName : (r.partyName || r.itemName || 'Stock Outward Entry'));
           if (!stockOutAccountMap[acctName]) {
             stockOutAccountMap[acctName] = { name: acctName, val: 0, qty: 0, count: 0, raw: r };
@@ -7207,7 +7318,7 @@ export default function DrilldownModal({
         };
 
         const sLower = (stockSearchText || '').toLowerCase();
-        const filteredInRows = allStockIn.filter(r => 
+        const filteredInRows = allStockIn.filter(r =>
           !sLower ||
           (r.date && r.date.toLowerCase().includes(sLower)) ||
           (r.partyName && r.partyName.toLowerCase().includes(sLower)) ||
@@ -7216,7 +7327,7 @@ export default function DrilldownModal({
           (r.itemName && r.itemName.toLowerCase().includes(sLower))
         );
 
-        const filteredOutRows = allStockOut.filter(r => 
+        const filteredOutRows = allStockOut.filter(r =>
           !sLower ||
           (r.date && r.date.toLowerCase().includes(sLower)) ||
           (r.partyName && r.partyName.toLowerCase().includes(sLower)) ||
@@ -7303,7 +7414,7 @@ export default function DrilldownModal({
 
             {/* INTERACTIVE BUTTON SUMMARY CARDS (Formula: Opening + In - Out = Closing) */}
             <div className="dd-summary" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', marginBottom: '18px' }}>
-              
+
               {/* Card 1: OPENING VALUE (Fetched from Tally only) */}
               <div className="dd-summary-card" style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '14px 16px' }}>
                 <div className="dd-sum-label" style={{ fontSize: '11px', color: '#4338ca', fontWeight: 700, textTransform: 'uppercase' }}>OPENING STOCK</div>
@@ -7879,7 +7990,7 @@ export default function DrilldownModal({
 
                 {/* Side-by-side Card Tables */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '14px', marginBottom: '18px', width: '100%', boxSizing: 'border-box' }}>
-                  
+
                   {/* Stock In Card Table */}
                   <div style={{ background: '#fff', borderRadius: '8px', padding: '10px 14px', boxShadow: '0 1px 4px rgba(0,0,0,0.05)', border: '1px solid #e2e8f0', minWidth: 0, boxSizing: 'border-box' }}>
                     <h3

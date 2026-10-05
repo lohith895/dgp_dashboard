@@ -72,10 +72,10 @@ export function isExpenseOrLiability(r) {
 export function isCashRecord(r, cashSubHeads = []) {
   if (!r) return false;
 
-  const cat  = (r.cat || '').toLowerCase();
-  const sh   = (r.sh  || r.lGroup   || '').trim().toLowerCase();
-  const mh   = (r.mh  || '').trim().toLowerCase();
-  const lg   = (r.lg  || r.lName    || '').trim().toLowerCase();
+  const cat = (r.cat || '').toLowerCase();
+  const sh = (r.sh || r.lGroup || '').trim().toLowerCase();
+  const mh = (r.mh || '').trim().toLowerCase();
+  const lg = (r.lg || r.lName || '').trim().toLowerCase();
 
   // If explicitly tagged as an expenditure/liability/income category, never treat as cash
   if (isExpenseOrLiability(r)) return false;
@@ -101,7 +101,7 @@ export function isCashRecord(r, cashSubHeads = []) {
   if (
     (cat === 'current assets' || cat === '') &&
     (lg === 'cash' || lg === 'cash in hand' || lg === 'petty cash' ||
-     lg.startsWith('cash -') || lg.startsWith('cash-'))
+      lg.startsWith('cash -') || lg.startsWith('cash-'))
   ) return true;
 
   return false;
@@ -152,6 +152,7 @@ export function isBankODRecord(r, bankODLedgers = []) {
       s.includes('bank od') ||
       s.includes('bank occ') ||
       s.includes('overdraft') ||
+      s.includes('bank overdraft') ||
       s.includes('cash credit') ||
       s.includes('od a/c') ||
       s.includes('occ a/c') ||
@@ -250,11 +251,11 @@ export function isStockRecord(r) {
   // Exclude explicit Cash & Bank ledgers from stock
   if (isCashRecord(r) || isBankRecord(r)) return false;
 
-  const mh  = (r.mh  || r.mainGroup  || '').toLowerCase();
-  const sh  = (r.sh  || r.stockGroup || r.lGroup || '').toLowerCase();
-  const lg  = (r.lg  || r.itemName   || r.lName  || '').toLowerCase();
-  const as  = (r.as  || r.assetSubType || '').toLowerCase();
-  const at  = (r.at  || r.assetType  || '').toLowerCase();
+  const mh = (r.mh || r.mainGroup || '').toLowerCase();
+  const sh = (r.sh || r.stockGroup || r.lGroup || '').toLowerCase();
+  const lg = (r.lg || r.itemName || r.lName || '').toLowerCase();
+  const as = (r.as || r.assetSubType || '').toLowerCase();
+  const at = (r.at || r.assetType || '').toLowerCase();
   const cat = (r.cat || '').toLowerCase();
 
   const stockKeywords = [
