@@ -14,50 +14,50 @@ const connectDatabase = require("./db/database");
 const Admin = require("./models/Admin");
 
 const ADMIN_ACCOUNTS = [
-    // 1 DG Member
+    // 1 DGP Member
     {
-        name: "DG - Director General of Police",
+        name: "DGP - Director General of Police",
         email: "dgp@gmail.com",
         phone: "9876543210",
-        designation: "DG"
+        designation: "DGP"
     },
-    // 3 IG Members
+    // 3 IGP Members
     {
-        name: "IG - Inspector General (Zone 1)",
+        name: "IGP - Inspector General of Police (Zone 1)",
         email: "ig1@gmail.com",
         phone: "9876543211",
-        designation: "IG"
+        designation: "IGP"
     },
     {
-        name: "IG - Inspector General (Zone 2)",
+        name: "IGP - Inspector General of Police (Zone 2)",
         email: "ig2@gmail.com",
         phone: "9876543212",
-        designation: "IG"
+        designation: "IGP"
     },
     {
-        name: "IG - Inspector General (Zone 3)",
+        name: "IGP - Inspector General of Police (Zone 3)",
         email: "ig3@gmail.com",
         phone: "9876543213",
-        designation: "IG"
+        designation: "IGP"
     },
-    // 3 DIG Members
+    // 3 DIGP Members
     {
-        name: "DIG - Deputy Inspector General (Range 1)",
+        name: "DIGP - Deputy Inspector General of Police (Range 1)",
         email: "dig1@gmail.com",
         phone: "9876543214",
-        designation: "DIG"
+        designation: "DIGP"
     },
     {
-        name: "DIG - Deputy Inspector General (Range 2)",
+        name: "DIGP - Deputy Inspector General of Police (Range 2)",
         email: "dig2@gmail.com",
         phone: "9876543215",
-        designation: "DIG"
+        designation: "DIGP"
     },
     {
-        name: "DIG - Deputy Inspector General (Range 3)",
+        name: "DIGP - Deputy Inspector General of Police (Range 3)",
         email: "dig3@gmail.com",
         phone: "9876543216",
-        designation: "DIG"
+        designation: "DIGP"
     }
 ];
 
@@ -98,7 +98,7 @@ async function seed7Admins() {
             }
         }
 
-        console.log("\n✅ All 7 Admin Accounts (1 DG, 3 IG, 3 DIG) seeded successfully!");
+        console.log("\n✅ All 7 Admin Accounts (1 DGP, 3 IGP, 3 DIGP) seeded successfully!");
         console.log("🔑 Common Password for all accounts: 12345678");
 
         process.exit(0);

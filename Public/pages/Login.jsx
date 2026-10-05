@@ -16,9 +16,9 @@ export default function Login() {
     const [modalEmail, setModalEmail] = useState("");
     const [modalNotice, setModalNotice] = useState("");
 
-    // Admin Register state (DG, IG, DIG only)
+    // Admin Register state (DGP, IGP, DIGP only)
     const [regName, setRegName] = useState("");
-    const [regDesignation, setRegDesignation] = useState("DG");
+    const [regDesignation, setRegDesignation] = useState("DGP");
     const [regEmail, setRegEmail] = useState("");
     const [regPhone, setRegPhone] = useState("");
     const [regPassword, setRegPassword] = useState("");
@@ -30,9 +30,9 @@ export default function Login() {
     const [regError, setRegError] = useState("");
     const [regSubmitting, setRegSubmitting] = useState(false);
 
-    // Designation counts & quota limits (DG: 1, IG: 3, DIG: 3)
-    const [desigCounts, setDesigCounts] = useState({ DG: 0, IG: 0, DIG: 0 });
-    const [desigLimits, setDesigLimits] = useState({ DG: 1, IG: 3, DIG: 3 });
+    // Designation counts & quota limits (DGP: 1, IGP: 3, DIGP: 3)
+    const [desigCounts, setDesigCounts] = useState({ DGP: 0, IGP: 0, DIGP: 0 });
+    const [desigLimits, setDesigLimits] = useState({ DGP: 1, IGP: 3, DIGP: 3 });
     const [loadingCounts, setLoadingCounts] = useState(false);
 
     async function handleOpenRegister() {
@@ -46,13 +46,13 @@ export default function Login() {
                 setDesigCounts(data.counts);
                 setDesigLimits(data.limits);
 
-                const dgFull = data.counts.DG >= data.limits.DG;
-                const igFull = data.counts.IG >= data.limits.IG;
-                const digFull = data.counts.DIG >= data.limits.DIG;
+                const dgpFull = (data.counts.DGP ?? data.counts.DG ?? 0) >= (data.limits.DGP ?? data.limits.DG ?? 1);
+                const igpFull = (data.counts.IGP ?? data.counts.IG ?? 0) >= (data.limits.IGP ?? data.limits.IG ?? 3);
+                const digpFull = (data.counts.DIGP ?? data.counts.DIG ?? 0) >= (data.limits.DIGP ?? data.limits.DIG ?? 3);
 
-                if (dgFull && !igFull) setRegDesignation("IG");
-                else if (dgFull && igFull && !digFull) setRegDesignation("DIG");
-                else if (!dgFull) setRegDesignation("DG");
+                if (dgpFull && !igpFull) setRegDesignation("IGP");
+                else if (dgpFull && igpFull && !digpFull) setRegDesignation("DIGP");
+                else if (!dgpFull) setRegDesignation("DGP");
             }
         } catch (e) {
             console.error("Failed to load designation counts", e);
@@ -207,8 +207,8 @@ export default function Login() {
             return;
         }
 
-        if (!["DG", "IG", "DIG"].includes(regDesignation)) {
-            setRegError("Please select a valid Designation (DG, IG, or DIG).");
+        if (!["DGP", "IGP", "DIGP", "DG", "IG", "DIG"].includes(regDesignation)) {
+            setRegError("Please select a valid Designation (DGP, IGP, or DIGP).");
             return;
         }
 
@@ -223,8 +223,8 @@ export default function Login() {
         }
 
         // Check Quotas or server attempt
-        const maxLimit = desigLimits[regDesignation] || 0;
-        const currentCount = desigCounts[regDesignation] || 0;
+        const maxLimit = desigLimits[regDesignation] || (regDesignation === "DGP" ? desigLimits.DG : regDesignation === "IGP" ? desigLimits.IG : desigLimits.DIG) || 0;
+        const currentCount = desigCounts[regDesignation] || (regDesignation === "DGP" ? desigCounts.DG : regDesignation === "IGP" ? desigCounts.IG : desigCounts.DIG) || 0;
         if (currentCount >= maxLimit) {
             setModalType("unable_register");
             return;
@@ -268,7 +268,7 @@ export default function Login() {
         setModalType(null);
         setModalEmail("");
         setRegName("");
-        setRegDesignation("DG");
+        setRegDesignation("DGP");
         setRegEmail("");
         setRegPhone("");
         setRegPassword("");
@@ -286,10 +286,10 @@ export default function Login() {
         }
     }
 
-    const dgFull = desigCounts.DG >= desigLimits.DG;
-    const igFull = desigCounts.IG >= desigLimits.IG;
-    const digFull = desigCounts.DIG >= desigLimits.DIG;
-    const allSlotsFull = dgFull && igFull && digFull;
+    const dgpFull = (desigCounts.DGP ?? desigCounts.DG ?? 0) >= (desigLimits.DGP ?? desigLimits.DG ?? 1);
+    const igpFull = (desigCounts.IGP ?? desigCounts.IG ?? 0) >= (desigLimits.IGP ?? desigLimits.IG ?? 3);
+    const digpFull = (desigCounts.DIGP ?? desigCounts.DIG ?? 0) >= (desigLimits.DIGP ?? desigLimits.DIG ?? 3);
+    const allSlotsFull = dgpFull && igpFull && digpFull;
 
     return (
         <div
@@ -888,7 +888,7 @@ export default function Login() {
                                         color: "#1e40af"
                                     }}
                                 >
-                                    🛡 <strong>Admin Access Only:</strong> Registration is restricted to <strong>DG</strong>, <strong>IG</strong>, and <strong>DIG</strong> officers.
+                                    🛡 <strong>Admin Access Only:</strong> Registration is restricted to <strong>DGP</strong>, <strong>IGP</strong>, and <strong>DIGP</strong> officers.
                                 </div>
 
                                 <label style={{ display: "block", marginBottom: "5px", fontWeight: 600, fontSize: "13px" }}>
@@ -928,9 +928,9 @@ export default function Login() {
                                         background: "#ffffff"
                                     }}
                                 >
-                                    <option value="DG">DG — Director General</option>
-                                    <option value="IG">IG — Inspector General</option>
-                                    <option value="DIG">DIG — Deputy Inspector General</option>
+                                    <option value="DGP">DGP - Director General of Police</option>
+                                    <option value="IGP">IGP - Inspector General of Police</option>
+                                    <option value="DIGP">DIGP - Deputy Inspector General of Police</option>
                                 </select>
 
                                 <label style={{ display: "block", marginBottom: "5px", fontWeight: 600, fontSize: "13px" }}>

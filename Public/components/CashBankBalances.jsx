@@ -6,6 +6,7 @@ export default function CashBankBalances({
   filteredData,
   cashSubHeads,
   bankLedgers,
+  bankODLedgers = [],
   getBalTypeOB,
   openingBalances = [],
   closingStock = [],
@@ -54,7 +55,7 @@ export default function CashBankBalances({
   const cashNames = Object.keys(cashAccounts).sort();
 
   // 2. BANK BALANCE
-  const bankTxns = filterBalanceData(filteredData, 'bank', bankLedgers);
+  const bankTxns = filterBalanceData(filteredData, 'bank', bankLedgers, [], bankODLedgers);
   const bankAccounts = {};
   bankTxns.forEach((r) => {
     const key = r.lg || 'Bank';
@@ -72,34 +73,10 @@ export default function CashBankBalances({
   Object.values(bankAccounts).forEach((a) => (totalBank += a.dr - a.cr));
   const bankNames = Object.keys(bankAccounts).sort();
 
-  // 2B. BANK OD (Overdraft / Cash Credit)
-  const [manualODMap, setManualODMap] = useState(() => {
-    try {
-      const saved = localStorage.getItem('dgp_manual_unit_od_balances');
-      return saved ? JSON.parse(saved) : {};
-    } catch (e) {
-      return {};
-    }
-  });
-
-  useEffect(() => {
-    const handleUpdate = () => {
-      try {
-        const saved = localStorage.getItem('dgp_manual_unit_od_balances');
-        setManualODMap(saved ? JSON.parse(saved) : {});
-      } catch (e) {}
-    };
-    window.addEventListener('dgp_od_balances_updated', handleUpdate);
-    window.addEventListener('storage', handleUpdate);
-    return () => {
-      window.removeEventListener('dgp_od_balances_updated', handleUpdate);
-      window.removeEventListener('storage', handleUpdate);
-    };
-  }, []);
-
+  // 2B. BANK OD (Overdraft / Cash Credit - Purely from Tally)
   const bankODOBs = getBalTypeOB('bankod');
-  const tallyBankODOB = bankODOBs.reduce((acc, ob) => acc + ((ob.obDr || 0) - (ob.obCr || 0)), 0);
-  const bankODTxns = filterBalanceData(filteredData, 'bankod');
+  const totalBankODOB = bankODOBs.reduce((acc, ob) => acc + ((ob.obDr || 0) - (ob.obCr || 0)), 0);
+  const bankODTxns = filterBalanceData(filteredData, 'bankod', [], [], bankODLedgers);
   const bankODAccounts = {};
   bankODTxns.forEach((r) => {
     const key = r.lg || 'Bank OD';
@@ -113,24 +90,8 @@ export default function CashBankBalances({
     bankODAccounts[key].dr += ob.obDr || 0;
     bankODAccounts[key].cr += ob.obCr || 0;
   });
-  let tallyBankOD = 0;
-  Object.values(bankODAccounts).forEach((a) => (tallyBankOD += a.dr - a.cr));
-
-  let totalManualOD = 0;
-  let hasManualOD = false;
-  Object.entries(manualODMap).forEach(([uName, val]) => {
-    if (filterUnit === 'All' || isUnitMatch(uName, filterUnit)) {
-      if (val !== undefined && val !== '') {
-        const parsed = parseFloat(val) || 0;
-        totalManualOD += parsed;
-        hasManualOD = true;
-      }
-    }
-  });
-
-  const totalBankODOB = hasManualOD ? totalManualOD : tallyBankODOB;
-  const netBankODTxns = bankODTxns.reduce((acc, r) => acc + (r.dr - r.cr), 0);
-  const totalBankOD = totalBankODOB + netBankODTxns;
+  let totalBankOD = 0;
+  Object.values(bankODAccounts).forEach((a) => (totalBankOD += a.dr - a.cr));
   const bankODNames = Object.keys(bankODAccounts).sort();
 
   // 3. STOCK IN HAND (Available stock is positive, Deficit is negative)

@@ -621,6 +621,7 @@ async function fetchFromTally(triggerSource = "periodic") {
 
         const rows = [];
         const bankLedgers = new Set();
+        const bankODLedgers = new Set();
         const cashSubHeads = new Set();
         const units = new Set();
         const dates = new Set();
@@ -684,14 +685,25 @@ async function fetchFromTally(triggerSource = "periodic") {
                     }
                     const lgLower = lName.toLowerCase();
                     const shLower = lGroup.trim().toLowerCase();
+                    const mhLower = mGroup.trim().toLowerCase();
+
+                    const isOD = shLower === "bank od a/c" || shLower === "bank occ a/c" || shLower === "bank od" || shLower === "bank occ" ||
+                        shLower.includes("bank od") || shLower.includes("bank occ") || shLower.includes("overdraft") || shLower.includes("cash credit") ||
+                        mhLower.includes("bank od") || mhLower.includes("bank occ") ||
+                        lgLower.includes("bank od") || lgLower.includes("bank occ") || lgLower.includes("od a/c") || lgLower.includes("occ a/c") ||
+                        lgLower.includes("od ac") || lgLower.includes("occ ac") || lgLower.includes("overdraft") || lgLower.includes("cash credit") ||
+                        /\b(od|occ)\b/i.test(lgLower) || /\b(od|occ)\b/i.test(shLower);
+
+                    if (isOD && !lgLower.includes("charge") && !lgLower.includes("fee") && !lgLower.includes("interest") && !lgLower.includes("audit") && !lgLower.includes("commission")) {
+                        bankODLedgers.add(lName);
+                    }
+
                     const isExpenseOrLiab = cat === "Revenue Expenditure" || cat === "District Expenditure" || cat === "Revenue Income" || cat === "Indirect Incomes" || cat === "Direct Incomes" || cat === "Indirect Expenses" || cat === "Operational Expenses" || cat === "Current Liabilities" || cat === "Capital Funds" || lgLower.includes("charge") || lgLower.includes("fee") || lgLower.includes("expense") || lgLower.includes("interest") || lgLower.includes("received") || lgLower.includes("bill") || lgLower.includes("fund") || lgLower.includes("commission") || lgLower.includes("tax") || lgLower.includes("tds") || lgLower.includes("gst");
-                    if (!isExpenseOrLiab && (
+                    if (!isExpenseOrLiab && !isOD && (
                         shLower === "bank accounts" ||
                         shLower === "bank account" ||
                         shLower.includes("bank account") ||
                         shLower.includes("bank accounts") ||
-                        shLower.includes("bank od") ||
-                        shLower.includes("bank occ") ||
                         shLower.includes("bank") ||
                         shLower.includes("bnak") ||
                         lgLower.includes("bank") ||
@@ -888,6 +900,7 @@ async function fetchFromTally(triggerSource = "periodic") {
                     const cat = classifyMainHead(mainGroup, ledgerGroup, ledgerName);
                     const lgLower = ledgerName.toLowerCase();
                     const shLower = ledgerGroup.trim().toLowerCase();
+                    const mhLower = mainGroup.trim().toLowerCase();
                     const vtLower = (vchType || "").toLowerCase();
 
                     const parsedAmt = parseAmount(rawAmtVal);
@@ -938,14 +951,24 @@ async function fetchFromTally(triggerSource = "periodic") {
                     } else {
                         cr = cleanAmt;
                     }
+
+                    const isOD = shLower === "bank od a/c" || shLower === "bank occ a/c" || shLower === "bank od" || shLower === "bank occ" ||
+                        shLower.includes("bank od") || shLower.includes("bank occ") || shLower.includes("overdraft") || shLower.includes("cash credit") ||
+                        mhLower.includes("bank od") || mhLower.includes("bank occ") ||
+                        lgLower.includes("bank od") || lgLower.includes("bank occ") || lgLower.includes("od a/c") || lgLower.includes("occ a/c") ||
+                        lgLower.includes("od ac") || lgLower.includes("occ ac") || lgLower.includes("overdraft") || lgLower.includes("cash credit") ||
+                        /\b(od|occ)\b/i.test(lgLower) || /\b(od|occ)\b/i.test(shLower);
+
+                    if (isOD && !lgLower.includes("charge") && !lgLower.includes("fee") && !lgLower.includes("interest") && !lgLower.includes("audit") && !lgLower.includes("commission")) {
+                        bankODLedgers.add(ledgerName);
+                    }
+
                     const isExpenseOrLiab = cat === "Revenue Expenditure" || cat === "District Expenditure" || cat === "Revenue Income" || cat === "Indirect Incomes" || cat === "Direct Incomes" || cat === "Indirect Expenses" || cat === "Operational Expenses" || cat === "Current Liabilities" || cat === "Capital Funds" || lgLower.includes("charge") || lgLower.includes("fee") || lgLower.includes("expense") || lgLower.includes("interest") || lgLower.includes("received") || lgLower.includes("bill") || lgLower.includes("fund") || lgLower.includes("commission") || lgLower.includes("tax") || lgLower.includes("tds") || lgLower.includes("gst");
-                    if (!isExpenseOrLiab && (
+                    if (!isExpenseOrLiab && !isOD && (
                         shLower === "bank accounts" ||
                         shLower === "bank account" ||
                         shLower.includes("bank account") ||
                         shLower.includes("bank accounts") ||
-                        shLower.includes("bank od") ||
-                        shLower.includes("bank occ") ||
                         shLower.includes("bank") ||
                         shLower.includes("bnak") ||
                         lgLower.includes("bank") ||
@@ -1046,6 +1069,7 @@ async function fetchFromTally(triggerSource = "periodic") {
                 units: [...units].sort(),
                 activities: [],
                 bankLedgers: [...bankLedgers].sort(),
+                bankODLedgers: [...bankODLedgers].sort(),
                 cashSubHeads: [...cashSubHeads].sort(),
                 dateRange: sortedDates.length > 0
                     ? [sortedDates[0], sortedDates[sortedDates.length - 1]]

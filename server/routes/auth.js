@@ -191,6 +191,9 @@ router.post("/login", async (req, res) => {
 });
 
 const DESIGNATION_LIMITS = {
+    DGP: 1,
+    IGP: 3,
+    DIGP: 3,
     DG: 1,
     IG: 3,
     DIG: 3
@@ -198,14 +201,21 @@ const DESIGNATION_LIMITS = {
 
 /**
  * GET /api/auth/designation-counts
- * Returns current registered admin count & limits for DG, IG, and DIG ranks.
+ * Returns current registered admin count & limits for DGP, IGP, and DIGP ranks.
  */
 router.get("/designation-counts", async (req, res) => {
     try {
+        const dgpCount = await Admin.countDocuments({ designation: { $in: ["DGP", "DG"] } });
+        const igpCount = await Admin.countDocuments({ designation: { $in: ["IGP", "IG"] } });
+        const digpCount = await Admin.countDocuments({ designation: { $in: ["DIGP", "DIG"] } });
+
         const counts = {
-            DG: await Admin.countDocuments({ designation: "DG" }),
-            IG: await Admin.countDocuments({ designation: "IG" }),
-            DIG: await Admin.countDocuments({ designation: "DIG" })
+            DGP: dgpCount,
+            IGP: igpCount,
+            DIGP: digpCount,
+            DG: dgpCount,
+            IG: igpCount,
+            DIG: digpCount
         };
 
         return res.json({
@@ -224,8 +234,8 @@ router.get("/designation-counts", async (req, res) => {
 /**
  * POST /api/auth/register-admin
  *
- * Registration endpoint specifically for Admin officers (DG, IG, DIG).
- * Restricted to 7 total members (DG: 1, IG: 3, DIG: 3).
+ * Registration endpoint specifically for Admin officers (DGP, IGP, DIGP).
+ * Restricted to 7 total members (DGP: 1, IGP: 3, DIGP: 3).
  */
 router.post("/register-admin", async (req, res) => {
     try {
@@ -243,15 +253,22 @@ router.post("/register-admin", async (req, res) => {
             return res.status(400).json({ success: false, message: "Phone number is required." });
         }
 
-        const targetDesignation = designation ? designation.trim().toUpperCase() : "";
+        let targetDesignation = designation ? designation.trim().toUpperCase() : "";
+        if (targetDesignation === "DG") targetDesignation = "DGP";
+        if (targetDesignation === "IG") targetDesignation = "IGP";
+        if (targetDesignation === "DIG") targetDesignation = "DIGP";
 
-        if (!["DG", "IG", "DIG"].includes(targetDesignation)) {
-            return res.status(400).json({ success: false, message: "Designation must be DG, IG, or DIG." });
+        if (!["DGP", "IGP", "DIGP"].includes(targetDesignation)) {
+            return res.status(400).json({ success: false, message: "Designation must be DGP, IGP, or DIGP." });
         }
 
-        // Enforce Quota Limits (DG: 1, IG: 3, DIG: 3)
+        // Enforce Quota Limits (DGP: 1, IGP: 3, DIGP: 3)
         const maxAllowed = DESIGNATION_LIMITS[targetDesignation] || 0;
-        const currentCount = await Admin.countDocuments({ designation: targetDesignation });
+        const currentCount = await Admin.countDocuments({
+            designation: targetDesignation === "DGP" ? { $in: ["DGP", "DG"] } :
+                         targetDesignation === "IGP" ? { $in: ["IGP", "IG"] } :
+                         { $in: ["DIGP", "DIG"] }
+        });
 
         if (currentCount >= maxAllowed) {
             return res.status(400).json({

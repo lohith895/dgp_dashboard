@@ -24,7 +24,7 @@ const AdminSchema = new mongoose.Schema(
 
         designation: {
             type: String,
-            enum: ["DG", "IG", "DIG"],
+            enum: ["DGP", "IGP", "DIGP"],
             required: true,
             trim: true
         },

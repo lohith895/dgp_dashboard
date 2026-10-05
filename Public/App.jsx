@@ -34,6 +34,7 @@ function TallyDashboard() {
   const [openingBalances, setOpeningBalances] = useState([]);
   const [closingStock, setClosingStock] = useState([]);
   const [bankLedgers, setBankLedgers] = useState([]);
+  const [bankODLedgers, setBankODLedgers] = useState([]);
   const [cashSubHeads, setCashSubHeads] = useState([]);
 
   // Server & Connection State
@@ -168,6 +169,7 @@ function TallyDashboard() {
           if (liveData.closingStock) setClosingStock(liveData.closingStock);
           if (liveData.meta) {
             if (liveData.meta.bankLedgers) setBankLedgers(liveData.meta.bankLedgers);
+            if (liveData.meta.bankODLedgers) setBankODLedgers(liveData.meta.bankODLedgers);
             if (liveData.meta.cashSubHeads) setCashSubHeads(liveData.meta.cashSubHeads);
             if (
               !hasInitialDatesSet.current &&
@@ -555,9 +557,9 @@ function TallyDashboard() {
   const getBalTypeOB = useCallback(
     (balType) => {
       const effOB = getEffectiveOB();
-      return filterBalanceOB(effOB, balType, bankLedgers, cashSubHeads);
+      return filterBalanceOB(effOB, balType, bankLedgers, cashSubHeads, bankODLedgers);
     },
-    [getEffectiveOB, bankLedgers, cashSubHeads]
+    [getEffectiveOB, bankLedgers, cashSubHeads, bankODLedgers]
   );
 
   const handleOpenDrilldown = (category) => {
@@ -644,6 +646,7 @@ function TallyDashboard() {
           filteredData={filteredData}
           cashSubHeads={cashSubHeads}
           bankLedgers={bankLedgers}
+          bankODLedgers={bankODLedgers}
           getBalTypeOB={getBalTypeOB}
           openingBalances={openingBalances}
           closingStock={closingStock}
@@ -680,6 +683,7 @@ function TallyDashboard() {
         openingBalances={openingBalances}
         closingStock={closingStock}
         bankLedgers={bankLedgers}
+        bankODLedgers={bankODLedgers}
         cashSubHeads={cashSubHeads}
         units={units}
       />

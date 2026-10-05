@@ -15,6 +15,7 @@ export default function DrilldownModal({
   openingBalances,
   closingStock = [],
   bankLedgers = [],
+  bankODLedgers = [],
   cashSubHeads = [],
   units = []
 }) {
@@ -62,36 +63,14 @@ export default function DrilldownModal({
   const [cashEditingDate, setCashEditingDate] = useState(null);
   const [cashInputVal, setCashInputVal] = useState('');
   const [cashExpandedDate, setCashExpandedDate] = useState(null);
+  // Cash drill-down: Date → Unit → Asset → Vouchers
+  const [cashDrillUnit, setCashDrillUnit] = useState(null);   // selected unit for a date
+  const [cashDrillAsset, setCashDrillAsset] = useState(null); // selected asset for a unit
+  // per-day asset-level match results: { dateStr: { unitKey: { assetKey: 'matched'|'not_matched' } } }
+  const [cashAssetMatchData, setCashAssetMatchData] = useState({});
   const [purchaseVerifyData, setPurchaseVerifyData] = useState({}); // {partyName: {idx: {status, remark}}}
   const [distExpVerifyData, setDistExpVerifyData] = useState({});
   const [auditVerifyReportFilter, setAuditVerifyReportFilter] = useState(null); // {auditType, filterStatus}
-
-  // Manual Unit OD Balances
-  const [manualODBalances, setManualODBalances] = useState(() => {
-    try {
-      const saved = localStorage.getItem('dgp_manual_unit_od_balances');
-      return saved ? JSON.parse(saved) : {};
-    } catch (e) {
-      return {};
-    }
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('dgp_manual_unit_od_balances', JSON.stringify(manualODBalances));
-      window.dispatchEvent(new Event('dgp_od_balances_updated'));
-    } catch (e) {}
-  }, [manualODBalances]);
-
-  const handleODBalanceChange = (unitName, val) => {
-    setManualODBalances((prev) => ({
-      ...prev,
-      [unitName]: val
-    }));
-  };
-
-  const [showAddUnit, setShowAddUnit] = useState(false);
-  const [newUnitName, setNewUnitName] = useState('');
 
   // Stock In / Stock Out Interactive States
   const [stockActiveTab, setStockActiveTab] = useState('all'); // 'all' | 'in' | 'out'
@@ -449,8 +428,8 @@ export default function DrilldownModal({
 
   // Helper for cash, bank & stock detection directly from Tally record properties
   // cashSubHeads = server-confirmed cash sub-heads from meta.cashSubHeads
-  const getBalTypeData = (type) => filterBalanceData(data, type, bankLedgers, cashSubHeads);
-  const getBalTypeOB = (type) => filterBalanceOB(getEffectiveOB ? getEffectiveOB() : [], type, bankLedgers, cashSubHeads);
+  const getBalTypeData = (type) => filterBalanceData(data, type, bankLedgers, cashSubHeads, bankODLedgers);
+  const getBalTypeOB = (type) => filterBalanceOB(getEffectiveOB ? getEffectiveOB() : [], type, bankLedgers, cashSubHeads, bankODLedgers);
 
 
   // Helper: compute Unit KPIs
@@ -726,9 +705,6 @@ export default function DrilldownModal({
         const u = String(cs.u || cs.c || '').trim();
         if (u && u.toUpperCase() !== 'CITY POLICE SERVICE STATION') allKnownUnits.add(u);
       });
-      Object.keys(manualODBalances).forEach((u) => {
-        if (u && u.toUpperCase() !== 'CITY POLICE SERVICE STATION') allKnownUnits.add(u);
-      });
       if (allKnownUnits.size === 0) {
         [
           'Ananthapuramu', 'Chittoor', 'East Godavari', 'Guntur Urban', 'Guntur Rural',
@@ -736,12 +712,6 @@ export default function DrilldownModal({
           'Visakhapatnam City', 'Visakhapatnam Rural', 'Vizianagaram', 'West Godavari',
           'Tirupati Urban', 'Vijayawada City'
         ].forEach((u) => allKnownUnits.add(u));
-      }
-
-      if (balType === 'bankod') {
-        allKnownUnits.forEach((uName) => {
-          unitsMap[uName] = { dr: 0, cr: 0, obDr: 0, obCr: 0, accts: new Set() };
-        });
       }
 
       relevantData.forEach((r) => {
@@ -774,20 +744,15 @@ export default function DrilldownModal({
         unitsMap[targetUnit].accts.add(ob.lg || ob.sh || 'General Ledger');
       });
 
-      let totalDr = 0, totalCr = 0, totalOB = 0, totalManualOD = 0;
+      let totalDr = 0, totalCr = 0, totalOB = 0;
       relevantData.forEach((r) => { totalDr += r.dr; totalCr += r.cr; });
       Object.values(unitsMap).forEach((u) => { totalOB += (u.obDr - u.obCr); });
 
       const unitRows = Object.entries(unitsMap).map(([uName, u]) => {
         const ob = u.obDr - u.obCr;
-        const manualODRaw = manualODBalances[uName];
-        const manualOD = manualODRaw !== undefined && manualODRaw !== '' ? parseFloat(manualODRaw) || 0 : 0;
-        totalManualOD += manualOD;
-        const effectiveOB = (balType === 'bankod' && manualODRaw !== undefined && manualODRaw !== '') ? manualOD : (ob + manualOD);
-        const bal = effectiveOB + u.dr - u.cr;
+        const bal = ob + u.dr - u.cr;
         return {
           name: uName,
-          odBal: manualOD,
           dr: u.dr,
           cr: u.cr,
           ob,
@@ -796,13 +761,13 @@ export default function DrilldownModal({
         };
       });
 
-      const netBal = (balType === 'bankod' ? (totalManualOD !== 0 ? totalManualOD : totalOB) : (totalOB + totalManualOD)) + totalDr - totalCr;
+      const netBal = totalOB + totalDr - totalCr;
 
       const filteredRows = applySort(
         unitRows.filter((r) => r.name.toLowerCase().includes(accountSearch.toLowerCase())),
         'bal',
         false,
-        ['odBal', 'dr', 'cr', 'ob', 'bal', 'acctCount']
+        ['dr', 'cr', 'ob', 'bal', 'acctCount']
       );
       const title = titles[balType] || 'Balance Summary';
 
@@ -815,12 +780,6 @@ export default function DrilldownModal({
                 {fmtINR(netBal)}
               </div>
             </div>
-            {balType === 'bankod' && (
-              <div className="dd-summary-card" style={{ border: '1.5px solid #bfdbfe', background: '#eff6ff' }}>
-                <div className="dd-sum-label" style={{ color: '#1d4ed8', fontWeight: 700 }}>💳 Total OD Balance</div>
-                <div className="dd-sum-val" style={{ color: '#1d4ed8' }}>{fmtINR(totalManualOD)}</div>
-              </div>
-            )}
             {totalOB !== 0 && (
               <div className="dd-summary-card">
                 <div className="dd-sum-label">Opening Balance</div>
@@ -839,50 +798,6 @@ export default function DrilldownModal({
 
           {renderExportToolbar(title + ' - Unit Wise', 'ddBalUnitTable')}
 
-          {balType === 'bankod' && (
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '12px' }}>
-              <button
-                type="button"
-                className="dd-back-btn"
-                style={{ margin: 0, padding: '5px 12px', fontSize: '12px', background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '6px', cursor: 'pointer' }}
-                onClick={() => setShowAddUnit(!showAddUnit)}
-              >
-                {showAddUnit ? '✕ Cancel' : '➕ Add Custom Unit'}
-              </button>
-              {showAddUnit && (
-                <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                  <input
-                    type="text"
-                    placeholder="Enter unit name..."
-                    value={newUnitName}
-                    onChange={(e) => setNewUnitName(e.target.value)}
-                    style={{ padding: '5px 10px', fontSize: '12px', borderRadius: '6px', border: '1.5px solid #cbd5e1', outline: 'none' }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && newUnitName.trim()) {
-                        handleODBalanceChange(newUnitName.trim(), '0');
-                        setNewUnitName('');
-                        setShowAddUnit(false);
-                      }
-                    }}
-                  />
-                  <button
-                    type="button"
-                    style={{ padding: '5px 12px', fontSize: '12px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}
-                    onClick={() => {
-                      if (newUnitName.trim()) {
-                        handleODBalanceChange(newUnitName.trim(), '0');
-                        setNewUnitName('');
-                        setShowAddUnit(false);
-                      }
-                    }}
-                  >
-                    Save Unit
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-
           <input
             type="text"
             className="dd-search"
@@ -893,93 +808,65 @@ export default function DrilldownModal({
 
           <div className="dd-row-count">{filteredRows.length} units listed</div>
 
-          <div className="dd-table-container">
-            <table className="dd-account-table" id="ddBalUnitTable">
-              <thead>
-                <tr>
-                  <th onClick={() => handleSort('name')} className={getSortClass('name')}>Unit Name</th>
-                  {balType === 'bankod' && (
-                    <th onClick={() => handleSort('odBal', false)} className={getSortClass('odBal')} style={{ textAlign: 'right' }}>OD Balance (₹)</th>
-                  )}
-                  <th onClick={() => handleSort('ob', false)} className={getSortClass('ob')} style={{ textAlign: 'right' }}>Opening Bal (₹)</th>
-                  <th onClick={() => handleSort('dr', false)} className={getSortClass('dr')} style={{ textAlign: 'right' }}>Total Inflow (₹)</th>
-                  <th onClick={() => handleSort('cr', false)} className={getSortClass('cr')} style={{ textAlign: 'right' }}>Total Outflow (₹)</th>
-                  <th onClick={() => handleSort('bal', false)} className={getSortClass('bal')} style={{ textAlign: 'right' }}>Closing Bal (₹)</th>
-                  <th onClick={() => handleSort('acctCount', false)} className={getSortClass('acctCount')} style={{ textAlign: 'center' }}>Accounts</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredRows.map((r, idx) => (
-                  <tr
-                    key={idx}
-                    onClick={() =>
-                      pushState(
-                        balType === 'bankod'
-                          ? { type: 'balAssetAccounts', balType, unit: r.name, asset: 'General' }
-                          : { type: 'balUnitAssets', balType, unit: r.name }
-                      )
-                    }
-                  >
-                    <td className="acct-name">{r.name} →</td>
-                    {balType === 'bankod' && (
-                      <td style={{ textAlign: 'right', padding: '4px 8px' }} onClick={(e) => e.stopPropagation()}>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: '4px' }}>
-                          <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>₹</span>
-                          <input
-                            type="number"
-                            step="any"
-                            placeholder="0.00"
-                            value={manualODBalances[r.name] !== undefined ? manualODBalances[r.name] : ''}
-                            onChange={(e) => handleODBalanceChange(r.name, e.target.value)}
-                            style={{
-                              width: '120px',
-                              padding: '5px 8px',
-                              fontSize: '12px',
-                              fontWeight: 600,
-                              textAlign: 'right',
-                              border: '1.5px solid #cbd5e1',
-                              borderRadius: '6px',
-                              outline: 'none',
-                              color: (parseFloat(manualODBalances[r.name]) || 0) < 0 ? '#dc2626' : '#0f172a',
-                              background: '#fff'
-                            }}
-                            onFocus={(e) => { e.target.style.borderColor = '#3b82f6'; e.target.style.boxShadow = '0 0 0 2px rgba(59,130,246,0.15)'; }}
-                            onBlur={(e) => { e.target.style.borderColor = '#cbd5e1'; e.target.style.boxShadow = 'none'; }}
-                          />
-                        </div>
+          {filteredRows.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '36px 20px', color: '#64748b', fontSize: '14px', background: '#f8fafc', borderRadius: '8px', margin: '16px 0', border: '1px dashed #cbd5e1' }}>
+              No {title} accounts or transactions found in Tally for the selected criteria.
+            </div>
+          ) : (
+            <div className="dd-table-container">
+              <table className="dd-account-table" id="ddBalUnitTable">
+                <thead>
+                  <tr>
+                    <th onClick={() => handleSort('name')} className={getSortClass('name')}>Unit Name</th>
+                    <th onClick={() => handleSort('ob', false)} className={getSortClass('ob')} style={{ textAlign: 'right' }}>Opening Bal (₹)</th>
+                    <th onClick={() => handleSort('dr', false)} className={getSortClass('dr')} style={{ textAlign: 'right' }}>Total Inflow (₹)</th>
+                    <th onClick={() => handleSort('cr', false)} className={getSortClass('cr')} style={{ textAlign: 'right' }}>Total Outflow (₹)</th>
+                    <th onClick={() => handleSort('bal', false)} className={getSortClass('bal')} style={{ textAlign: 'right' }}>Closing Bal (₹)</th>
+                    <th onClick={() => handleSort('acctCount', false)} className={getSortClass('acctCount')} style={{ textAlign: 'center' }}>Accounts</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredRows.map((r, idx) => (
+                    <tr
+                      key={idx}
+                      onClick={() =>
+                        pushState(
+                          balType === 'bankod'
+                            ? { type: 'balAssetAccounts', balType, unit: r.name, asset: 'General' }
+                            : { type: 'balUnitAssets', balType, unit: r.name }
+                        )
+                      }
+                    >
+                      <td className="acct-name">{r.name} →</td>
+                      <td style={{ textAlign: 'right' }} className={r.ob >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                        {fmtINR(r.ob || 0)}
                       </td>
-                    )}
-                    <td style={{ textAlign: 'right' }} className={r.ob >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                      {fmtINR(r.ob || 0)}
-                    </td>
-                    <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
-                    <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700 }} className={r.bal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                      {fmtINR(r.bal)}
-                    </td>
-                    <td style={{ textAlign: 'center' }}>{r.acctCount}</td>
-                  </tr>
-                ))}
-              </tbody>
-              {filteredRows.length > 0 && (
-                <tfoot>
-                  <tr style={{ background: '#f8fafc', fontWeight: 700, borderTop: '2px solid #cbd5e1' }}>
-                    <td style={{ padding: '8px 12px' }}>Total ({filteredRows.length} Units)</td>
-                    {balType === 'bankod' && (
-                      <td style={{ textAlign: 'right', padding: '8px 12px', color: '#1d4ed8' }}>{fmtINR(totalManualOD)}</td>
-                    )}
-                    <td style={{ textAlign: 'right', padding: '8px 12px' }}>{fmtINR(totalOB)}</td>
-                    <td style={{ textAlign: 'right', padding: '8px 12px', color: '#059669' }}>{fmtINR(totalDr)}</td>
-                    <td style={{ textAlign: 'right', padding: '8px 12px', color: '#dc2626' }}>{fmtINR(totalCr)}</td>
-                    <td style={{ textAlign: 'right', padding: '8px 12px' }} className={netBal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
-                      {fmtINR(netBal)}
-                    </td>
-                    <td style={{ textAlign: 'center', padding: '8px 12px' }}>-</td>
-                  </tr>
-                </tfoot>
-              )}
-            </table>
-          </div>
+                      <td style={{ textAlign: 'right', color: '#059669', fontWeight: 600 }}>{r.dr > 0 ? fmtINR(r.dr) : '-'}</td>
+                      <td style={{ textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{r.cr > 0 ? fmtINR(r.cr) : '-'}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 700 }} className={r.bal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                        {fmtINR(r.bal)}
+                      </td>
+                      <td style={{ textAlign: 'center' }}>{r.acctCount}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                {filteredRows.length > 0 && (
+                  <tfoot>
+                    <tr style={{ background: '#f8fafc', fontWeight: 700, borderTop: '2px solid #cbd5e1' }}>
+                      <td style={{ padding: '8px 12px' }}>Total ({filteredRows.length} Units)</td>
+                      <td style={{ textAlign: 'right', padding: '8px 12px' }}>{fmtINR(totalOB)}</td>
+                      <td style={{ textAlign: 'right', padding: '8px 12px', color: '#059669' }}>{fmtINR(totalDr)}</td>
+                      <td style={{ textAlign: 'right', padding: '8px 12px', color: '#dc2626' }}>{fmtINR(totalCr)}</td>
+                      <td style={{ textAlign: 'right', padding: '8px 12px' }} className={netBal >= 0 ? 'dd-bal-positive' : 'dd-bal-negative'}>
+                        {fmtINR(netBal)}
+                      </td>
+                      <td style={{ textAlign: 'center', padding: '8px 12px' }}>-</td>
+                    </tr>
+                  </tfoot>
+                )}
+              </table>
+            </div>
+          )}
         </div>
       );
     }
@@ -1494,29 +1381,12 @@ export default function DrilldownModal({
       let totalDr = 0, totalCr = 0, totalOB = 0;
       relevantData.forEach((r) => { totalDr += r.dr; totalCr += r.cr; });
       Object.values(acctMap).forEach((a) => { totalOB += (a.obDr - a.obCr); });
-
-      const manualODRaw = manualODBalances[unit];
-      const manualOD = manualODRaw !== undefined && manualODRaw !== '' ? parseFloat(manualODRaw) || 0 : 0;
-      if (balType === 'bankod' && manualODRaw !== undefined && manualODRaw !== '') {
-        totalOB = manualOD;
-      }
       const netBal = totalOB + totalDr - totalCr;
 
       const acctRows = Object.entries(acctMap).map(([lgName, a]) => {
-        const ob = balType === 'bankod' ? (manualODRaw !== undefined && manualODRaw !== '' ? manualOD : (a.obDr - a.obCr)) : (a.obDr - a.obCr);
+        const ob = a.obDr - a.obCr;
         return { name: lgName, dr: a.dr, cr: a.cr, ob, bal: ob + a.dr - a.cr, count: a.count };
       });
-
-      if (balType === 'bankod' && acctRows.length === 0) {
-        acctRows.push({
-          name: `${unit} Bank OD A/c`,
-          dr: totalDr,
-          cr: totalCr,
-          ob: totalOB,
-          bal: netBal,
-          count: 0
-        });
-      }
 
       const filteredRows = applySort(
         acctRows.filter((r) => r.name.toLowerCase().includes(accountSearch.toLowerCase())),
@@ -1536,12 +1406,6 @@ export default function DrilldownModal({
               <div className="dd-sum-label">{balType === 'bankod' ? 'Unit' : 'Asset'}</div>
               <div className="dd-sum-val" style={{ fontSize: '14px', color: '#1e293b' }}>{balType === 'bankod' ? unit : asset}</div>
             </div>
-            {balType === 'bankod' && (
-              <div className="dd-summary-card" style={{ border: '1.5px solid #bfdbfe', background: '#eff6ff' }}>
-                <div className="dd-sum-label" style={{ color: '#1d4ed8', fontWeight: 700 }}>💳 OD Balance</div>
-                <div className="dd-sum-val" style={{ color: '#1d4ed8' }}>{fmtINR(manualOD)}</div>
-              </div>
-            )}
             <div className="dd-summary-card">
               <div className="dd-sum-label">Total Inflow</div>
               <div className="dd-sum-val" style={{ color: '#059669' }}>{fmtINR(totalDr)}</div>
@@ -4169,9 +4033,6 @@ export default function DrilldownModal({
         };
 
         const YEAR_MONTHS = [
-          { m: 1, name: 'January', short: 'Jan' },
-          { m: 2, name: 'February', short: 'Feb' },
-          { m: 3, name: 'March', short: 'Mar' },
           { m: 4, name: 'April', short: 'Apr' },
           { m: 5, name: 'May', short: 'May' },
           { m: 6, name: 'June', short: 'Jun' },
@@ -4180,10 +4041,13 @@ export default function DrilldownModal({
           { m: 9, name: 'September', short: 'Sep' },
           { m: 10, name: 'October', short: 'Oct' },
           { m: 11, name: 'November', short: 'Nov' },
-          { m: 12, name: 'December', short: 'Dec' }
+          { m: 12, name: 'December', short: 'Dec' },
+          { m: 1, name: 'January', short: 'Jan' },
+          { m: 2, name: 'February', short: 'Feb' },
+          { m: 3, name: 'March', short: 'Mar' }
         ];
 
-        // 12-Month Running Calculation (January to December)
+        // 12-Month Running Calculation (April to March)
         let runningBal = bookOB;
         const monthlyBreakdown = YEAR_MONTHS.map((mo) => {
           const mNum = mo.m;
@@ -4236,9 +4100,6 @@ export default function DrilldownModal({
           const wb = XLSXLib.utils.book_new();
           const templateData = [
             ['Month', 'Bank Statement Balance (₹)', 'Remarks'],
-            ['January', '', ''],
-            ['February', '', ''],
-            ['March', '', ''],
             ['April', '', ''],
             ['May', '', ''],
             ['June', '', ''],
@@ -4247,7 +4108,10 @@ export default function DrilldownModal({
             ['September', '', ''],
             ['October', '', ''],
             ['November', '', ''],
-            ['December', '', '']
+            ['December', '', ''],
+            ['January', '', ''],
+            ['February', '', ''],
+            ['March', '', '']
           ];
           const ws = XLSXLib.utils.aoa_to_sheet(templateData);
           ws['!cols'] = [{ wch: 16 }, { wch: 28 }, { wch: 25 }];
@@ -4369,10 +4233,10 @@ export default function DrilldownModal({
                 <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '16px', fontSize: '12px' }}>
                   <div style={{ fontWeight: 700, color: '#1e293b', marginBottom: '8px', fontSize: '13px' }}>🏦 12-Month Bank Audit Workflow</div>
                   <div style={{ color: '#475569', lineHeight: 1.6 }}>
-                    <div><strong>1. 12 Months Breakdown:</strong> Fixed January to December order with voucher counts, debits, credits, and closing book balances.</div>
+                    <div><strong>1. 12 Months Breakdown:</strong> Fixed April to March order with voucher counts, debits, credits, and closing book balances.</div>
                     <div><strong>2. Upload Statement:</strong> Use the <strong>Upload</strong> buttons to import statement balances and auto-match vouchers.</div>
                     <div><strong>3. Difference & Variance:</strong> Real-time difference calculation (<span style={{ color: '#059669', fontWeight: 600 }}>✓ Matched</span> / <span style={{ color: '#dc2626', fontWeight: 600 }}>Variance</span>).</div>
-                    <div><strong>4. Month Drill Down:</strong> Click on any <strong>Month Name</strong> (e.g. <em>January →</em>) to drill down into granular vouchers and 4-Pass Smart Matching.</div>
+                    <div><strong>4. Month Drill Down:</strong> Click on any <strong>Month Name</strong> (e.g. <em>April →</em>) to drill down into granular vouchers and 4-Pass Smart Matching.</div>
                   </div>
                 </div>
               </div>
@@ -6381,15 +6245,43 @@ export default function DrilldownModal({
                   const ver = cashVerificationData[d];
                   const isEditing = cashEditingDate === d;
                   const isExpanded = cashExpandedDate === d;
-                  const dayVouchers = isExpanded ? cashTxns.filter(t => t.d === d) : [];
+                  const dayTxns = cashTxns.filter(t => t.d === d);
+
+                  // Build per-date unit list
+                  const dateUnits = [...new Set(dayTxns.map(t => (t.u || t.c || 'General').trim()))].filter(Boolean).sort();
+
+                  // Match status helpers
+                  const dayMatchMap = cashAssetMatchData[d] || {};
+                  const allAssets = dateUnits.flatMap(u => {
+                    const uTxns = dayTxns.filter(t => (t.u || t.c || 'General').trim() === u);
+                    return [...new Set(uTxns.map(t => (t.as || t.sh || 'General').trim()))];
+                  });
+                  const resolvedAssets = allAssets.filter(a => {
+                    return dateUnits.some(u => (dayMatchMap[u] || {})[a]);
+                  });
+                  const matchedAssets = resolvedAssets.filter(a =>
+                    dateUnits.some(u => (dayMatchMap[u] || {})[a] === 'matched')
+                  );
+                  const unmatchedAssets = resolvedAssets.filter(a =>
+                    dateUnits.some(u => (dayMatchMap[u] || {})[a] === 'not_matched')
+                  );
+                  const hasMatchResults = resolvedAssets.length > 0;
+
+                  // Currently drilled unit / asset for this date
+                  const activeDrillUnit = isExpanded ? cashDrillUnit : null;
+                  const activeDrillAsset = isExpanded && cashDrillUnit ? cashDrillAsset : null;
 
                   return (
                     <React.Fragment key={d || idx}>
                       <tr>
                         <td
                           style={{ cursor: 'pointer', userSelect: 'none' }}
-                          onClick={() => setCashExpandedDate(isExpanded ? null : d)}
-                          title="Click to inspect day cash vouchers"
+                          onClick={() => {
+                            const opening = cashExpandedDate === d;
+                            setCashExpandedDate(opening ? null : d);
+                            if (!opening) { setCashDrillUnit(null); setCashDrillAsset(null); }
+                          }}
+                          title="Click to drill down: Units → Assets → Vouchers"
                         >
                           <span style={{ display: 'inline-block', width: '14px', color: '#6366f1', fontSize: '10px', transform: isExpanded ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s ease', marginRight: '4px' }}>
                             ▶
@@ -6437,99 +6329,391 @@ export default function DrilldownModal({
                           )}
                         </td>
                         <td style={{ textAlign: 'center' }}>
-                          {isEditing ? (
-                            <div style={{ display: 'inline-flex', gap: '4px' }}>
-                              <button onClick={() => saveCashVerify(d, item.closeBal)} style={{ padding: '3px 8px', background: '#059669', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '11px', fontWeight: 600 }}>
-                                Save
-                              </button>
-                              <button onClick={() => setCashEditingDate(null)} style={{ padding: '3px 6px', background: '#e2e8f0', color: '#475569', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '11px' }}>
-                                ✕
-                              </button>
-                            </div>
-                          ) : ver ? (
-                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                              <span
-                                onClick={() => { setCashEditingDate(d); setCashInputVal(String(ver.physicalCash)); }}
-                                className={`audit-tag ${ver.status === 'verified' ? 'audit-status-matched' : 'audit-status-unmatched'}`}
-                                style={{ cursor: 'pointer' }}
-                                title="Click to edit physical cash count"
-                              >
-                                {ver.status === 'verified' ? '✓ Verified' : `✗ ${fmtINR(Math.abs(ver.diff))} diff`}
-                              </span>
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setCashVerificationData(prev => {
-                                    const copy = { ...prev };
-                                    delete copy[d];
-                                    return copy;
-                                  });
-                                }}
-                                style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: '12px', padding: '0 2px' }}
-                                title="Reset this day back to pending"
-                              >
-                                ✕
-                              </button>
-                            </div>
-                          ) : (
-                            <div style={{ display: 'inline-flex', gap: '4px' }}>
-                              <button
-                                onClick={() => { setCashEditingDate(d); setCashInputVal(''); }}
-                                style={{ padding: '3px 8px', background: '#e2e8f0', color: '#334155', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '11px', fontWeight: 600 }}
-                              >
-                                🔍 Verify
-                              </button>
-                              <button
-                                onClick={() => {
-                                  setCashVerificationData(prev => ({
-                                    ...prev,
-                                    [d]: { physicalCash: item.closeBal, status: 'verified', diff: 0 }
-                                  }));
-                                }}
-                                style={{ padding: '3px 6px', background: '#ecfdf5', color: '#059669', border: '1px solid #a7f3d0', borderRadius: '4px', cursor: 'pointer', fontSize: '10.5px', fontWeight: 600 }}
-                                title="Quick verify: Match Book Balance"
-                              >
-                                ✓ Match
-                              </button>
-                            </div>
-                          )}
+                          <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
+                            {/* Physical verify buttons */}
+                            {isEditing ? (
+                              <div style={{ display: 'inline-flex', gap: '4px' }}>
+                                <button onClick={() => saveCashVerify(d, item.closeBal)} style={{ padding: '3px 8px', background: '#059669', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '11px', fontWeight: 600 }}>
+                                  Save
+                                </button>
+                                <button onClick={() => setCashEditingDate(null)} style={{ padding: '3px 6px', background: '#e2e8f0', color: '#475569', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '11px' }}>
+                                  ✕
+                                </button>
+                              </div>
+                            ) : ver ? (
+                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                <span
+                                  onClick={() => { setCashEditingDate(d); setCashInputVal(String(ver.physicalCash)); }}
+                                  className={`audit-tag ${ver.status === 'verified' ? 'audit-status-matched' : 'audit-status-unmatched'}`}
+                                  style={{ cursor: 'pointer' }}
+                                  title="Click to edit physical cash count"
+                                >
+                                  {ver.status === 'verified' ? '✓ Verified' : `✗ ${fmtINR(Math.abs(ver.diff))} diff`}
+                                </span>
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setCashVerificationData(prev => {
+                                      const copy = { ...prev };
+                                      delete copy[d];
+                                      return copy;
+                                    });
+                                  }}
+                                  style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: '12px', padding: '0 2px' }}
+                                  title="Reset this day back to pending"
+                                >
+                                  ✕
+                                </button>
+                              </div>
+                            ) : (
+                              <div style={{ display: 'inline-flex', gap: '4px' }}>
+                                <button
+                                  onClick={() => { setCashEditingDate(d); setCashInputVal(''); }}
+                                  style={{ padding: '3px 8px', background: '#e2e8f0', color: '#334155', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '11px', fontWeight: 600 }}
+                                >
+                                  🔍 Verify
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    setCashVerificationData(prev => ({
+                                      ...prev,
+                                      [d]: { physicalCash: item.closeBal, status: 'verified', diff: 0 }
+                                    }));
+                                  }}
+                                  style={{ padding: '3px 6px', background: '#ecfdf5', color: '#059669', border: '1px solid #a7f3d0', borderRadius: '4px', cursor: 'pointer', fontSize: '10.5px', fontWeight: 600 }}
+                                  title="Quick verify: Match Book Balance"
+                                >
+                                  ✓ Match
+                                </button>
+                              </div>
+                            )}
+                            {/* Asset-level match summary badges */}
+                            {hasMatchResults && (
+                              <div style={{ display: 'flex', gap: '3px', flexWrap: 'wrap', justifyContent: 'center', marginTop: '2px' }}>
+                                {matchedAssets.length > 0 && (
+                                  <span style={{ fontSize: '10px', background: '#dcfce7', color: '#166534', padding: '1px 6px', borderRadius: '10px', fontWeight: 700 }}>
+                                    ✓ {matchedAssets.length} Matched
+                                  </span>
+                                )}
+                                {unmatchedAssets.length > 0 && (
+                                  <span style={{ fontSize: '10px', background: '#fee2e2', color: '#991b1b', padding: '1px 6px', borderRadius: '10px', fontWeight: 700 }}>
+                                    ✗ {unmatchedAssets.length} Not Matched
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </div>
                         </td>
                       </tr>
 
+                      {/* ── EXPANDED DRILL-DOWN: Date → Units → Assets → Vouchers ── */}
                       {isExpanded && (
-                        <tr style={{ background: '#f8fafc' }}>
-                          <td colSpan={6} style={{ padding: '10px 16px' }}>
-                            <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '10px' }}>
-                              <div style={{ fontSize: '12px', fontWeight: 600, color: '#334155', marginBottom: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                <span>📄 Cash Vouchers for {formatDate(d)} ({dayVouchers.length} {dayVouchers.length === 1 ? 'entry' : 'entries'})</span>
-                                <span style={{ fontSize: '11px', color: '#64748b' }}>Day Closing Balance: <strong>{fmtINR(item.closeBal)}</strong></span>
+                        <tr style={{ background: '#f0f4ff' }}>
+                          <td colSpan={6} style={{ padding: '0' }}>
+                            <div style={{ padding: '12px 16px', borderTop: '2px solid #6366f1' }}>
+
+                              {/* Breadcrumb */}
+                              <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                                <span
+                                  style={{ color: '#6366f1', fontWeight: 700, cursor: activeDrillUnit ? 'pointer' : 'default', textDecoration: activeDrillUnit ? 'underline' : 'none' }}
+                                  onClick={() => { if (activeDrillUnit) { setCashDrillUnit(null); setCashDrillAsset(null); } }}
+                                >
+                                  📅 {formatDate(d)}
+                                </span>
+                                {activeDrillUnit && <>
+                                  <span>›</span>
+                                  <span
+                                    style={{ color: '#7c3aed', fontWeight: 700, cursor: activeDrillAsset ? 'pointer' : 'default', textDecoration: activeDrillAsset ? 'underline' : 'none' }}
+                                    onClick={() => { if (activeDrillAsset) setCashDrillAsset(null); }}
+                                  >
+                                    🏢 {activeDrillUnit}
+                                  </span>
+                                </>}
+                                {activeDrillAsset && <>
+                                  <span>›</span>
+                                  <span style={{ color: '#0369a1', fontWeight: 700 }}>📂 {activeDrillAsset}</span>
+                                </>}
                               </div>
-                              {dayVouchers.length === 0 ? (
-                                <div style={{ fontSize: '11.5px', color: '#94a3b8', fontStyle: 'italic' }}>No voucher movements on this date (balance carried forward).</div>
-                              ) : (
-                                <table style={{ width: '100%', fontSize: '11.5px', borderCollapse: 'collapse' }}>
-                                  <thead>
-                                    <tr style={{ background: '#f1f5f9', color: '#475569', textAlign: 'left' }}>
-                                      <th style={{ padding: '6px 8px' }}>Voucher No</th>
-                                      <th style={{ padding: '6px 8px' }}>Voucher Type</th>
-                                      <th style={{ padding: '6px 8px' }}>Particulars / Ledger</th>
-                                      <th style={{ padding: '6px 8px', textAlign: 'right' }}>Receipt (₹)</th>
-                                      <th style={{ padding: '6px 8px', textAlign: 'right' }}>Payment (₹)</th>
-                                    </tr>
-                                  </thead>
-                                  <tbody>
-                                    {dayVouchers.map((t, tIdx) => (
-                                      <tr key={tIdx} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                                        <td style={{ padding: '6px 8px', color: '#6366f1', fontWeight: 600 }}>{t.vn || '-'}</td>
-                                        <td style={{ padding: '6px 8px' }}>{t.vt || '-'}</td>
-                                        <td style={{ padding: '6px 8px', color: '#1e293b' }}>{t.lg || t.di || t.sh || '-'}</td>
-                                        <td style={{ padding: '6px 8px', textAlign: 'right', color: '#059669', fontWeight: 600 }}>{t.dr > 0 ? fmtINR(t.dr) : '-'}</td>
-                                        <td style={{ padding: '6px 8px', textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{t.cr > 0 ? fmtINR(t.cr) : '-'}</td>
-                                      </tr>
-                                    ))}
-                                  </tbody>
-                                </table>
+
+                              {/* LEVEL 1 — Units list */}
+                              {!activeDrillUnit && (
+                                <div>
+                                  <div style={{ fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '8px' }}>
+                                    🏢 Units with cash transactions on {formatDate(d)} ({dateUnits.length})
+                                  </div>
+                                  {dateUnits.length === 0 ? (
+                                    <div style={{ fontSize: '12px', color: '#94a3b8', fontStyle: 'italic' }}>No unit data for this date.</div>
+                                  ) : (
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '8px' }}>
+                                      {dateUnits.map((u) => {
+                                        const uTxns = dayTxns.filter(t => (t.u || t.c || 'General').trim() === u);
+                                        const uDr = uTxns.reduce((s, t) => s + (t.dr || 0), 0);
+                                        const uCr = uTxns.reduce((s, t) => s + (t.cr || 0), 0);
+                                        const uMatchMap = dayMatchMap[u] || {};
+                                        const uAssets = [...new Set(uTxns.map(t => (t.as || t.sh || 'General').trim()))];
+                                        const uMatched = uAssets.filter(a => uMatchMap[a] === 'matched').length;
+                                        const uUnmatched = uAssets.filter(a => uMatchMap[a] === 'not_matched').length;
+                                        return (
+                                          <div
+                                            key={u}
+                                            onClick={() => { setCashDrillUnit(u); setCashDrillAsset(null); }}
+                                            style={{
+                                              background: '#fff', border: '1.5px solid #c7d2fe', borderRadius: '8px',
+                                              padding: '10px 12px', cursor: 'pointer', transition: 'all 0.15s',
+                                              borderLeft: '4px solid #6366f1'
+                                            }}
+                                            onMouseEnter={e => e.currentTarget.style.background = '#eef2ff'}
+                                            onMouseLeave={e => e.currentTarget.style.background = '#fff'}
+                                            title={`Click to view assets for ${u}`}
+                                          >
+                                            <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '13px', marginBottom: '4px' }}>{u} →</div>
+                                            <div style={{ fontSize: '11px', color: '#64748b', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                                              <span style={{ color: '#059669' }}>Receipts: {fmtINR(uDr)}</span>
+                                              <span style={{ color: '#dc2626' }}>Payments: {fmtINR(uCr)}</span>
+                                              <span>{uTxns.length} txns</span>
+                                            </div>
+                                            {(uMatched + uUnmatched) > 0 && (
+                                              <div style={{ marginTop: '4px', display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                                                {uMatched > 0 && <span style={{ fontSize: '10px', background: '#dcfce7', color: '#166534', padding: '1px 6px', borderRadius: '10px', fontWeight: 700 }}>✓ {uMatched} Matched</span>}
+                                                {uUnmatched > 0 && <span style={{ fontSize: '10px', background: '#fee2e2', color: '#991b1b', padding: '1px 6px', borderRadius: '10px', fontWeight: 700 }}>✗ {uUnmatched} Not Matched</span>}
+                                              </div>
+                                            )}
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+                                </div>
                               )}
+
+                              {/* LEVEL 2 — Assets list for selected unit */}
+                              {activeDrillUnit && !activeDrillAsset && (() => {
+                                const uTxns = dayTxns.filter(t => (t.u || t.c || 'General').trim() === activeDrillUnit);
+                                const uAssets = [...new Set(uTxns.map(t => (t.as || t.sh || 'General').trim()))].sort();
+                                const uMatchMap = dayMatchMap[activeDrillUnit] || {};
+                                return (
+                                  <div>
+                                    <div style={{ fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '8px' }}>
+                                      📂 Assets / Sub-Heads for <strong>{activeDrillUnit}</strong> ({uAssets.length})
+                                    </div>
+                                    {uAssets.length === 0 ? (
+                                      <div style={{ fontSize: '12px', color: '#94a3b8', fontStyle: 'italic' }}>No assets found.</div>
+                                    ) : (
+                                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '8px' }}>
+                                        {uAssets.map((a) => {
+                                          const aTxns = uTxns.filter(t => (t.as || t.sh || 'General').trim() === a);
+                                          const aDr = aTxns.reduce((s, t) => s + (t.dr || 0), 0);
+                                          const aCr = aTxns.reduce((s, t) => s + (t.cr || 0), 0);
+                                          const matchStatus = uMatchMap[a];
+                                          const matchBorderColor = matchStatus === 'matched' ? '#16a34a' : matchStatus === 'not_matched' ? '#dc2626' : '#7c3aed';
+                                          const matchBg = matchStatus === 'matched' ? '#f0fdf4' : matchStatus === 'not_matched' ? '#fef2f2' : '#f5f3ff';
+                                          return (
+                                            <div
+                                              key={a}
+                                              onClick={() => setCashDrillAsset(a)}
+                                              style={{
+                                                background: matchBg, border: `1.5px solid ${matchBorderColor}22`,
+                                                borderLeft: `4px solid ${matchBorderColor}`,
+                                                borderRadius: '8px', padding: '10px 12px',
+                                                cursor: 'pointer', transition: 'all 0.15s'
+                                              }}
+                                              onMouseEnter={e => e.currentTarget.style.opacity = '0.85'}
+                                              onMouseLeave={e => e.currentTarget.style.opacity = '1'}
+                                              title={`Click to view vouchers for ${a}`}
+                                            >
+                                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '4px' }}>
+                                                <span style={{ fontWeight: 700, color: '#1e293b', fontSize: '12.5px' }}>{a} →</span>
+                                                {matchStatus && (
+                                                  <span style={{
+                                                    fontSize: '10px', fontWeight: 700, padding: '1px 6px', borderRadius: '10px',
+                                                    background: matchStatus === 'matched' ? '#dcfce7' : '#fee2e2',
+                                                    color: matchStatus === 'matched' ? '#166534' : '#991b1b'
+                                                  }}>
+                                                    {matchStatus === 'matched' ? '✓ Matched' : '✗ Not Matched'}
+                                                  </span>
+                                                )}
+                                              </div>
+                                              <div style={{ fontSize: '11px', color: '#64748b', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                                                <span style={{ color: '#059669' }}>Receipt: {fmtINR(aDr)}</span>
+                                                <span style={{ color: '#dc2626' }}>Payment: {fmtINR(aCr)}</span>
+                                                <span>{aTxns.length} voucher{aTxns.length !== 1 ? 's' : ''}</span>
+                                              </div>
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })()}
+
+                              {/* LEVEL 3 — Vouchers for selected asset + Match/Not-Match buttons */}
+                              {activeDrillUnit && activeDrillAsset && (() => {
+                                const uTxns = dayTxns.filter(t => (t.u || t.c || 'General').trim() === activeDrillUnit);
+                                const aTxns = uTxns.filter(t => (t.as || t.sh || 'General').trim() === activeDrillAsset);
+                                const uMatchMap = (cashAssetMatchData[d] || {})[activeDrillUnit] || {};
+                                const currentMatchStatus = uMatchMap[activeDrillAsset];
+
+                                const setAssetMatch = (status) => {
+                                  setCashAssetMatchData(prev => ({
+                                    ...prev,
+                                    [d]: {
+                                      ...(prev[d] || {}),
+                                      [activeDrillUnit]: {
+                                        ...((prev[d] || {})[activeDrillUnit] || {}),
+                                        [activeDrillAsset]: status
+                                      }
+                                    }
+                                  }));
+                                };
+
+                                const aDr = aTxns.reduce((s, t) => s + (t.dr || 0), 0);
+                                const aCr = aTxns.reduce((s, t) => s + (t.cr || 0), 0);
+
+                                return (
+                                  <div>
+                                    {/* Asset header & match controls */}
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+                                      <div>
+                                        <div style={{ fontSize: '12px', fontWeight: 700, color: '#334155' }}>
+                                          📄 Vouchers — <span style={{ color: '#7c3aed' }}>{activeDrillAsset}</span> ({aTxns.length} {aTxns.length === 1 ? 'entry' : 'entries'})
+                                        </div>
+                                        <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px', display: 'flex', gap: '12px' }}>
+                                          <span style={{ color: '#059669', fontWeight: 600 }}>Total Receipts: {fmtINR(aDr)}</span>
+                                          <span style={{ color: '#dc2626', fontWeight: 600 }}>Total Payments: {fmtINR(aCr)}</span>
+                                        </div>
+                                      </div>
+                                      {/* Validation buttons */}
+                                      <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                                        <span style={{ fontSize: '11px', color: '#475569', fontWeight: 600 }}>Validation:</span>
+                                        <button
+                                          onClick={() => setAssetMatch('matched')}
+                                          style={{
+                                            padding: '4px 12px', borderRadius: '5px', cursor: 'pointer', fontSize: '11.5px', fontWeight: 700,
+                                            background: currentMatchStatus === 'matched' ? '#16a34a' : '#dcfce7',
+                                            color: currentMatchStatus === 'matched' ? '#fff' : '#166534',
+                                            border: `1.5px solid ${currentMatchStatus === 'matched' ? '#16a34a' : '#86efac'}`,
+                                            boxShadow: currentMatchStatus === 'matched' ? '0 1px 4px #16a34a55' : 'none'
+                                          }}
+                                          title="Mark all vouchers for this asset as Matched"
+                                        >
+                                          ✓ Matched
+                                        </button>
+                                        <button
+                                          onClick={() => setAssetMatch('not_matched')}
+                                          style={{
+                                            padding: '4px 12px', borderRadius: '5px', cursor: 'pointer', fontSize: '11.5px', fontWeight: 700,
+                                            background: currentMatchStatus === 'not_matched' ? '#dc2626' : '#fee2e2',
+                                            color: currentMatchStatus === 'not_matched' ? '#fff' : '#991b1b',
+                                            border: `1.5px solid ${currentMatchStatus === 'not_matched' ? '#dc2626' : '#fca5a5'}`,
+                                            boxShadow: currentMatchStatus === 'not_matched' ? '0 1px 4px #dc262655' : 'none'
+                                          }}
+                                          title="Mark all vouchers for this asset as Not Matched"
+                                        >
+                                          ✗ Not Matched
+                                        </button>
+                                        {currentMatchStatus && (
+                                          <button
+                                            onClick={() => setAssetMatch(null)}
+                                            style={{ padding: '4px 8px', background: 'transparent', border: '1px solid #cbd5e1', borderRadius: '5px', cursor: 'pointer', fontSize: '11px', color: '#64748b' }}
+                                            title="Clear match status"
+                                          >
+                                            Clear
+                                          </button>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    {/* Current match status banner */}
+                                    {currentMatchStatus && (
+                                      <div style={{
+                                        padding: '6px 12px', borderRadius: '6px', marginBottom: '10px', fontSize: '12px', fontWeight: 600,
+                                        background: currentMatchStatus === 'matched' ? '#dcfce7' : '#fee2e2',
+                                        color: currentMatchStatus === 'matched' ? '#166534' : '#991b1b',
+                                        border: `1px solid ${currentMatchStatus === 'matched' ? '#86efac' : '#fca5a5'}`,
+                                        display: 'flex', alignItems: 'center', gap: '6px'
+                                      }}>
+                                        {currentMatchStatus === 'matched'
+                                          ? '✓ This asset\'s vouchers are marked as Matched'
+                                          : '✗ This asset\'s vouchers are marked as Not Matched'}
+                                      </div>
+                                    )}
+
+                                    {/* Voucher table */}
+                                    {aTxns.length === 0 ? (
+                                      <div style={{ fontSize: '11.5px', color: '#94a3b8', fontStyle: 'italic' }}>No voucher movements found.</div>
+                                    ) : (
+                                      <table style={{ width: '100%', fontSize: '11.5px', borderCollapse: 'collapse', background: '#fff', borderRadius: '6px', overflow: 'hidden', border: '1px solid #e2e8f0' }}>
+                                        <thead>
+                                          <tr style={{ background: '#1e293b', color: '#f8fafc', textAlign: 'left' }}>
+                                            <th style={{ padding: '7px 10px', fontWeight: 700 }}>#</th>
+                                            <th style={{ padding: '7px 10px', fontWeight: 700 }}>Voucher No</th>
+                                            <th style={{ padding: '7px 10px', fontWeight: 700 }}>Voucher Type</th>
+                                            <th style={{ padding: '7px 10px', fontWeight: 700 }}>Particulars / Ledger</th>
+                                            <th style={{ padding: '7px 10px', fontWeight: 700 }}>Sub-Head</th>
+                                            <th style={{ padding: '7px 10px', textAlign: 'right', fontWeight: 700 }}>Receipt (₹)</th>
+                                            <th style={{ padding: '7px 10px', textAlign: 'right', fontWeight: 700 }}>Payment (₹)</th>
+                                            <th style={{ padding: '7px 10px', textAlign: 'center', fontWeight: 700 }}>Match</th>
+                                          </tr>
+                                        </thead>
+                                        <tbody>
+                                          {aTxns.map((t, tIdx) => {
+                                            const rowMatch = currentMatchStatus;
+                                            return (
+                                              <tr
+                                                key={tIdx}
+                                                style={{
+                                                  borderBottom: '1px solid #f1f5f9',
+                                                  background: rowMatch === 'matched' ? '#f0fdf4' : rowMatch === 'not_matched' ? '#fff5f5' : tIdx % 2 === 0 ? '#fff' : '#f8fafc'
+                                                }}
+                                              >
+                                                <td style={{ padding: '6px 10px', color: '#94a3b8', fontWeight: 500 }}>{tIdx + 1}</td>
+                                                <td style={{ padding: '6px 10px', color: '#6366f1', fontWeight: 700 }}>{t.vn || '-'}</td>
+                                                <td style={{ padding: '6px 10px' }}>
+                                                  <span style={{ background: '#f1f5f9', color: '#475569', padding: '1px 6px', borderRadius: '4px', fontSize: '10.5px', fontWeight: 600 }}>
+                                                    {t.vt || 'Voucher'}
+                                                  </span>
+                                                </td>
+                                                <td style={{ padding: '6px 10px', color: '#1e293b', fontWeight: 600 }}>
+                                                  {t.lg || '-'}
+                                                  {t.di && <div style={{ fontSize: '10px', color: '#94a3b8', fontWeight: 400, marginTop: '1px' }}>{t.di}</div>}
+                                                </td>
+                                                <td style={{ padding: '6px 10px', color: '#64748b', fontSize: '11px' }}>{t.sh || t.mh || '-'}</td>
+                                                <td style={{ padding: '6px 10px', textAlign: 'right', color: '#059669', fontWeight: 700 }}>{t.dr > 0 ? fmtINR(t.dr) : '-'}</td>
+                                                <td style={{ padding: '6px 10px', textAlign: 'right', color: '#dc2626', fontWeight: 700 }}>{t.cr > 0 ? fmtINR(t.cr) : '-'}</td>
+                                                <td style={{ padding: '6px 10px', textAlign: 'center' }}>
+                                                  {rowMatch === 'matched' ? (
+                                                    <span style={{ fontSize: '10.5px', background: '#dcfce7', color: '#166534', padding: '2px 7px', borderRadius: '10px', fontWeight: 700 }}>✓ Matched</span>
+                                                  ) : rowMatch === 'not_matched' ? (
+                                                    <span style={{ fontSize: '10.5px', background: '#fee2e2', color: '#991b1b', padding: '2px 7px', borderRadius: '10px', fontWeight: 700 }}>✗ Not Matched</span>
+                                                  ) : (
+                                                    <span style={{ fontSize: '10.5px', color: '#94a3b8' }}>—</span>
+                                                  )}
+                                                </td>
+                                              </tr>
+                                            );
+                                          })}
+                                        </tbody>
+                                        <tfoot>
+                                          <tr style={{ background: '#f1f5f9', fontWeight: 700, borderTop: '2px solid #cbd5e1' }}>
+                                            <td colSpan={5} style={{ padding: '6px 10px', color: '#1e293b' }}>Total ({aTxns.length} vouchers)</td>
+                                            <td style={{ padding: '6px 10px', textAlign: 'right', color: '#059669' }}>{fmtINR(aDr)}</td>
+                                            <td style={{ padding: '6px 10px', textAlign: 'right', color: '#dc2626' }}>{fmtINR(aCr)}</td>
+                                            <td style={{ padding: '6px 10px', textAlign: 'center' }}>
+                                              {currentMatchStatus === 'matched'
+                                                ? <span style={{ fontSize: '11px', background: '#16a34a', color: '#fff', padding: '2px 8px', borderRadius: '10px', fontWeight: 700 }}>✓ All Matched</span>
+                                                : currentMatchStatus === 'not_matched'
+                                                  ? <span style={{ fontSize: '11px', background: '#dc2626', color: '#fff', padding: '2px 8px', borderRadius: '10px', fontWeight: 700 }}>✗ Not Matched</span>
+                                                  : <span style={{ fontSize: '11px', color: '#94a3b8' }}>Pending</span>
+                                              }
+                                            </td>
+                                          </tr>
+                                        </tfoot>
+                                      </table>
+                                    )}
+                                  </div>
+                                );
+                              })()}
                             </div>
                           </td>
                         </tr>
