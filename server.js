@@ -1711,6 +1711,39 @@ app.get("/", (req, res) => {
     res.sendFile(path.join(__dirname, "Public", "index.html"));
 });
 
+// ===================================================
+// SPA CATCH-ALL: Serve index.html for all unmatched routes
+// This is required for React SPA routing so that navigating
+// directly to /login, /dashboard, etc. doesn't return 500.
+// Must be placed AFTER all API routes and static file serving.
+// ===================================================
+app.use((req, res) => {
+    // Only serve HTML for browser navigation (non-API, non-asset requests)
+    const isApiRequest = req.path.startsWith("/api/");
+    const isAssetRequest = req.path.match(/\.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot|map)$/);
+    if (isApiRequest) {
+        return res.status(404).json({ success: false, error: `API route not found: ${req.method} ${req.path}` });
+    }
+    if (isAssetRequest) {
+        return res.status(404).send("Asset not found");
+    }
+    // SPA fallback: serve the React app for all other routes
+    res.sendFile(path.join(__dirname, "Public", "index.html"));
+});
+
+// ===================================================
+// GLOBAL ERROR HANDLER — prevents unhandled errors from crashing
+// ===================================================
+app.use((err, req, res, next) => {
+    console.error("[ERROR]", req.method, req.path, err.message);
+    auditLog("SERVER_ERROR", { method: req.method, path: req.path, error: err.message }, "ERROR");
+    if (res.headersSent) return next(err);
+    if (req.path.startsWith("/api/")) {
+        return res.status(500).json({ success: false, error: "Internal server error", message: err.message });
+    }
+    res.status(500).sendFile(path.join(__dirname, "Public", "index.html"));
+});
+
 
 // ===================================================
 // START SERVER

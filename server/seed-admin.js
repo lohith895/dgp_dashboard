@@ -22,12 +22,16 @@ async function seedSuperAdmin() {
         if (existingAdmin) {
             console.log(`ℹ Super Admin account (${adminEmail}) already exists.`);
         } else {
+            const argon2 = require("argon2");
+            const passwordHash = await argon2.hash(adminPassword);
             const superAdmin = await Admin.create({
                 name: adminName,
-                email: adminEmail,
-                password: adminPassword,
+                email: adminEmail.toLowerCase(),
+                phone: "",
+                designation: "Super Admin",
+                passwordHash,
                 role: "super_admin",
-                isActive: true
+                status: "active"
             });
             console.log("✓ Super Admin created successfully!");
             console.log(`  Name:  ${superAdmin.name}`);

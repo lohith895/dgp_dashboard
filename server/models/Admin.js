@@ -18,14 +18,16 @@ const AdminSchema = new mongoose.Schema(
 
         phone: {
             type: String,
-            required: true,
+            default: "",
             trim: true
         },
 
         designation: {
             type: String,
-            enum: ["DGP", "IGP", "DIGP"],
-            required: true,
+            enum: ["DGP", "IGP", "DIGP", "DG", "IG", "DIG", "Super Admin", ""],
+            default: function () {
+                return this.role === "super_admin" ? "Super Admin" : "DGP";
+            },
             trim: true
         },
 

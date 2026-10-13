@@ -64,14 +64,17 @@ router.post("/login", async (req, res) => {
                 });
             }
 
-            admin.lastLogin = new Date();
-            await admin.save();
+            await Admin.updateOne(
+                { _id: admin._id },
+                { $set: { lastLogin: new Date() } }
+            );
 
             const token = jwt.sign(
                 {
                     id: admin._id.toString(),
                     accountType: "admin",
-                    role: admin.role
+                    role: admin.role,
+                    designation: admin.designation || (admin.role === "super_admin" ? "Super Admin" : "DGP")
                 },
                 JWT_SECRET,
                 {
@@ -88,6 +91,7 @@ router.post("/login", async (req, res) => {
                     name: admin.name,
                     email: admin.email,
                     role: admin.role,
+                    designation: admin.designation || (admin.role === "super_admin" ? "Super Admin" : "DGP"),
                     accountType: "admin"
                 }
             });
@@ -136,8 +140,10 @@ router.post("/login", async (req, res) => {
             });
         }
 
-        user.lastLogin = new Date();
-        await user.save();
+        await User.updateOne(
+            { _id: user._id },
+            { $set: { lastLogin: new Date() } }
+        );
 
         const token = jwt.sign(
             {
