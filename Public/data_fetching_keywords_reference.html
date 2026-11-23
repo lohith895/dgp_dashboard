@@ -1,0 +1,1493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DGP Financial Dashboard — Data Fetching Keywords & Sub-Main Heads Specification</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-page: #f8fafc;
+      --card-bg: #ffffff;
+      --border-color: #e2e8f0;
+      --border-dark: #cbd5e1;
+      --text-heading: #0f172a;
+      --text-body: #334155;
+      --text-muted: #64748b;
+      
+      --rev-income: #059669;
+      --rev-income-bg: #ecfdf5;
+      --rev-income-border: #a7f3d0;
+      
+      --rev-exp: #dc2626;
+      --rev-exp-bg: #fef2f2;
+      --rev-exp-border: #fecaca;
+      
+      --dist-exp: #ea580c;
+      --dist-exp-bg: #fff7ed;
+      --dist-exp-border: #fed7aa;
+      
+      --cap-exp: #7c3aed;
+      --cap-exp-bg: #f5f3ff;
+      --cap-exp-border: #ddd6fe;
+      
+      --curr-assets: #0284c7;
+      --curr-assets-bg: #f0f9ff;
+      --curr-assets-border: #bae6fd;
+      
+      --other-liab: #d97706;
+      --other-liab-bg: #fffbeb;
+      --other-liab-border: #fde68a;
+      
+      --cap-funds: #4338ca;
+      --cap-funds-bg: #eef2ff;
+      --cap-funds-border: #c7d2fe;
+      
+      --cash-accent: #10b981;
+      --bank-accent: #2563eb;
+      --bank-od-accent: #8b5cf6;
+      --stock-accent: #f59e0b;
+      
+      --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+      --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -2px rgba(0, 0, 0, 0.04);
+      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.05);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-body);
+      line-height: 1.6;
+      padding: 40px 24px;
+    }
+
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+    }
+
+    /* Header Styles */
+    header {
+      background: #ffffff;
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 36px 40px;
+      margin-bottom: 32px;
+      box-shadow: var(--shadow-sm);
+      position: relative;
+      overflow: hidden;
+    }
+
+    header::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 6px;
+      background: linear-gradient(90deg, #2563eb, #059669, #ea580c, #7c3aed, #d97706);
+    }
+
+    .header-badge-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+
+    .badge-primary { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+    .badge-success { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .badge-amber { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+
+    h1 {
+      font-size: 32px;
+      font-weight: 800;
+      color: var(--text-heading);
+      letter-spacing: -0.02em;
+      margin-bottom: 12px;
+    }
+
+    .subtitle {
+      font-size: 16px;
+      color: var(--text-muted);
+      max-width: 1000px;
+    }
+
+    /* Live Search & Filter Bar */
+    .controls-panel {
+      background: #ffffff;
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 20px 24px;
+      margin-bottom: 32px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .search-input-wrapper {
+      position: relative;
+      width: 100%;
+    }
+
+    .search-input-wrapper svg {
+      position: absolute;
+      left: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 14px 16px 14px 48px;
+      font-size: 15px;
+      font-family: inherit;
+      border: 2px solid var(--border-color);
+      border-radius: 10px;
+      outline: none;
+      transition: all 0.2s ease;
+      background: #f8fafc;
+    }
+
+    .search-input:focus {
+      border-color: #2563eb;
+      background: #ffffff;
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.1);
+    }
+
+    .filter-pills {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .filter-btn {
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      background: #ffffff;
+      color: var(--text-body);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .filter-btn:hover {
+      background: #f1f5f9;
+      border-color: var(--border-dark);
+    }
+
+    .filter-btn.active {
+      background: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+
+    /* Summary Stats Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin-bottom: 36px;
+    }
+
+    .stat-card {
+      background: #ffffff;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .stat-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      letter-spacing: 0.03em;
+      margin-bottom: 6px;
+    }
+
+    .stat-val {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--text-heading);
+    }
+
+    .stat-subtext {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* Section Styling */
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      padding-bottom: 12px;
+      border-bottom: 2px solid var(--border-color);
+    }
+
+    .section-title {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--text-heading);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .section-badge {
+      font-size: 12px;
+      padding: 3px 10px;
+      background: #e2e8f0;
+      color: #475569;
+      border-radius: 20px;
+      font-weight: 700;
+    }
+
+    /* Keyword Cards Grid */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 24px;
+      margin-bottom: 48px;
+    }
+
+    .keyword-card {
+      background: #ffffff;
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 28px;
+      box-shadow: var(--shadow-sm);
+      transition: all 0.2s ease;
+      position: relative;
+    }
+
+    .keyword-card:hover {
+      box-shadow: var(--shadow-md);
+      border-color: #cbd5e1;
+    }
+
+    .keyword-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .kw-title-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .kw-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+    }
+
+    .kw-title {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--text-heading);
+    }
+
+    .kw-category-tag {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 6px;
+      letter-spacing: 0.04em;
+    }
+
+    /* Subgrid inside card */
+    .card-details-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
+      margin-top: 16px;
+    }
+
+    .detail-block {
+      background: #f8fafc;
+      border: 1px solid #edf2f7;
+      border-radius: 10px;
+      padding: 16px 18px;
+    }
+
+    .detail-block-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      letter-spacing: 0.03em;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Tags and Chips */
+    .keyword-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 5px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      color: #0f172a;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .chip-green { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; font-weight: 600; }
+    .chip-red { background: #fef2f2; border-color: #fecaca; color: #991b1b; font-weight: 600; }
+    .chip-purple { background: #f5f3ff; border-color: #ddd6fe; color: #5b21b6; font-weight: 600; }
+    .chip-blue { background: #eff6ff; border-color: #bfdbfe; color: #1e40af; font-weight: 600; }
+    .chip-orange { background: #fff7ed; border-color: #fed7aa; color: #9a3412; font-weight: 600; }
+    .chip-amber { background: #fffbeb; border-color: #fde68a; color: #92400e; font-weight: 600; }
+
+    .tag-list-item {
+      margin-bottom: 6px;
+      font-size: 13px;
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .code-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      background: #e2e8f0;
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: #0f172a;
+    }
+
+    /* Tables */
+    .table-wrapper {
+      background: #ffffff;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      overflow-x: auto;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 32px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 13px;
+    }
+
+    thead th {
+      background: #f8fafc;
+      padding: 14px 18px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border-color);
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border-color);
+      color: var(--text-body);
+      vertical-align: top;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr:hover {
+      background-color: #f8fafc;
+    }
+
+    /* Math Formula Display */
+    .math-box {
+      background: #f1f5f9;
+      border-left: 4px solid #2563eb;
+      padding: 12px 16px;
+      border-radius: 0 8px 8px 0;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      color: #0f172a;
+      margin: 8px 0;
+    }
+
+    /* Alert / Callout */
+    .callout {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
+      padding: 16px 20px;
+      margin-bottom: 24px;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+
+    .callout-icon {
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .callout-content {
+      font-size: 14px;
+      color: #1e40af;
+    }
+
+    .callout-title {
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+
+    /* Footer */
+    footer {
+      text-align: center;
+      padding-top: 32px;
+      margin-top: 48px;
+      border-top: 1px solid var(--border-color);
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    @media (max-width: 768px) {
+      body { padding: 20px 12px; }
+      header { padding: 24px 20px; }
+      h1 { font-size: 24px; }
+      .card-details-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- MAIN HEADER -->
+  <header>
+    <div class="header-badge-row">
+      <span class="badge badge-primary">DGP Financial Dashboard</span>
+      <span class="badge badge-success">Tally Prime XML Engine</span>
+      <span class="badge badge-amber">Complete Keyword Catalog</span>
+    </div>
+    <h1>Comprehensive Data Fetching Keywords &amp; Sub-Main Heads Specification</h1>
+    <p class="subtitle">
+      Definitive technical mapping reference detailing every primary keyword, Tally XML tag, sub-group classification, 
+      matching rule, and computation formula utilized across the DGP Financial Dashboard to ingest, classify, and calculate financial figures.
+    </p>
+    <div style="margin-top: 18px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+      <a href="data_fetching_keywords_reference.xlsx" download="data_fetching_keywords_reference.xlsx" style="display: inline-flex; align-items: center; gap: 8px; background: #059669; color: #ffffff; padding: 10px 18px; border-radius: 8px; font-weight: 700; text-decoration: none; font-size: 14px; box-shadow: 0 2px 4px rgba(5,150,105,0.2);">
+        📊 Download Complete Excel Workbook (.xlsx)
+      </a>
+      <span style="font-size: 12px; color: var(--text-muted);">Includes 5 Dedicated Sheets: Master Catalog, 7 Core Heads, Cash & Bank & OD, Stock Suite, and Tally XML Tags</span>
+    </div>
+  </header>
+
+  <!-- SUMMARY STATS -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-label">Core KPI Categories</div>
+      <div class="stat-val" style="color: #2563eb;">7 Heads</div>
+      <div class="stat-subtext">Income, Expenses, Assets, Liabilities, Funds</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Cash &amp; Bank Monitors</div>
+      <div class="stat-val" style="color: #059669;">3 Ledgers</div>
+      <div class="stat-subtext">Cash in Hand, Bank Balances, Bank OD / OCC</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Stock &amp; Inventory Suite</div>
+      <div class="stat-val" style="color: #ea580c;">4 Metrics</div>
+      <div class="stat-subtext">Opening &amp; Closing Values and Quantities</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Tally XML Ingestion Sources</div>
+      <div class="stat-val" style="color: #7c3aed;">3 Collections</div>
+      <div class="stat-subtext">Daybook, Opening Balances, Stock Items</div>
+    </div>
+  </div>
+
+  <!-- INTERACTIVE FILTER & SEARCH -->
+  <div class="controls-panel">
+    <div class="search-input-wrapper">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="8"></circle>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+      </svg>
+      <input type="text" id="liveSearchInput" class="search-input" placeholder="Search keywords (e.g., 'Revenue Income', 'Bank OD', 'Closing Stock', 'DGPAPICollection', 'obDr')...">
+    </div>
+    <div class="filter-pills">
+      <button class="filter-btn active" data-filter="all">All Keywords (21)</button>
+      <button class="filter-btn" data-filter="cat-financial">7 Core Financial Heads</button>
+      <button class="filter-btn" data-filter="cat-cashbank">Cash, Bank &amp; OD</button>
+      <button class="filter-btn" data-filter="cat-stock">Stock &amp; Inventory</button>
+    </div>
+  </div>
+
+  <!-- CALLOUT NOTE -->
+  <div class="callout">
+    <div class="callout-icon">💡</div>
+    <div class="callout-content">
+      <div class="callout-title">Classification Hierarchy &amp; Priority</div>
+      The Tally integration layer processes data via a 3-tier cascade: <strong>Main Group (Category)</strong> &rarr; <strong>Sub-Main Head (Sub-Group)</strong> &rarr; <strong>Ledger Name</strong>. Normalization strips all whitespace, newlines, and punctuation before evaluating substring inclusion and regular expressions.
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- SECTION 1: THE 7 CORE FINANCIAL STATEMENT HEADS (MAIN KEYWORDS) -->
+  <!-- ========================================================================= -->
+  <div class="section-header" id="sec-financial">
+    <div class="section-title">
+      <span>🏛️ The 7 Core Financial Statement Categories (Main Heads)</span>
+    </div>
+    <span class="section-badge">7 Primary Dashboard Categories</span>
+  </div>
+
+  <div class="cards-grid">
+
+    <!-- 1. Revenue Income -->
+    <div class="keyword-card" data-category="cat-financial" data-name="revenue income">
+      <div class="keyword-card-header">
+        <div class="kw-title-group">
+          <div class="kw-icon" style="background: var(--rev-income-bg); color: var(--rev-income);">📈</div>
+          <div>
+            <div class="kw-title">1. Revenue Income</div>
+            <div style="font-size: 13px; color: var(--text-muted);">Receipts, Sales Incomes, Operational Credits &amp; Direct/Indirect Inflows</div>
+          </div>
+        </div>
+        <span class="kw-category-tag" style="background: var(--rev-income-bg); color: var(--rev-income); border: 1px solid var(--rev-income-border);">Revenue Head</span>
+      </div>
+
+      <div class="card-details-grid">
+        <div class="detail-block">
+          <div class="detail-block-title">🔍 Main Head / Sub-Main Head Matching Keywords</div>
+          <div class="keyword-chips">
+            <span class="chip chip-green">revenue income</span>
+            <span class="chip chip-green">revenue incomes</span>
+            <span class="chip chip-green">direct income</span>
+            <span class="chip chip-green">direct incomes</span>
+            <span class="chip chip-green">indirect income</span>
+            <span class="chip chip-green">indirect incomes</span>
+            <span class="chip chip-green">sales account</span>
+            <span class="chip chip-green">sales accounts</span>
+            <span class="chip chip-green">sale account</span>
+            <span class="chip chip-green">revenue receipt</span>
+            <span class="chip chip-green">revenue receipts</span>
+            <span class="chip chip-green">sales</span>
+            <span class="chip chip-green">sale</span>
+          </div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">📑 Associated Sub-Main Heads (Sub-Groups)</div>
+          <div class="tag-list-item"><span class="code-tag">Sales Accounts</span> &mdash; Direct fuel, retail, and commercial sales</div>
+          <div class="tag-list-item"><span class="code-tag">Direct Incomes</span> &mdash; Departmental service station receipts</div>
+          <div class="tag-list-item"><span class="code-tag">Indirect Incomes</span> &mdash; Operational interest, rebates, commissions</div>
+          <div class="tag-list-item"><span class="code-tag">Revenue Receipts</span> &mdash; Unit-level operational revenue inflows</div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">🏷️ Ledger Name Patterns &amp; Fallbacks</div>
+          <div class="tag-list-item">Contains <span class="code-tag">sales income</span>, <span class="code-tag">commission received</span>, <span class="code-tag">discount received</span></div>
+          <div class="tag-list-item">Fallback keyword: If Main Head contains <span class="code-tag">income</span> or <span class="code-tag">sale</span></div>
+          <div class="tag-list-item" style="color: #b91c1c; font-weight: 600;">Exclusion: Vouchers with District Expenditure are blocked</div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">🧮 Mathematical Computation &amp; Ingestion Tags</div>
+          <div class="math-box">Revenue Income = Total Credit (Cr) - Total Debit (Dr)</div>
+          <div class="tag-list-item">Tally Tags: <span class="code-tag">AMOUNT</span>, <span class="code-tag">ISDEEMEDPOSITIVE</span> ("No" &rarr; Cr, "Yes" &rarr; Dr)</div>
+          <div class="tag-list-item">Voucher Rule: Purchase/Payment credit lines default to Revenue Income</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Revenue Expenditure -->
+    <div class="keyword-card" data-category="cat-financial" data-name="revenue expenditure">
+      <div class="keyword-card-header">
+        <div class="kw-title-group">
+          <div class="kw-icon" style="background: var(--rev-exp-bg); color: var(--rev-exp);">📉</div>
+          <div>
+            <div class="kw-title">2. Revenue Expenditure</div>
+            <div style="font-size: 13px; color: var(--text-muted);">Routine Operational Overheads, Purchases, Direct/Indirect Expenses &amp; Bank Charges</div>
+          </div>
+        </div>
+        <span class="kw-category-tag" style="background: var(--rev-exp-bg); color: var(--rev-exp); border: 1px solid var(--rev-exp-border);">Expenditure Head</span>
+      </div>
+
+      <div class="card-details-grid">
+        <div class="detail-block">
+          <div class="detail-block-title">🔍 Main Head / Sub-Main Head Matching Keywords</div>
+          <div class="keyword-chips">
+            <span class="chip chip-red">revenue expenditure</span>
+            <span class="chip chip-red">revenue exp</span>
+            <span class="chip chip-red">revenue expense</span>
+            <span class="chip chip-red">revenue expenses</span>
+            <span class="chip chip-red">direct expense</span>
+            <span class="chip chip-red">direct expenses</span>
+            <span class="chip chip-red">direct exp</span>
+            <span class="chip chip-red">indirect expense</span>
+            <span class="chip chip-red">indirect expenses</span>
+            <span class="chip chip-red">indirect exp</span>
+            <span class="chip chip-red">purchase account</span>
+            <span class="chip chip-red">purchases</span>
+            <span class="chip chip-red">operating expenses</span>
+            <span class="chip chip-red">round off</span>
+            <span class="chip chip-red">rounding off</span>
+          </div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">📑 Associated Sub-Main Heads (Sub-Groups)</div>
+          <div class="tag-list-item"><span class="code-tag">Purchase Accounts</span> &mdash; Fuel, lube, and raw material procurement</div>
+          <div class="tag-list-item"><span class="code-tag">Direct Expenses</span> &mdash; Station operational overheads, freight, handling</div>
+          <div class="tag-list-item"><span class="code-tag">Indirect Expenses</span> &mdash; Administrative costs, printing, electricity</div>
+          <div class="tag-list-item"><span class="code-tag">Operating Expenses</span> &mdash; Maintenance, staff welfare, consumables</div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">🏷️ Ledger Name Patterns &amp; Fallbacks</div>
+          <div class="tag-list-item">Contains <span class="code-tag">bank charge</span>, <span class="code-tag">bank fee</span>, <span class="code-tag">service charge</span>, <span class="code-tag">audit fee</span></div>
+          <div class="tag-list-item">Contains <span class="code-tag">round off</span>, <span class="code-tag">roundoff</span>, <span class="code-tag">round-off</span> (Indirect Expense)</div>
+          <div class="tag-list-item">Fallback keyword: If Main Head contains <span class="code-tag">expense</span>, <span class="code-tag">purchase</span>, <span class="code-tag">exp</span></div>
+          <div class="tag-list-item" style="color: #b91c1c; font-weight: 600;">Exclusion: Strictly excludes District Expenditure and Capital Assets</div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">🧮 Mathematical Computation &amp; Ingestion Tags</div>
+          <div class="math-box">Revenue Expenditure = Total Debit (Dr) - Total Credit (Cr)</div>
+          <div class="tag-list-item">Tally Tags: <span class="code-tag">AMOUNT</span>, <span class="code-tag">ISDEEMEDPOSITIVE</span> ("Yes" &rarr; Dr, "No" &rarr; Cr)</div>
+          <div class="tag-list-item">Round Off Rule: Debit Note reverses Cr/Dr; Credit Note follows sales context</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Dist Expenditure -->
+    <div class="keyword-card" data-category="cat-financial" data-name="dist expenditure district expenditure">
+      <div class="keyword-card-header">
+        <div class="kw-title-group">
+          <div class="kw-icon" style="background: var(--dist-exp-bg); color: var(--dist-exp);">🏢</div>
+          <div>
+            <div class="kw-title">3. Dist Expenditure (District Expenditure)</div>
+            <div style="font-size: 13px; color: var(--text-muted);">District Police Office Levies, District Shares, Administrative &amp; Welfare Expenses</div>
+          </div>
+        </div>
+        <span class="kw-category-tag" style="background: var(--dist-exp-bg); color: var(--dist-exp); border: 1px solid var(--dist-exp-border);">Segregated District Head</span>
+      </div>
+
+      <div class="card-details-grid">
+        <div class="detail-block">
+          <div class="detail-block-title">🔍 Main Head Matching Keywords (Determined by Main Head ONLY)</div>
+          <div class="keyword-chips">
+            <span class="chip chip-orange">district expenditure</span>
+            <span class="chip chip-orange">dist expenditure</span>
+            <span class="chip chip-orange">district expense</span>
+            <span class="chip chip-orange">dist expense</span>
+            <span class="chip chip-orange">district exp</span>
+            <span class="chip chip-orange">dist exp</span>
+            <span class="chip chip-orange">distexp</span>
+            <span class="chip chip-orange">district level</span>
+            <span class="chip chip-orange">dist level</span>
+            <span class="chip chip-orange">district office</span>
+            <span class="chip chip-orange">dist office</span>
+            <span class="chip chip-orange">district admin</span>
+            <span class="chip chip-orange">dist admin</span>
+            <span class="chip chip-orange">district head</span>
+            <span class="chip chip-orange">dist head</span>
+            <span class="chip chip-orange">district police</span>
+            <span class="chip chip-orange">dist police</span>
+            <span class="chip chip-orange">district share</span>
+            <span class="chip chip-orange">dist share</span>
+            <span class="chip chip-orange">district charge</span>
+            <span class="chip chip-orange">dist charge</span>
+            <span class="chip chip-orange">district fee</span>
+            <span class="chip chip-orange">dist fee</span>
+            <span class="chip chip-orange">district</span>
+            <span class="chip chip-orange">\bdist\b</span>
+          </div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">📑 Associated Sub-Main Heads (Sub-Groups)</div>
+          <div class="tag-list-item"><span class="code-tag">District Police Office Expenses</span> &mdash; District DPO support</div>
+          <div class="tag-list-item"><span class="code-tag">District Share / Levy</span> &mdash; Mandated district allocation shares</div>
+          <div class="tag-list-item"><span class="code-tag">District Administrative Charges</span> &mdash; Supervisory overheads</div>
+          <div class="tag-list-item"><span class="code-tag">District Welfare Expenditure</span> &mdash; Welfare contributions</div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">🛡️ Absolute Exclusion Guardrails</div>
+          <div class="tag-list-item" style="color: #b91c1c; font-weight: 600;">Main Head containing "Bank" or "Cash" is NEVER District Exp</div>
+          <div class="tag-list-item" style="color: #b91c1c; font-weight: 600;">Main Head containing "Capital Fund", "Welfare Fund", "Corpus" is NEVER District Exp</div>
+          <div class="tag-list-item">Isolation: Ensures cash reserves &amp; bank accounts are not misclassified as expenditure</div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">🧮 Mathematical Computation &amp; Ingestion Tags</div>
+          <div class="math-box">District Exp = (Dr != 0 ? (Dr - Cr) : (Cr - Dr)) || (Dr || Cr)</div>
+          <div class="tag-list-item">Source: Parsed via <span class="code-tag">isDistrictExpenseRecord()</span> across all transactions &amp; OBs</div>
+          <div class="tag-list-item">P&amp;L Impact: Net Profit (After Dist Exp) = Net Profit (Before Dist Exp) - Dist Exp</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. Capital Exp (Fixed Assets) -->
+    <div class="keyword-card" data-category="cat-financial" data-name="capital exp fixed assets capital expenditure">
+      <div class="keyword-card-header">
+        <div class="kw-title-group">
+          <div class="kw-icon" style="background: var(--cap-exp-bg); color: var(--cap-exp);">🏗️</div>
+          <div>
+            <div class="kw-title">4. Capital Exp (Fixed Assets)</div>
+            <div style="font-size: 13px; color: var(--text-muted);">Long-Term Property, Plant, Equipment, Infrastructure &amp; Capital Investments</div>
+          </div>
+        </div>
+        <span class="kw-category-tag" style="background: var(--cap-exp-bg); color: var(--cap-exp); border: 1px solid var(--cap-exp-border);">Balance Sheet Asset</span>
+      </div>
+
+      <div class="card-details-grid">
+        <div class="detail-block">
+          <div class="detail-block-title">🔍 Main Head / Sub-Main Head Matching Keywords</div>
+          <div class="keyword-chips">
+            <span class="chip chip-purple">capital expenditure</span>
+            <span class="chip chip-purple">capital exp</span>
+            <span class="chip chip-purple">fixed asset</span>
+            <span class="chip chip-purple">fixed assets</span>
+            <span class="chip chip-purple">investment</span>
+            <span class="chip chip-purple">investments</span>
+          </div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">📑 Associated Sub-Main Heads (Sub-Groups)</div>
+          <div class="tag-list-item"><span class="code-tag">Fixed Assets</span> &mdash; Land, buildings, fuel dispensers, canopies</div>
+          <div class="tag-list-item"><span class="code-tag">Plant &amp; Machinery</span> &mdash; Underground tanks, pipelines, automation units</div>
+          <div class="tag-list-item"><span class="code-tag">Vehicles</span> &mdash; Petroleum tankers, utility trucks, patrol vehicles</div>
+          <div class="tag-list-item"><span class="code-tag">Investments</span> &mdash; Term deposits, fixed securities, statutory bonds</div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">🏷️ Ledger Name Patterns &amp; Fallbacks</div>
+          <div class="tag-list-item">Contains <span class="code-tag">land</span>, <span class="code-tag">building</span>, <span class="code-tag">generator</span>, <span class="code-tag">dispensing unit</span>, <span class="code-tag">cctv</span></div>
+          <div class="tag-list-item" style="color: #b91c1c; font-weight: 600;">Exclusion: Excludes Current Assets, Stock, Bank, Cash, and Liabilities</div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">🧮 Mathematical Computation &amp; Ingestion Tags</div>
+          <div class="math-box">Fixed Assets Value = Total Debit (Dr) - Total Credit (Cr)</div>
+          <div class="tag-list-item">Opening Balance: Debit is Positive (+) asset; Credit is Negative (-) asset</div>
+          <div class="tag-list-item">Net Worth Component: Net Worth = Fixed Assets + Current Assets + Closing Stock - Liabilities</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. Current Assets -->
+    <div class="keyword-card" data-category="cat-financial" data-name="current assets sundry debtors bank cash">
+      <div class="keyword-card-header">
+        <div class="kw-title-group">
+          <div class="kw-icon" style="background: var(--curr-assets-bg); color: var(--curr-assets);">💎</div>
+          <div>
+            <div class="kw-title">5. Current Assets</div>
+            <div style="font-size: 13px; color: var(--text-muted);">Liquid Assets, Sundry Debtors, Bank Accounts, Cash in Hand, Deposits &amp; Advances</div>
+          </div>
+        </div>
+        <span class="kw-category-tag" style="background: var(--curr-assets-bg); color: var(--curr-assets); border: 1px solid var(--curr-assets-border);">Liquid Asset Head</span>
+      </div>
+
+      <div class="card-details-grid">
+        <div class="detail-block">
+          <div class="detail-block-title">🔍 Main Head / Sub-Main Head Matching Keywords</div>
+          <div class="keyword-chips">
+            <span class="chip chip-blue">current assets</span>
+            <span class="chip chip-blue">current asset</span>
+            <span class="chip chip-blue">cash</span>
+            <span class="chip chip-blue">bank</span>
+            <span class="chip chip-blue">sundry debtors</span>
+            <span class="chip chip-blue">sundry debtor</span>
+            <span class="chip chip-blue">loans &amp; advances</span>
+            <span class="chip chip-blue">deposits</span>
+            <span class="chip chip-blue">stock</span>
+            <span class="chip chip-blue">inventory</span>
+          </div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">📑 Associated Sub-Main Heads (Sub-Groups)</div>
+          <div class="tag-list-item"><span class="code-tag">Bank Accounts</span> &mdash; Institutional savings and current bank accounts</div>
+          <div class="tag-list-item"><span class="code-tag">Cash-in-Hand</span> &mdash; Station till and petty cash accounts</div>
+          <div class="tag-list-item"><span class="code-tag">Sundry Debtors</span> &mdash; Customer credit receivables, government credit slips</div>
+          <div class="tag-list-item"><span class="code-tag">Deposits (Asset)</span> &mdash; Security deposits with oil marketing companies</div>
+          <div class="tag-list-item"><span class="code-tag">Stock-in-Hand</span> &mdash; Physical fuels, lubricants, and inventory</div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">🏷️ Ledger Name Patterns &amp; Fallbacks</div>
+          <div class="tag-list-item">Fallback keyword: If Main Head contains <span class="code-tag">asset</span>, <span class="code-tag">debtor</span>, <span class="code-tag">cash</span>, or <span class="code-tag">bank</span></div>
+          <div class="tag-list-item">Default classification: Any unmatched ledger safely defaults to Current Assets</div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">🧮 Mathematical Computation &amp; Ingestion Tags</div>
+          <div class="math-box">Total Current Assets = Ledger Current Assets (Dr - Cr) + Closing Stock Value</div>
+          <div class="tag-list-item">Working Capital: Working Capital = Total Current Assets - Current Liabilities</div>
+          <div class="tag-list-item">Normal Balance: Debit balance indicates positive liquid resources</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 6. Other Liabilities -->
+    <div class="keyword-card" data-category="cat-financial" data-name="other liabilities current liabilities sundry creditors">
+      <div class="keyword-card-header">
+        <div class="kw-title-group">
+          <div class="kw-icon" style="background: var(--other-liab-bg); color: var(--other-liab);">⚠️</div>
+          <div>
+            <div class="kw-title">6. Other Liabilities (Current Liabilities)</div>
+            <div style="font-size: 13px; color: var(--text-muted);">Sundry Creditors, Duties &amp; Taxes (GST/TDS), Provisions, Loans &amp; Short-Term Obligations</div>
+          </div>
+        </div>
+        <span class="kw-category-tag" style="background: var(--other-liab-bg); color: var(--other-liab); border: 1px solid var(--other-liab-border);">Liability Head</span>
+      </div>
+
+      <div class="card-details-grid">
+        <div class="detail-block">
+          <div class="detail-block-title">🔍 Main Head / Sub-Main Head Matching Keywords</div>
+          <div class="keyword-chips">
+            <span class="chip chip-amber">current liabilities</span>
+            <span class="chip chip-amber">current liability</span>
+            <span class="chip chip-amber">sundry creditors</span>
+            <span class="chip chip-amber">sundry creditor</span>
+            <span class="chip chip-amber">duties &amp; taxes</span>
+            <span class="chip chip-amber">duties and taxes</span>
+            <span class="chip chip-amber">provisions</span>
+            <span class="chip chip-amber">provision</span>
+            <span class="chip chip-amber">unsecured loans</span>
+            <span class="chip chip-amber">secured loans</span>
+          </div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">📑 Associated Sub-Main Heads (Sub-Groups)</div>
+          <div class="tag-list-item"><span class="code-tag">Sundry Creditors</span> &mdash; Oil company payables (IOCL, BPCL, HPCL)</div>
+          <div class="tag-list-item"><span class="code-tag">Duties &amp; Taxes</span> &mdash; Input/Output GST, TDS payable, VAT</div>
+          <div class="tag-list-item"><span class="code-tag">Provisions</span> &mdash; Salary payable, audit fees payable, utility dues</div>
+          <div class="tag-list-item"><span class="code-tag">Loans (Liability)</span> &mdash; Short-term borrowings, departmental advances</div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">🏷️ Ledger Name Patterns &amp; Fallbacks</div>
+          <div class="tag-list-item">Contains <span class="code-tag">gst</span>, <span class="code-tag">tds</span>, <span class="code-tag">tax</span>, <span class="code-tag">payable</span>, <span class="code-tag">creditor</span></div>
+          <div class="tag-list-item">Fallback keyword: If Main Head contains <span class="code-tag">liab</span>, <span class="code-tag">creditor</span>, <span class="code-tag">tax</span></div>
+          <div class="tag-list-item" style="color: #b91c1c; font-weight: 600;">Exclusion: Strictly excludes Capital Funds and Asset heads</div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">🧮 Mathematical Computation &amp; Ingestion Tags</div>
+          <div class="math-box">Other Liabilities = Total Credit (Cr) - Total Debit (Dr)</div>
+          <div class="tag-list-item">Tally Opening Balance: Credit is Positive (+), Debit is Negative (-)</div>
+          <div class="tag-list-item">Working Capital Deduction: Subtracted from Current Assets to establish liquidity</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 7. Capital Funds -->
+    <div class="keyword-card" data-category="cat-financial" data-name="capital funds capital account reserves surplus corpus">
+      <div class="keyword-card-header">
+        <div class="kw-title-group">
+          <div class="kw-icon" style="background: var(--cap-funds-bg); color: var(--cap-funds);">🏛️</div>
+          <div>
+            <div class="kw-title">7. Capital Funds</div>
+            <div style="font-size: 13px; color: var(--text-muted);">Corpus Funds, Police Welfare Reserves, Retained Earnings &amp; Permanent Capital</div>
+          </div>
+        </div>
+        <span class="kw-category-tag" style="background: var(--cap-funds-bg); color: var(--cap-funds); border: 1px solid var(--cap-funds-border);">Equity &amp; Corpus Head</span>
+      </div>
+
+      <div class="card-details-grid">
+        <div class="detail-block">
+          <div class="detail-block-title">🔍 Main Head / Sub-Main Head Matching Keywords</div>
+          <div class="keyword-chips">
+            <span class="chip chip-purple">capital fund</span>
+            <span class="chip chip-purple">capital account</span>
+            <span class="chip chip-purple">capital reserve</span>
+            <span class="chip chip-purple">reserves &amp; surplus</span>
+            <span class="chip chip-purple">reserves and surplus</span>
+            <span class="chip chip-purple">corpus fund</span>
+            <span class="chip chip-purple">retained earnings</span>
+            <span class="chip chip-purple">share capital</span>
+            <span class="chip chip-purple">borrowings</span>
+            <span class="chip chip-purple">capital liab</span>
+          </div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">📑 Associated Sub-Main Heads (Sub-Groups)</div>
+          <div class="tag-list-item"><span class="code-tag">Capital Account</span> &mdash; Primary capital allocated to the unit</div>
+          <div class="tag-list-item"><span class="code-tag">Reserves &amp; Surplus</span> &mdash; Accumulated operating reserves</div>
+          <div class="tag-list-item"><span class="code-tag">Corpus Fund</span> &mdash; Endowment corpus for police welfare</div>
+          <div class="tag-list-item"><span class="code-tag">Welfare Fund</span> &mdash; Police officers welfare and pension funds</div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">🏷️ Ledger Name Patterns &amp; Fallbacks</div>
+          <div class="tag-list-item">Contains <span class="code-tag">welfare fund</span>, <span class="code-tag">corpus</span>, <span class="code-tag">capital fund</span>, <span class="code-tag">retained earnings</span></div>
+          <div class="tag-list-item" style="color: #b91c1c; font-weight: 600;">Exclusion: Strictly excluded from routine operational expenditures</div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">🧮 Mathematical Computation &amp; Ingestion Tags</div>
+          <div class="math-box">Capital Funds = Total Credit (Cr) - Total Debit (Dr)</div>
+          <div class="tag-list-item">Normal Balance: Credit indicates positive capital backing</div>
+          <div class="tag-list-item">Opening Balance: Credit is Positive (+), Debit is Negative (-)</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- SECTION 2: CASH, BANK & BANK OD BALANCES -->
+  <!-- ========================================================================= -->
+  <div class="section-header" id="sec-cashbank">
+    <div class="section-title">
+      <span>💵 Cash, Bank &amp; Overdraft Balances (Liquid Asset &amp; Liability Metrics)</span>
+    </div>
+    <span class="section-badge">Cash in Hand, Bank Balance, Total OD Balance, Total Availed</span>
+  </div>
+
+  <div class="cards-grid">
+
+    <!-- 8. Cash in Hand -->
+    <div class="keyword-card" data-category="cat-cashbank" data-name="cash in hand opening balance total inflow debit">
+      <div class="keyword-card-header">
+        <div class="kw-title-group">
+          <div class="kw-icon" style="background: #ecfdf5; color: var(--cash-accent);">💵</div>
+          <div>
+            <div class="kw-title">8. Cash in Hand (Opening Balance &amp; Total Inflow)</div>
+            <div style="font-size: 13px; color: var(--text-muted);">Physical Currency, Till Balances &amp; Daily Cash Receipts Across Units</div>
+          </div>
+        </div>
+        <span class="kw-category-tag" style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;">Liquid Cash Asset</span>
+      </div>
+
+      <div class="card-details-grid">
+        <div class="detail-block">
+          <div class="detail-block-title">🔍 Sub-Main Heads &amp; Matching Keywords</div>
+          <div class="keyword-chips">
+            <span class="chip chip-green">cash in hand</span>
+            <span class="chip chip-green">cash-in-hand</span>
+            <span class="chip chip-green">cash</span>
+            <span class="chip chip-green">gnt cash in hand</span>
+          </div>
+          <div style="margin-top: 10px;" class="tag-list-item">Ledgers: <span class="code-tag">Cash</span>, <span class="code-tag">Petty Cash</span>, <span class="code-tag">Cash - *</span>, <span class="code-tag">Cash-*</span></div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">🛡️ Disqualification / Exclusion Filters</div>
+          <div class="tag-list-item" style="color: #b91c1c;">Rejected if category is Expenditure, Liability, Income or Fund</div>
+          <div class="tag-list-item" style="color: #b91c1c;">Rejected if ledger contains charge, fee, expense, interest, received, commission</div>
+          <div class="tag-list-item">Server builds <span class="code-tag">meta.cashSubHeads</span> to guarantee exact isolation</div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">📥 Opening Balance (OB) Ingestion</div>
+          <div class="tag-list-item">XML Source: <span class="code-tag">DGPOPBAPICollection</span> (xml/dgpopb.xml)</div>
+          <div class="tag-list-item">XML Tags: <span class="code-tag">OPENINGBALANCE</span>, <span class="code-tag">AMOUNT</span>, <span class="code-tag">OPBALANCE</span></div>
+          <div class="math-box">Total Cash OB = &Sigma; (ob.obDr - ob.obCr)</div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">⚡ Total Inflow (Debit) &amp; Closing Balance</div>
+          <div class="tag-list-item">Total Inflow (Debit): <span class="code-tag">&Sigma; r.dr</span> (Cash received from sales, cash transfers)</div>
+          <div class="tag-list-item">Total Outflow (Credit): <span class="code-tag">&Sigma; r.cr</span> (Cash payments, bank deposits)</div>
+          <div class="math-box">Closing Cash = Total Cash OB + Inflow (Dr) - Outflow (Cr)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 9. Bank Balance -->
+    <div class="keyword-card" data-category="cat-cashbank" data-name="bank balance opening balance total inflow debit">
+      <div class="keyword-card-header">
+        <div class="kw-title-group">
+          <div class="kw-icon" style="background: #eff6ff; color: var(--bank-accent);">🏦</div>
+          <div>
+            <div class="kw-title">9. Bank Balance (Opening Balance &amp; Total Inflow)</div>
+            <div style="font-size: 13px; color: var(--text-muted);">Operational Savings &amp; Current Bank Accounts Across Major Partner Banks</div>
+          </div>
+        </div>
+        <span class="kw-category-tag" style="background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe;">Institutional Bank Asset</span>
+      </div>
+
+      <div class="card-details-grid">
+        <div class="detail-block">
+          <div class="detail-block-title">🔍 Sub-Main Heads &amp; Matching Keywords</div>
+          <div class="keyword-chips">
+            <span class="chip chip-blue">bank accounts</span>
+            <span class="chip chip-blue">bank account</span>
+            <span class="chip chip-blue">bank</span>
+            <span class="chip chip-blue">bnak</span>
+          </div>
+          <div style="margin-top: 10px;" class="tag-list-item">
+            Bank Name Prefixes: <span class="code-tag">sbi </span>, <span class="code-tag">hdfc </span>, <span class="code-tag">icici </span>, <span class="code-tag">axis </span>, <span class="code-tag">canara </span>, <span class="code-tag">pnb </span>, <span class="code-tag">bob </span>, <span class="code-tag">kotak </span>, <span class="code-tag">union bank</span>, <span class="code-tag"> a/c</span>, <span class="code-tag"> ac </span>
+          </div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">🛡️ Critical Disqualification &amp; OD Exclusion</div>
+          <div class="tag-list-item" style="color: #b91c1c; font-weight: 600;">Strictly excludes Bank OD / OCC accounts (handled under Bank OD)</div>
+          <div class="tag-list-item" style="color: #b91c1c;">Rejects interest received, bank charges, commission, audit fees, taxes</div>
+          <div class="tag-list-item">Server builds <span class="code-tag">meta.bankLedgers</span> to guarantee authenticated bank accounts</div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">📥 Opening Balance (OB) Ingestion</div>
+          <div class="tag-list-item">XML Source: <span class="code-tag">DGPOPBAPICollection</span> &rarr; <span class="code-tag">OPENINGBALANCE</span></div>
+          <div class="tag-list-item">Interpretation: Debit is Positive bank balance; Credit is negative</div>
+          <div class="math-box">Total Bank OB = &Sigma; (ob.obDr - ob.obCr)</div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">⚡ Total Inflow (Debit) &amp; Net Closing Balance</div>
+          <div class="tag-list-item">Total Inflow (Debit): <span class="code-tag">&Sigma; r.dr</span> (Customer electronic receipts, deposits)</div>
+          <div class="tag-list-item">Total Outflow (Credit): <span class="code-tag">&Sigma; r.cr</span> (Payments to suppliers, vendor transfers)</div>
+          <div class="math-box">Closing Bank Balance = Total Bank OB + Total Inflow - Total Outflow</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 10. Total OD Balance & Total Availed Balance -->
+    <div class="keyword-card" data-category="cat-cashbank" data-name="total od balance total availed balance opening balance total inflow debit bank od">
+      <div class="keyword-card-header">
+        <div class="kw-title-group">
+          <div class="kw-icon" style="background: #f5f3ff; color: var(--bank-od-accent);">💳</div>
+          <div>
+            <div class="kw-title">10. Total OD Balance, Total Availed Balance &amp; Inflow (Bank OD / OCC)</div>
+            <div style="font-size: 13px; color: var(--text-muted);">Overdraft Limits, Cash Credit Facilities, Sanctioned Quotas &amp; Availed Credit</div>
+          </div>
+        </div>
+        <span class="kw-category-tag" style="background: #f5f3ff; color: #5b21b6; border: 1px solid #ddd6fe;">Credit Facility Head</span>
+      </div>
+
+      <div class="card-details-grid">
+        <div class="detail-block">
+          <div class="detail-block-title">🔍 Sub-Main Heads &amp; OD Regex Patterns</div>
+          <div class="keyword-chips">
+            <span class="chip chip-purple">bank od a/c</span>
+            <span class="chip chip-purple">bank occ a/c</span>
+            <span class="chip chip-purple">bank od</span>
+            <span class="chip chip-purple">bank occ</span>
+            <span class="chip chip-purple">overdraft</span>
+            <span class="chip chip-purple">bank overdraft</span>
+            <span class="chip chip-purple">cash credit</span>
+            <span class="chip chip-purple">od a/c</span>
+            <span class="chip chip-purple">occ a/c</span>
+            <span class="chip chip-purple">cc limit</span>
+            <span class="chip chip-purple">od limit</span>
+            <span class="chip chip-purple">\b(od|occ)\b</span>
+            <span class="chip chip-purple">\b(c\/c|cc)\b</span>
+          </div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">💳 Total OD Balance (Sanctioned / Approved Limit)</div>
+          <div class="tag-list-item">Definition: The maximum authorized credit limit allocated by the bank</div>
+          <div class="tag-list-item">Source: Unit-specific configured OD balance via interactive modal &amp; storage</div>
+          <div class="tag-list-item">Synchronized via <span class="code-tag">dgp_manual_od_balances</span> across browser tabs</div>
+          <div class="math-box">Total OD Balance = &Sigma; Unit Approved OD Limit</div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">📊 Total Availed Balance (Credit Utilized)</div>
+          <div class="tag-list-item">Definition: Net amount currently borrowed and drawn from the OD facility</div>
+          <div class="tag-list-item">Tally Ingestion: Tracked through OD ledger credits and debits</div>
+          <div class="math-box">Total Availed Balance = Closing Bank OD Balance</div>
+          <div class="tag-list-item">Visual Display: Green when within limit; Red if overdrawn or deficit</div>
+        </div>
+
+        <div class="detail-block">
+          <div class="detail-block-title">📥 Opening Balance &amp; Total Inflow (Debit)</div>
+          <div class="tag-list-item">Opening Balance: <span class="code-tag">&Sigma; (ob.obDr - ob.obCr)</span> for OD accounts</div>
+          <div class="tag-list-item">Total Inflow (Debit): <span class="code-tag">&Sigma; r.dr</span> &mdash; Funds deposited to repay/clear OD</div>
+          <div class="tag-list-item">Total Outflow (Credit): <span class="code-tag">&Sigma; r.cr</span> &mdash; Funds drawn down against OD facility</div>
+          <div class="math-box">Net Closing OD = Opening OB + Total Inflow (Dr) - Total Outflow (Cr)</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- SECTION 3: STOCK & INVENTORY VALUATION SUITE -->
+  <!-- ========================================================================= -->
+  <div class="section-header" id="sec-stock">
+    <div class="section-title">
+      <span>📦 Stock &amp; Inventory Valuation Suite (Physical Inventory Metrics)</span>
+    </div>
+    <span class="section-badge">Opening Stock, Opening Stock Qty, Closing Stock Value, Closing Stock Qty</span>
+  </div>
+
+  <div class="cards-grid">
+
+    <!-- 11. Stock Valuation Suite -->
+    <div class="keyword-card" data-category="cat-stock" data-name="opening stock opening stock qty closing stock value closing stock qty inventory">
+      <div class="keyword-card-header">
+        <div class="kw-title-group">
+          <div class="kw-icon" style="background: #fffbeb; color: var(--stock-accent);">📦</div>
+          <div>
+            <div class="kw-title">11. Stock Metrics: Opening Stock, Opening Qty, Closing Value &amp; Closing Qty</div>
+            <div style="font-size: 13px; color: var(--text-muted);">Physical Fuel Inventory, Tank Capacities, Dip Readings &amp; Lubricant Stocks</div>
+          </div>
+        </div>
+        <span class="kw-category-tag" style="background: #fffbeb; color: #92400e; border: 1px solid #fde68a;">Inventory Asset</span>
+      </div>
+
+      <div class="card-details-grid">
+
+        <!-- Opening Stock -->
+        <div class="detail-block">
+          <div class="detail-block-title">📦 Opening Stock (Opening Stock Value)</div>
+          <div class="tag-list-item">XML Source: <span class="code-tag">DGPSTOCKAPICollection</span> or fallback <span class="code-tag">DGPDirectStock</span></div>
+          <div class="tag-list-item">Tally Tags: <span class="code-tag">OPENINGVALUE</span>, <span class="code-tag">OPVALUE</span></div>
+          <div class="tag-list-item">Fallback 1: <span class="code-tag">opVal = opQty * opRate</span></div>
+          <div class="tag-list-item">Fallback 2: Opening balance ledgers with <span class="code-tag">stock</span> in Sub-Head/Ledger</div>
+          <div class="math-box">Opening Stock Value = &Sigma; cs.opVal || (opQty * opRate)</div>
+        </div>
+
+        <!-- Opening Stock Qty -->
+        <div class="detail-block">
+          <div class="detail-block-title">⚖️ Opening Stock Qty</div>
+          <div class="tag-list-item">Tally Tags: <span class="code-tag">OPENINGBALANCE</span>, <span class="code-tag">OPQTY</span>, <span class="code-tag">OPENINGQTY</span></div>
+          <div class="tag-list-item">Parsing Rule: <span class="code-tag">parseStockQty()</span> extracts signed numeric value</div>
+          <div class="tag-list-item">Unit of Measure: Extracted from <span class="code-tag">BASEUNITS</span>, <span class="code-tag">UOM</span>, <span class="code-tag">STOCKUNIT</span> (e.g. Ltrs, Kgs, Nos)</div>
+          <div class="math-box">Opening Stock Qty = &Sigma; cs.opQty [Formatted via fmtQty()]</div>
+        </div>
+
+        <!-- Closing Stock Value -->
+        <div class="detail-block">
+          <div class="detail-block-title">💰 Closing Stock Value</div>
+          <div class="tag-list-item">Tally Tags: <span class="code-tag">CLOSINGVALUE</span>, <span class="code-tag">AMOUNT</span>, <span class="code-tag">VALUE</span>, <span class="code-tag">CLOSINGSTOCK</span>, <span class="code-tag">BALANCE</span></div>
+          <div class="tag-list-item">Sign Handling: Tally exports normal debit stock as negative; <span class="code-tag">parseStockValue()</span> normalizes to positive (+) for UI</div>
+          <div class="tag-list-item">Fallback: Computed dynamically as <span class="code-tag">qty * rate</span> if value is zero</div>
+          <div class="math-box">Closing Stock Value = &Sigma; cs.val || (qty * rate)</div>
+        </div>
+
+        <!-- Closing Stock Qty -->
+        <div class="detail-block">
+          <div class="detail-block-title">📊 Closing Stock Qty</div>
+          <div class="tag-list-item">Tally Tags: <span class="code-tag">CLOSINGBALANCE</span>, <span class="code-tag">CLOSINGQTY</span>, <span class="code-tag">STOCKQTY</span>, <span class="code-tag">QTY</span>, <span class="code-tag">ACTUALQTY</span></div>
+          <div class="tag-list-item">Item Name Matchers: <span class="code-tag">Diesel</span>, <span class="code-tag">Petrol</span>, <span class="code-tag">HSD</span>, <span class="code-tag">MS</span>, <span class="code-tag">Speed</span>, <span class="code-tag">Lubricant</span>, <span class="code-tag">Oil</span></div>
+          <div class="tag-list-item">Stock Groups: <span class="code-tag">Stock-in-Hand</span>, <span class="code-tag">Inventory</span>, <span class="code-tag">ATP CPC</span>, <span class="code-tag">Products</span></div>
+          <div class="math-box">Closing Stock Qty = &Sigma; cs.qty [Formatted via fmtQty()]</div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- SECTION 4: MASTER LOOKUP REFERENCE TABLE -->
+  <!-- ========================================================================= -->
+  <div class="section-header">
+    <div class="section-title">
+      <span>📑 Master Fetching Keywords &amp; Sub-Main Heads Lookup Matrix</span>
+    </div>
+    <span class="section-badge">Complete Architectural Cross-Reference</span>
+  </div>
+
+  <div class="table-wrapper">
+    <table id="masterKeywordTable">
+      <thead>
+        <tr>
+          <th>Main Keyword / Metric</th>
+          <th>Type / Layer</th>
+          <th>Tally XML Collection &amp; Tags</th>
+          <th>Primary Fetching Keywords (Strings &amp; Patterns)</th>
+          <th>Sub-Main Heads (Sub-Groups)</th>
+          <th>Mathematical Formula &amp; Impact</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Revenue Income</strong></td>
+          <td><span class="chip chip-green">Core KPI</span></td>
+          <td><code>DGPAPICollection</code><br><code>DGPOPBAPICollection</code><br>Tags: <code>AMOUNT</code>, <code>ISDEEMEDPOSITIVE</code></td>
+          <td><code>revenue income</code>, <code>direct income</code>, <code>indirect income</code>, <code>sales account</code>, <code>sales accounts</code>, <code>revenue receipt</code>, <code>sales</code>, <code>income</code></td>
+          <td>Sales Accounts, Direct Incomes, Indirect Incomes, Revenue Receipts</td>
+          <td><code>Cr - Dr</code><br>Increases Gross &amp; Net Operating Profit</td>
+        </tr>
+        <tr>
+          <td><strong>Revenue Expenditure</strong></td>
+          <td><span class="chip chip-red">Core KPI</span></td>
+          <td><code>DGPAPICollection</code><br>Tags: <code>AMOUNT</code>, <code>ISDEEMEDPOSITIVE</code></td>
+          <td><code>revenue expenditure</code>, <code>direct expense</code>, <code>indirect expense</code>, <code>purchase account</code>, <code>purchases</code>, <code>operating expenses</code>, <code>round off</code></td>
+          <td>Purchase Accounts, Direct Expenses, Indirect Expenses, Operating Expenses</td>
+          <td><code>Dr - Cr</code><br>Deducted from Revenue Income in Net Profit</td>
+        </tr>
+        <tr>
+          <td><strong>Dist Expenditure</strong></td>
+          <td><span class="chip chip-orange">Core KPI</span></td>
+          <td><code>DGPAPICollection</code><br>Tags: <code>MAINHEAD</code>, <code>DGPMAINHEAD</code></td>
+          <td><code>district expenditure</code>, <code>dist expenditure</code>, <code>district expense</code>, <code>dist expense</code>, <code>district share</code>, <code>district office</code>, <code>\bdist\b</code></td>
+          <td>District Police Office Expenses, District Share, District Admin Charges</td>
+          <td><code>(Dr != 0 ? Dr - Cr : Cr - Dr)</code><br>Deducted in Net Profit (After Dist Exp)</td>
+        </tr>
+        <tr>
+          <td><strong>Capital Exp (Fixed Assets)</strong></td>
+          <td><span class="chip chip-purple">Core KPI</span></td>
+          <td><code>DGPOPBAPICollection</code><br><code>DGPAPICollection</code><br>Tags: <code>AMOUNT</code>, <code>OB</code></td>
+          <td><code>capital expenditure</code>, <code>capital exp</code>, <code>fixed asset</code>, <code>fixed assets</code>, <code>investment</code>, <code>investments</code></td>
+          <td>Fixed Assets, Plant &amp; Machinery, Land &amp; Buildings, Vehicles</td>
+          <td><code>Dr - Cr</code><br>Added to Capital Base in Net Worth</td>
+        </tr>
+        <tr>
+          <td><strong>Current Assets</strong></td>
+          <td><span class="chip chip-blue">Core KPI</span></td>
+          <td><code>DGPOPBAPICollection</code><br><code>DGPAPICollection</code></td>
+          <td><code>current assets</code>, <code>current asset</code>, <code>cash</code>, <code>bank</code>, <code>sundry debtors</code>, <code>loans &amp; advances</code>, <code>deposits</code>, <code>stock</code></td>
+          <td>Bank Accounts, Cash-in-Hand, Sundry Debtors, Deposits (Asset)</td>
+          <td><code>Dr - Cr + Closing Stock</code><br>Determines Working Capital &amp; Net Worth</td>
+        </tr>
+        <tr>
+          <td><strong>Other Liabilities</strong></td>
+          <td><span class="chip chip-amber">Core KPI</span></td>
+          <td><code>DGPOPBAPICollection</code><br><code>DGPAPICollection</code></td>
+          <td><code>current liabilities</code>, <code>current liability</code>, <code>sundry creditors</code>, <code>duties &amp; taxes</code>, <code>provisions</code>, <code>loans</code></td>
+          <td>Sundry Creditors, Duties &amp; Taxes, Provisions, Short Term Borrowings</td>
+          <td><code>Cr - Dr</code><br>Deducted from Current Assets in Working Capital</td>
+        </tr>
+        <tr>
+          <td><strong>Capital Funds</strong></td>
+          <td><span class="chip chip-purple">Core KPI</span></td>
+          <td><code>DGPOPBAPICollection</code><br><code>DGPAPICollection</code></td>
+          <td><code>capital fund</code>, <code>capital account</code>, <code>capital reserve</code>, <code>reserves &amp; surplus</code>, <code>corpus fund</code>, <code>welfare fund</code></td>
+          <td>Capital Account, Reserves &amp; Surplus, Corpus Fund, Welfare Reserves</td>
+          <td><code>Cr - Dr</code><br>Permanent Capital &amp; Equity Foundation</td>
+        </tr>
+        <tr>
+          <td><strong>Cash in Hand</strong></td>
+          <td><span class="chip chip-green">Liquid Bal</span></td>
+          <td><code>DGPOPBAPICollection</code><br><code>DGPAPICollection</code></td>
+          <td>Subhead: <code>cash in hand</code>, <code>cash-in-hand</code>, <code>cash</code><br>Ledgers: <code>Cash</code>, <code>Petty Cash</code>, <code>Cash - *</code></td>
+          <td>Cash-in-Hand, Station Till Cash, Gnt Cash in Hand</td>
+          <td><code>Opening OB + Total Inflow - Outflow</code></td>
+        </tr>
+        <tr>
+          <td><strong>Opening Balance (Cash)</strong></td>
+          <td><span class="chip chip-green">Balance Metric</span></td>
+          <td><code>DGPOPBAPICollection</code><br>Tags: <code>OPENINGBALANCE</code>, <code>AMOUNT</code></td>
+          <td>Subheads containing <code>cash in hand</code>; Ledger containing <code>cash</code></td>
+          <td>Cash-in-Hand, Cash Accounts</td>
+          <td><code>&Sigma; (ob.obDr - ob.obCr)</code></td>
+        </tr>
+        <tr>
+          <td><strong>Total Inflow (Debit) (Cash)</strong></td>
+          <td><span class="chip chip-green">Flow Metric</span></td>
+          <td><code>DGPAPICollection</code><br>Tags: <code>AMOUNT</code>, <code>ISDEEMEDPOSITIVE == "Yes"</code></td>
+          <td>Voucher transactions for Cash ledgers where <code>dr > 0</code></td>
+          <td>Cash-in-Hand</td>
+          <td><code>&Sigma; r.dr</code> (Daily physical currency inflows)</td>
+        </tr>
+        <tr>
+          <td><strong>Bank Balance</strong></td>
+          <td><span class="chip chip-blue">Liquid Bal</span></td>
+          <td><code>DGPOPBAPICollection</code><br><code>DGPAPICollection</code></td>
+          <td>Subhead: <code>bank accounts</code>, <code>bank account</code><br>Ledgers: <code>sbi</code>, <code>hdfc</code>, <code>icici</code>, <code>axis</code>, <code>canara</code>, <code>pnb</code>, <code>bob</code>, <code> a/c</code></td>
+          <td>Bank Accounts, Institutional Accounts</td>
+          <td><code>Opening OB + Total Inflow - Outflow</code></td>
+        </tr>
+        <tr>
+          <td><strong>Opening Balance (Bank)</strong></td>
+          <td><span class="chip chip-blue">Balance Metric</span></td>
+          <td><code>DGPOPBAPICollection</code><br>Tags: <code>OPENINGBALANCE</code></td>
+          <td>Bank ledgers matched via <code>meta.bankLedgers</code></td>
+          <td>Bank Accounts</td>
+          <td><code>&Sigma; (ob.obDr - ob.obCr)</code></td>
+        </tr>
+        <tr>
+          <td><strong>Total Inflow (Debit) (Bank)</strong></td>
+          <td><span class="chip chip-blue">Flow Metric</span></td>
+          <td><code>DGPAPICollection</code><br>Tags: <code>AMOUNT</code>, <code>ISDEEMEDPOSITIVE == "Yes"</code></td>
+          <td>Voucher transactions for Bank ledgers where <code>dr > 0</code></td>
+          <td>Bank Accounts</td>
+          <td><code>&Sigma; r.dr</code> (Electronic receipts &amp; deposits)</td>
+        </tr>
+        <tr>
+          <td><strong>Total OD Balance</strong></td>
+          <td><span class="chip chip-purple">Credit Metric</span></td>
+          <td>Frontend State &amp; LocalStorage<br>Key: <code>dgp_manual_od_balances</code></td>
+          <td>Unit-specific manual approved limit or sanctioned OD quota</td>
+          <td>Bank OD A/c, Bank OCC A/c</td>
+          <td><code>&Sigma; manualODBalances[unit]</code></td>
+        </tr>
+        <tr>
+          <td><strong>Total Availed Balance</strong></td>
+          <td><span class="chip chip-purple">Credit Metric</span></td>
+          <td><code>DGPOPBAPICollection</code><br><code>DGPAPICollection</code></td>
+          <td>Subheads: <code>bank od a/c</code>, <code>bank occ a/c</code>, <code>overdraft</code>, <code>cash credit</code></td>
+          <td>Bank OD A/c, Bank OCC A/c</td>
+          <td><code>totalAvailedBal = Closing Bank OD Balance</code></td>
+        </tr>
+        <tr>
+          <td><strong>Opening Balance (Bank OD)</strong></td>
+          <td><span class="chip chip-purple">Balance Metric</span></td>
+          <td><code>DGPOPBAPICollection</code><br>Tags: <code>OPENINGBALANCE</code></td>
+          <td>OD accounts matched via <code>isBankODRecord()</code></td>
+          <td>Bank OD A/c, Bank OCC A/c</td>
+          <td><code>&Sigma; (ob.obDr - ob.obCr)</code></td>
+        </tr>
+        <tr>
+          <td><strong>Total Inflow (Debit) (Bank OD)</strong></td>
+          <td><span class="chip chip-purple">Flow Metric</span></td>
+          <td><code>DGPAPICollection</code><br>Tags: <code>AMOUNT</code>, <code>ISDEEMEDPOSITIVE == "Yes"</code></td>
+          <td>OD transactions where <code>dr > 0</code></td>
+          <td>Bank OD A/c, Bank OCC A/c</td>
+          <td><code>&Sigma; r.dr</code> (Funds deposited to repay OD)</td>
+        </tr>
+        <tr>
+          <td><strong>Opening Stock</strong></td>
+          <td><span class="chip chip-amber">Inventory</span></td>
+          <td><code>DGPSTOCKAPICollection</code><br><code>DGPDirectStock</code><br>Tags: <code>OPENINGVALUE</code>, <code>OPVALUE</code></td>
+          <td>Stock items with opening value or <code>opQty * opRate</code></td>
+          <td>Stock-in-Hand, Inventory, Fuels, Lubes</td>
+          <td><code>&Sigma; cs.opVal || (opQty * opRate)</code></td>
+        </tr>
+        <tr>
+          <td><strong>Opening Stock Qty</strong></td>
+          <td><span class="chip chip-amber">Inventory</span></td>
+          <td><code>DGPSTOCKAPICollection</code><br>Tags: <code>OPENINGBALANCE</code>, <code>OPQTY</code></td>
+          <td>Numeric quantity extracted via <code>parseStockQty()</code></td>
+          <td>Stock-in-Hand, Fuel Items</td>
+          <td><code>&Sigma; cs.opQty</code> (Liters / Units)</td>
+        </tr>
+        <tr>
+          <td><strong>Closing Stock Value</strong></td>
+          <td><span class="chip chip-amber">Inventory</span></td>
+          <td><code>DGPSTOCKAPICollection</code><br>Tags: <code>CLOSINGVALUE</code>, <code>AMOUNT</code>, <code>VALUE</code></td>
+          <td>Closing inventory value normalized via <code>parseStockValue()</code></td>
+          <td>Stock-in-Hand, Inventory, Fuels, Lubes</td>
+          <td><code>&Sigma; cs.val || (qty * rate)</code></td>
+        </tr>
+        <tr>
+          <td><strong>Closing Stock Qty</strong></td>
+          <td><span class="chip chip-amber">Inventory</span></td>
+          <td><code>DGPSTOCKAPICollection</code><br>Tags: <code>CLOSINGBALANCE</code>, <code>CLOSINGQTY</code></td>
+          <td>Closing inventory count extracted via <code>parseStockQty()</code></td>
+          <td>Stock-in-Hand, Fuel Items</td>
+          <td><code>&Sigma; cs.qty</code> (Liters / Units)</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- FOOTER -->
+  <footer>
+    <p><strong>DGP Financial Dashboard — Tally Prime Data Integration Specification</strong></p>
+    <p style="margin-top: 4px;">Engineered for Director General of Police, Andhra Pradesh &bull; Non-Code Technical Specification Reference</p>
+  </footer>
+
+</div>
+
+<!-- INTERACTIVE FILTER SCRIPT -->
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const searchInput = document.getElementById('liveSearchInput');
+    const filterButtons = document.querySelectorAll('.filter-btn');
+    const cards = document.querySelectorAll('.keyword-card');
+    const tableRows = document.querySelectorAll('#masterKeywordTable tbody tr');
+
+    let currentFilter = 'all';
+    let searchQuery = '';
+
+    function filterElements() {
+      const q = searchQuery.toLowerCase().trim();
+
+      // Filter Cards
+      cards.forEach(card => {
+        const category = card.getAttribute('data-category');
+        const text = card.textContent.toLowerCase();
+        const matchesCategory = (currentFilter === 'all' || category === currentFilter);
+        const matchesSearch = (!q || text.includes(q));
+
+        if (matchesCategory && matchesSearch) {
+          card.style.display = 'block';
+        } else {
+          card.style.display = 'none';
+        }
+      });
+
+      // Filter Table Rows
+      tableRows.forEach(row => {
+        const text = row.textContent.toLowerCase();
+        const matchesSearch = (!q || text.includes(q));
+
+        if (matchesSearch) {
+          row.style.display = '';
+        } else {
+          row.style.display = 'none';
+        }
+      });
+    }
+
+    searchInput.addEventListener('input', (e) => {
+      searchQuery = e.target.value;
+      filterElements();
+    });
+
+    filterButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        filterButtons.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentFilter = btn.getAttribute('data-filter');
+        filterElements();
+      });
+    });
+  });
+</script>
+
+</body>
+</html>

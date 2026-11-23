@@ -1240,8 +1240,11 @@ function classifyMainHead(mh, sh, lg) {
     const m = (mh || "").toLowerCase().replace(/[\r\n]/g, "").trim();
     const s = (sh || "").toLowerCase().replace(/[\r\n]/g, "").trim();
     const l = (lg || "").toLowerCase().replace(/[\r\n]/g, "").trim();
-    const norm = `${m} ${s} ${l}`.replace(/[\r\n\t._\-\/]/g, " ").replace(/\s+/g, " ");
-    const comb = `${m} ${s} ${l}`;
+
+    // Classification is strictly based on Main Head (m) and Sub Head (s) ONLY.
+    // Ledger name (l) is only consulted as a last-resort fallback if both Main Head and Sub Head are completely missing.
+    const hasHead = !!(m || s);
+    const comb = hasHead ? `${m} ${s}`.trim() : l;
 
     // 1. Check for District Expenditure (depending on Main Head ONLY)
     const mNorm = m.replace(/[\r\n\t._\-\/]/g, " ").replace(/\s+/g, " ");
@@ -1280,16 +1283,15 @@ function classifyMainHead(mh, sh, lg) {
         comb.includes("sales account") || comb.includes("sales accounts") ||
         comb.includes("sale account") || comb.includes("sale accounts") ||
         comb.includes("revenue receipt") || comb.includes("revenue receipts") ||
-        m === "sales" || m === "sale" || s === "sales" || l.includes("sales income")
+        m === "sales" || m === "sale" || s === "sales" || (!hasHead && l.includes("sales income"))
     ) {
         return "Revenue Income";
     }
 
     // 3. Revenue Expenses, Direct Expenses, Indirect Expenses (not District Expenses), Round Off -> Revenue Expenditure
     if (
-        l.includes("round off") || l.includes("round-off") || l.includes("roundoff") || l.includes("rounding off") || l === "round" ||
         s.includes("round off") || s.includes("round-off") || s.includes("roundoff") || s.includes("rounding off") || s === "round" ||
-        comb.includes("round off") || comb.includes("round-off") || comb.includes("roundoff") ||
+        (!hasHead && (l.includes("round off") || l.includes("round-off") || l.includes("roundoff") || l.includes("rounding off") || l === "round")) ||
         m.includes("revenue expenditure") || m.includes("revenue exp") ||
         m.includes("revenue expense") || m.includes("revenue expenses") ||
         m.includes("direct expense") || m.includes("direct expenses") || m.includes("direct exp") ||
@@ -1360,11 +1362,19 @@ function classifyMainHead(mh, sh, lg) {
         return "Current Assets";
     }
 
-    // Fallbacks if m had an explicit value
-    if (m.includes("income") || m.includes("sale")) return "Revenue Income";
-    if (m.includes("expense") || m.includes("purchase") || m.includes("exp")) return "Revenue Expenditure";
-    if (m.includes("liab") || m.includes("creditor") || m.includes("tax")) return "Current Liabilities";
-    if (m.includes("asset") || m.includes("debtor") || m.includes("cash") || m.includes("bank")) return "Current Assets";
+    // Fallbacks if m had an explicit value (or s had an explicit value)
+    if (m.includes("income") || m.includes("sale") || s.includes("income") || s.includes("sale")) return "Revenue Income";
+    if (m.includes("expense") || m.includes("purchase") || m.includes("exp") || s.includes("expense") || s.includes("purchase") || s.includes("exp")) return "Revenue Expenditure";
+    if (m.includes("liab") || m.includes("creditor") || m.includes("tax") || s.includes("liab") || s.includes("creditor") || s.includes("tax")) return "Current Liabilities";
+    if (m.includes("asset") || m.includes("debtor") || m.includes("cash") || m.includes("bank") || s.includes("asset") || s.includes("debtor") || s.includes("cash") || s.includes("bank")) return "Current Assets";
+
+    // Last resort fallback when neither m nor s matches, check ledger name
+    if (!hasHead) {
+        if (l.includes("income") || l.includes("sale")) return "Revenue Income";
+        if (l.includes("expense") || l.includes("purchase") || l.includes("exp") || l.includes("charges") || l.includes("fee")) return "Revenue Expenditure";
+        if (l.includes("liab") || l.includes("creditor") || l.includes("tax")) return "Current Liabilities";
+        if (l.includes("asset") || l.includes("debtor") || l.includes("cash") || l.includes("bank")) return "Current Assets";
+    }
 
     return "Current Assets";
 }

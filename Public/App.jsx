@@ -298,7 +298,8 @@ function TallyDashboard() {
         const mh = (item.mh || '').toLowerCase().trim();
         const sh = (item.sh || '').toLowerCase().trim();
         const lg = (item.lg || '').toLowerCase().trim();
-        const comb = `${c} ${mh} ${sh} ${lg}`;
+        // Classify based on Main Head (mh) and Sub Head (sh) only; lg is fallback if both heads are absent
+        const comb = (mh || sh) ? `${c} ${mh} ${sh}`.trim() : `${c} ${lg}`.trim();
         const target = (targetCat || '').toLowerCase().trim();
 
         // 1. Direct match on item.cat
