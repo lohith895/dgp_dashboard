@@ -181,63 +181,39 @@ export function isBankRecord(r, bankLedgers = [], bankODLedgers = []) {
   if (!r || isExpenseOrLiability(r)) return false;
   if (isBankODRecord(r, bankODLedgers)) return false; // Handled separately under Bank OD
   const sh = (r.sh || r.lGroup || '').trim().toLowerCase();
-  const lg = (r.lg || r.lName || '').trim();
-  const lgLower = lg.toLowerCase();
   const mh = (r.mh || r.mainGroup || '').trim().toLowerCase();
   const cat = (r.cat || '').toLowerCase().trim();
 
-  // Explicitly reject if it is an income/expense/charge/interest/received/fee ledger
+  // Explicitly reject if it is an income/expense category
   if (
     cat === 'revenue income' ||
     cat === 'revenue expenditure' ||
     cat.includes('income') ||
-    cat.includes('expense') ||
-    lgLower.includes('interest') ||
-    lgLower.includes('received') ||
-    lgLower.includes('charge') ||
-    lgLower.includes('charges') ||
-    lgLower.includes('commission') ||
-    lgLower.includes('fee') ||
-    lgLower.includes('tax') ||
-    lgLower.includes('tds') ||
-    lgLower.includes('gst')
+    cat.includes('expense')
   ) {
     return false;
-  }
-
-  // Server-confirmed bank ledgers (from meta.bankLedgers built in server.js)
-  if (Array.isArray(bankLedgers) && bankLedgers.length > 0 && bankLedgers.includes(lg)) {
-    return true;
   }
 
   // Exclude if it also matches as a cash record
   if (isCashRecord(r)) return false;
 
-  return (
+  // STRICT RULE: Bank Balance is identified based ONLY on Main Head (mh) or Sub Head (sh) containing "bank"
+  const hasBankInHead = (
     sh === 'bank accounts' ||
     sh === 'bank account' ||
     sh.includes('bank account') ||
     sh.includes('bank accounts') ||
-    sh === 'bank' ||
+    sh.includes('bank') ||
+    sh.includes('bnak') ||
     mh === 'bank accounts' ||
     mh === 'bank account' ||
-    (cat === 'current assets' && (
-      lgLower.includes('bank') ||
-      lgLower.includes('bnak') ||
-      lgLower.startsWith('sbi ') ||
-      lgLower.startsWith('hdfc ') ||
-      lgLower.startsWith('icici ') ||
-      lgLower.startsWith('axis ') ||
-      lgLower.startsWith('canara ') ||
-      lgLower.startsWith('pnb ') ||
-      lgLower.startsWith('bob ') ||
-      lgLower.startsWith('kotak ') ||
-      lgLower.startsWith('union bank') ||
-      lgLower.includes(' a/c') ||
-      lgLower.includes(' ac ') ||
-      lgLower.endsWith(' a/c')
-    ))
+    mh.includes('bank account') ||
+    mh.includes('bank accounts') ||
+    mh.includes('bank') ||
+    mh.includes('bnak')
   );
+
+  return hasBankInHead;
 }
 
 export function isStockRecord(r) {

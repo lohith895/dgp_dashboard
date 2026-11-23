@@ -4186,12 +4186,7 @@ export default function DrilldownModal({
 
       // 5B. Bank Reconciliation Suite (12-Month Overview & Smart 4-Pass Matching Engine)
       if (auditSubView === 'bank') {
-        const bankLedgersList = ["Axis Bank", "Axis Bank(Rental Account)-5460", "SBI A/C 1230", ...(bankLedgers || [])];
-        const bankTxns = data.filter((r) => {
-          const isExp = r.cat === 'Revenue Expenditure' || r.cat === 'District Expenditure' || (r.lg || '').toLowerCase().includes('charge') || (r.lg || '').toLowerCase().includes('fee') || (r.lg || '').toLowerCase().includes('expense');
-          if (isExp) return false;
-          return bankLedgersList.includes(r.lg) || (r.sh && r.sh.toLowerCase().includes('bank')) || (r.mh && r.mh.toLowerCase() === 'bank accounts');
-        });
+        const bankTxns = data.filter((r) => isBankRecord(r, bankLedgers, bankODLedgers));
         const bankAccts = [...new Set(bankTxns.map((r) => r.lg))].filter(Boolean).sort();
 
         const activeAcct = auditBankSelect || (bankAccts.length > 0 ? bankAccts[0] : '');

@@ -699,28 +699,9 @@ async function fetchFromTally(triggerSource = "periodic") {
                     }
 
                     const isExpenseOrLiab = cat === "Revenue Expenditure" || cat === "District Expenditure" || cat === "Revenue Income" || cat === "Indirect Incomes" || cat === "Direct Incomes" || cat === "Indirect Expenses" || cat === "Operational Expenses" || cat === "Current Liabilities" || cat === "Capital Funds" || lgLower.includes("charge") || lgLower.includes("fee") || lgLower.includes("expense") || lgLower.includes("interest") || lgLower.includes("received") || lgLower.includes("bill") || lgLower.includes("fund") || lgLower.includes("commission") || lgLower.includes("tax") || lgLower.includes("tds") || lgLower.includes("gst");
-                    if (!isExpenseOrLiab && !isOD && (
-                        shLower === "bank accounts" ||
-                        shLower === "bank account" ||
-                        shLower.includes("bank account") ||
-                        shLower.includes("bank accounts") ||
-                        shLower.includes("bank") ||
-                        shLower.includes("bnak") ||
-                        lgLower.includes("bank") ||
-                        lgLower.includes("bnak") ||
-                        lgLower.startsWith("sbi ") ||
-                        lgLower.startsWith("hdfc ") ||
-                        lgLower.startsWith("icici ") ||
-                        lgLower.startsWith("axis ") ||
-                        lgLower.startsWith("canara ") ||
-                        lgLower.startsWith("pnb ") ||
-                        lgLower.startsWith("bob ") ||
-                        lgLower.startsWith("kotak ") ||
-                        lgLower.startsWith("union bank") ||
-                        lgLower.includes(" a/c") ||
-                        lgLower.includes(" ac ") ||
-                        lgLower.endsWith(" a/c")
-                    )) {
+                    // STRICT RULE: Bank Balance ledgers are identified based ONLY on Main Head or Sub Head containing "bank"
+                    const hasBankInHead = shLower.includes("bank") || shLower.includes("bnak") || mhLower.includes("bank") || mhLower.includes("bnak");
+                    if (!isExpenseOrLiab && !isOD && hasBankInHead) {
                         bankLedgers.add(lName);
                     }
                     if (!isExpenseOrLiab && (shLower === "cash in hand" || shLower === "cash-in-hand" || shLower === "cash" || shLower.includes("cash in hand") || shLower.includes("cash-in-hand"))) {
@@ -964,28 +945,9 @@ async function fetchFromTally(triggerSource = "periodic") {
                     }
 
                     const isExpenseOrLiab = cat === "Revenue Expenditure" || cat === "District Expenditure" || cat === "Revenue Income" || cat === "Indirect Incomes" || cat === "Direct Incomes" || cat === "Indirect Expenses" || cat === "Operational Expenses" || cat === "Current Liabilities" || cat === "Capital Funds" || lgLower.includes("charge") || lgLower.includes("fee") || lgLower.includes("expense") || lgLower.includes("interest") || lgLower.includes("received") || lgLower.includes("bill") || lgLower.includes("fund") || lgLower.includes("commission") || lgLower.includes("tax") || lgLower.includes("tds") || lgLower.includes("gst");
-                    if (!isExpenseOrLiab && !isOD && (
-                        shLower === "bank accounts" ||
-                        shLower === "bank account" ||
-                        shLower.includes("bank account") ||
-                        shLower.includes("bank accounts") ||
-                        shLower.includes("bank") ||
-                        shLower.includes("bnak") ||
-                        lgLower.includes("bank") ||
-                        lgLower.includes("bnak") ||
-                        lgLower.startsWith("sbi ") ||
-                        lgLower.startsWith("hdfc ") ||
-                        lgLower.startsWith("icici ") ||
-                        lgLower.startsWith("axis ") ||
-                        lgLower.startsWith("canara ") ||
-                        lgLower.startsWith("pnb ") ||
-                        lgLower.startsWith("bob ") ||
-                        lgLower.startsWith("kotak ") ||
-                        lgLower.startsWith("union bank") ||
-                        lgLower.includes(" a/c") ||
-                        lgLower.includes(" ac ") ||
-                        lgLower.endsWith(" a/c")
-                    )) {
+                    // STRICT RULE: Bank Balance ledgers are identified based ONLY on Main Head or Sub Head containing "bank"
+                    const hasBankInHead = shLower.includes("bank") || shLower.includes("bnak") || mhLower.includes("bank") || mhLower.includes("bnak");
+                    if (!isExpenseOrLiab && !isOD && hasBankInHead) {
                         bankLedgers.add(ledgerName);
                     }
                     if (!isExpenseOrLiab && (shLower === "cash in hand" || shLower === "cash-in-hand" || shLower === "cash" || shLower.includes("cash in hand") || shLower.includes("cash-in-hand"))) {
