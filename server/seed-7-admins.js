@@ -23,38 +23,38 @@ const ADMIN_ACCOUNTS = [
     },
     // 3 IGP Members
     {
-        name: "IGP - Inspector General of Police (Zone 1)",
+        name: "IGP - Inspector General of Police",
         email: "ig1@gmail.com",
         phone: "9876543211",
         designation: "IGP"
     },
     {
-        name: "IGP - Inspector General of Police (Zone 2)",
+        name: "IGP - Inspector General of Police",
         email: "ig2@gmail.com",
         phone: "9876543212",
         designation: "IGP"
     },
     {
-        name: "IGP - Inspector General of Police (Zone 3)",
+        name: "IGP - Inspector General of Police",
         email: "ig3@gmail.com",
         phone: "9876543213",
         designation: "IGP"
     },
     // 3 DIGP Members
     {
-        name: "DIGP - Deputy Inspector General of Police (Range 1)",
+        name: "DIGP - Deputy Inspector General of Police",
         email: "dig1@gmail.com",
         phone: "9876543214",
         designation: "DIGP"
     },
     {
-        name: "DIGP - Deputy Inspector General of Police (Range 2)",
+        name: "DIGP - Deputy Inspector General of Police",
         email: "dig2@gmail.com",
         phone: "9876543215",
         designation: "DIGP"
     },
     {
-        name: "DIGP - Deputy Inspector General of Police (Range 3)",
+        name: "DIGP - Deputy Inspector General of Police",
         email: "dig3@gmail.com",
         phone: "9876543216",
         designation: "DIGP"

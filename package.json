@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "vite",
-    "build": "vite build"
+    "build": "vite build",
+    "update-admin-names": "node server/update-admin-names.js"
   },
   "dependencies": {
     "argon2": "^0.45.1",
