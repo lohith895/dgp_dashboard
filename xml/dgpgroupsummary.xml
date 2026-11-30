@@ -1,0 +1,23 @@
+﻿<ENVELOPE>
+    <HEADER>
+        <VERSION>1</VERSION>
+        <TALLYREQUEST>Export</TALLYREQUEST>
+        <TYPE>Collection</TYPE>
+        <ID>DGPGroupSummaryCollection</ID>
+    </HEADER>
+    <BODY>
+        <DESC>
+            <STATICVARIABLES>
+                <SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT>
+            </STATICVARIABLES>
+            <TDL>
+                <TDLMESSAGE>
+                    <COLLECTION NAME="DGPGroupSummaryCollection" ISMODIFY="No">
+                        <TYPE>Ledger</TYPE>
+                        <FETCH>NAME, PARENT, CLOSINGBALANCE, OPENINGBALANCE, ISDEEMEDPOSITIVE, MAILINGNAME</FETCH>
+                    </COLLECTION>
+                </TDLMESSAGE>
+            </TDL>
+        </DESC>
+    </BODY>
+</ENVELOPE>

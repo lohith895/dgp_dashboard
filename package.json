@@ -1,0 +1,31 @@
+{
+  "name": "dgp-dashboard-tally",
+  "version": "1.0.0",
+  "description": "DGP Financial Dashboard — Node.js + Tally Prime API",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "vite",
+    "build": "vite build",
+    "update-admin-names": "node server/update-admin-names.js"
+  },
+  "dependencies": {
+    "argon2": "^0.45.1",
+    "chart.js": "^4.4.2",
+    "express": "^4.19.2",
+    "fast-xml-parser": "^4.5.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.9.4",
+    "nodemailer": "^9.1.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.62.1",
+    "@types/node": "^26.4.1",
+    "@vitejs/plugin-react": "^4.3.1",
+    "dotenv": "^17.4.2",
+    "vite": "^5.2.11"
+  }
+}

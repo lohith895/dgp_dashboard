@@ -1,0 +1,902 @@
+================================================================================
+DGP FINANCIAL DASHBOARD — COMPLETE PROJECT ANALYSIS & TECHNICAL SPECIFICATION
+(Executive & Technical Edition — Non-Code / System Architecture Reference)
+================================================================================
+Document Type    : Complete Project Analysis, Feature Catalog, Tech Stack & Architecture
+Target Project   : DGP Financial Dashboard (Andhra Pradesh Police Department)
+Date Generated   : 2026-09-29
+Author           : Antigravity AI Engineering Team
+Primary Audience : Technical Leads, System Architects, Police Leadership, Auditors
+Note             : File names and source code snippets have been completely excluded.
+                   The utilized Technology Stack is prominently highlighted below.
+================================================================================
+
+TABLE OF CONTENTS:
+--------------------------------------------------------------------------------
+1. EXECUTIVE SUMMARY & SYSTEM OVERVIEW
+2. HIGHLIGHTED TECHNOLOGY STACK (COMPLETE TECHNICAL SPECIFICATION)
+   2.1. Frontend Architecture & UI Frameworks
+   2.2. Backend Frameworks & Core Runtime
+   2.3. Database, In-Memory Storage & Data Architecture
+   2.4. Accounting Integration Protocols & Tally TDL Engine
+   2.5. Security, Cryptography & Identity Management
+   2.6. Testing, Automation & Quality Assurance Suite
+   2.7. Server Infrastructure, Operating Systems & Hosting Stack
+   2.8. Comprehensive Technology & Library Reference Summary
+3. COMPLETE FEATURE CATALOG & FUNCTIONAL CAPABILITIES
+   3.1.  Dynamic Financial KPI Statements & Real-Time Calculations
+   3.2.  Real-Time Tally Prime Synchronization & Automated Polling
+   3.3.  Fault-Tolerant RAM Caching & Offline Resilience
+   3.4.  Cash & Bank Balances Management
+   3.5.  Stock & Inventory Valuation Suite
+   3.6.  Visual Analytics & Interactive Data Visualizations
+   3.7.  Unit Benchmarking & Comparative Financial Analytics
+   3.8.  Detailed Ledger Transaction Explorer & Data Grid
+   3.9.  Multi-Tier Drilldown Navigation & Audit Reporting
+   3.10. Administrative Unit-Wise Reports (Profit, Net Worth, Working Capital)
+   3.11. Forensic Financial Audit & Verification Suite (7 Specialized Modules)
+   3.12. Asset Level Master Management Module (Identification, Legal, Land, Boundaries)
+   3.13. Fuel Stations Management & Geographic Mapping Module
+   3.14. Role-Based Access Control (RBAC) & 7-Admin Quota Architecture
+   3.15. Unit Data Isolation & Multi-Tenant Security
+   3.16. Session Lifecycle Security & Inactivity Auto-Logout
+   3.17. Secure Cryptographic Password Recovery
+   3.18. Multi-Tier Audit Logging & System Observability
+4. SERVER ARCHITECTURE, OPERATING SYSTEMS & DEPLOYMENT TOPOLOGY
+   4.1. Live Web Hosting Environment: Ubuntu Linux Server (Production)
+   4.2. Accounting Data Environment: Microsoft Windows OS (Tally Prime Desktop)
+   4.3. Hybrid Cloud & On-Premises Interconnection Topology
+   4.4. Production Process Supervision & Reverse Proxy Architecture
+   4.5. Network Security, Ports & Traffic Routing
+   4.6. Offline / Downtime Graceful Degradation Strategy
+5. FUNCTIONAL SUBSYSTEM ARCHITECTURE & LOGICAL DATA FLOW
+6. RUNTIME CONFIGURATION & SYSTEM ENVIRONMENT PARAMETERS
+7. CONCLUSION & SUMMARY
+================================================================================
+
+
+================================================================================
+1. EXECUTIVE SUMMARY & SYSTEM OVERVIEW
+================================================================================
+The DGP Financial Dashboard is an enterprise-grade financial management, forensic
+audit, and asset governance portal engineered specifically for the Andhra Pradesh 
+Police Department (DGP Office).
+
+The system seamlessly bridges traditional offline accounting software (Tally Prime 
+running on on-premises Windows desktop and server hardware) with a modern, 
+always-available web dashboard hosted on an enterprise Ubuntu Linux Server. It empowers 
+the state police leadership (Director General of Police, Inspector Generals, 
+Deputy Inspector Generals) as well as individual District Unit Officers to monitor 
+financial performance, income streams, operational expenditures, cash and bank 
+reserves, inventory, police welfare assets, and retail fuel dispensing stations 
+across all 26 administrative police districts and specialized units in real-time.
+
+Key Operational Pillars:
+- Continuous Two-Way Data Synchronization: Live extraction from Tally Prime 
+  accounting companies via custom XML TDL query collections.
+- Zero-Latency In-Memory Caching: Sub-millisecond dashboard queries served from 
+  high-speed server RAM memory.
+- District-Level Data Segregation: Strict isolation preventing cross-district 
+  unauthorized financial visibility.
+- Integrated Forensic Audit Engine: Multi-module verification including automated 
+  spreadsheet-driven bank reconciliation, purchase scrutiny, and cash inspections.
+- Comprehensive Physical Asset & Fuel Station Registry: Digital cadastral records, 
+  statutory compliance data, and GPS coordinate mapping across 7 retail fuel brands.
+- Hardened Authentication Lifecycle: Military-grade Argon2 password hashing, 
+  signed session tokens, and automated 20-minute inactivity timeouts.
+
+
+================================================================================
+2. HIGHLIGHTED TECHNOLOGY STACK (COMPLETE TECHNICAL SPECIFICATION)
+================================================================================
+The application utilizes a curated, enterprise-grade technology stack chosen 
+for performance, cryptographic security, mathematical reliability, and high 
+availability. The complete breakdown across all architectural layers is detailed below:
+
+--------------------------------------------------------------------------------
+2.1. FRONTEND ARCHITECTURE & UI FRAMEWORKS
+--------------------------------------------------------------------------------
+* React 18 (Version 18.3.1)
+  - Purpose: Core user interface library.
+  - Role: Powers a single-page application with a reactive, component-driven 
+    architecture. Implements modern React Hooks for state management, memoized 
+    financial calculations, and modular context-based session propagation.
+  
+* React-DOM (Version 18.3.1)
+  - Purpose: High-efficiency DOM rendering engine.
+  - Role: Renders React component trees into the browser DOM with optimized 
+    virtual DOM reconciliation and update batching.
+
+* Vite 5 (Version 5.2.11) with React Plugin (Version 4.3.1)
+  - Purpose: Next-generation build tool, bundler, and development server.
+  - Role: Delivers instantaneous Hot Module Replacement during development and 
+    generates optimized, tree-shaken, minified production assets for lightning-fast 
+    client load times.
+
+* Chart.js (Version 4.4.2)
+  - Purpose: Client-side data visualization and dynamic charting engine.
+  - Role: Renders hardware-accelerated, responsive HTML5 Canvas charts including 
+    comparative bar charts, daily cash flow timelines, and revenue/expenditure 
+    doughnut breakdowns with custom Indian Rupee currency tooltips.
+
+* SheetJS / XLSX (Version 0.18.5)
+  - Purpose: Spreadsheet data processing and workbook generation.
+  - Role: Performs in-browser binary parsing of uploaded bank statement Excel 
+    files for automated reconciliation and generates downloadable, audit-ready 
+    Excel spreadsheets from deep financial drilldowns.
+
+* Custom Vanilla CSS3 Design System
+  - Purpose: Enterprise styling and visual presentation.
+  - Role: Provides a bespoke, high-performance design language featuring sleek 
+    glassmorphism effects, flexible CSS Grid and Flexbox layouts, CSS custom 
+    property tokens, fluid micro-animations, and clean print styles without 
+    external styling framework overhead.
+
+* Google Fonts Typography (Plus Jakarta Sans)
+  - Purpose: Typography and visual hierarchy.
+  - Role: Delivers clean, highly legible, modern enterprise typography tailored 
+    for dense numerical and financial data grids.
+
+* Standard Web & Browser APIs
+  - HTML5 Geolocation API: High-accuracy acquisition of latitude and longitude 
+    coordinates directly from client device hardware for police asset mapping.
+  - Web Storage API: Client-side persistent storage of authentication session 
+    tokens and interface preference states.
+  - Fetch API & AbortController: Asynchronous network communication with integrated 
+    request cancellation and non-blocking timeout handling.
+
+--------------------------------------------------------------------------------
+2.2. BACKEND FRAMEWORKS & CORE RUNTIME
+--------------------------------------------------------------------------------
+* Node.js (Version 18.x / 20.x Long Term Support)
+  - Purpose: Server-side JavaScript execution environment.
+  - Role: Provides an event-driven, non-blocking asynchronous runtime capable of 
+    handling simultaneous API requests, scheduled accounting synchronization, 
+    and memory-based caching with minimal CPU footprint.
+
+* Express.js (Version 4.19.2)
+  - Purpose: Enterprise web application and RESTful API framework.
+  - Role: Serves as the primary HTTP API gateway, orchestrating route dispatching, 
+    request body parsing, token authentication filters, and error handling.
+
+* Fast-XML-Parser (Version 4.5.0)
+  - Purpose: High-speed XML ingestion and serialization engine.
+  - Role: Rapidly parses complex, deeply nested XML responses and TDL envelopes 
+    received from Tally Prime, converting raw accounting data into normalized 
+    JavaScript objects while preserving XML attributes and structure.
+
+* Nodemailer (Version 9.1.1)
+  - Purpose: Transactional email delivery service.
+  - Role: Connects to enterprise SMTP mail servers to automatically dispatch 
+    state police-branded, secure one-time password recovery links to registered 
+    officers.
+
+* Dotenv (Version 17.4.2)
+  - Purpose: Environment configuration management.
+  - Role: Isolates environment variables, operational ports, connection strings, 
+    and cryptographic secrets from application logic.
+
+--------------------------------------------------------------------------------
+2.3. DATABASE, IN-MEMORY STORAGE & DATA ARCHITECTURE
+--------------------------------------------------------------------------------
+* MongoDB (NoSQL Document Database Server)
+  - Purpose: Primary persistent storage engine.
+  - Role: Stores flexible, schema-validated JSON-like documents for police 
+    officer credentials, rank designation quotas, district definitions, unit 
+    masters, asset registries, fuel stations, and immutable audit logs.
+
+* Mongoose (Version 9.9.4)
+  - Purpose: Object Data Modeling (ODM) library.
+  - Role: Provides strict schema definition, type casting, model validation, 
+    middleware lifecycle hooks, and relationship population across collections.
+
+* Primary Application Data Models:
+  1. Administrator Identity Model: Handles state-level police leadership accounts 
+     (DG, IG, DIG) and enforces quota restrictions.
+  2. District Unit User Model: Manages credentials, contact info, and unit 
+     assignments for field officers.
+  3. Police Unit Master Model: Manages unit naming, official codes, and Tally 
+     accounting mapping references.
+  4. Police District Master Model: Defines administrative police jurisdictions 
+     across Andhra Pradesh.
+  5. Business Entity Model: Organizes police departmental welfare entities and 
+     head offices.
+  6. Asset Level Master Model: Maintains comprehensive real estate and infrastructure 
+     records, statutory numbers, survey boundaries, and document attachments.
+  7. Fuel Station Master Model: Tracks 7 retail fuel brands, dispensing nozzles, 
+     storage tank capacities, licenses, and GPS coordinates.
+  8. Immutable Audit Log Model: Records security events, administrative logins, 
+     and data access patterns.
+  9. Tally Connection State Model: Tracks synchronization history, response 
+     latencies, and connection health metrics.
+
+* High-Speed In-Memory RAM Caching Layer
+  - Purpose: Zero-latency financial dataset cache.
+  - Role: Maintains normalized, ready-to-query arrays of Daybook voucher lines, 
+    Opening Balances, and Closing Stock in active Node.js heap RAM, enabling 
+    sub-millisecond dashboard rendering even during peak concurrent usage.
+
+--------------------------------------------------------------------------------
+2.4. ACCOUNTING INTEGRATION PROTOCOLS & TALLY TDL ENGINE
+--------------------------------------------------------------------------------
+* Tally Prime HTTP Integration Protocol
+  - Purpose: Direct inter-process accounting synchronization.
+  - Role: Communicates directly with Tally Prime's internal XML server running on 
+    TCP Port 9000 over secure local network or virtual private network channels.
+
+* Custom TDL (Tally Definition Language) XML Collections:
+  1. Daybook Voucher Collection: Walks every accounting transaction line across 
+     companies, cost centres, voucher types, and ledger postings.
+  2. Opening Balance Collection: Extracts ledger-wise debit and credit opening 
+     balances categorized by police unit and accounting group.
+  3. Inventory & Stock Collection: Extracts stock items, unit quantities, rates, 
+     and closing valuation figures.
+  4. Dynamic Direct Stock Extraction Fallback: Executes on-the-fly stock queries 
+     if primary collections are unpopulated.
+
+* Real-Time Synchronization Daemon & Liveness Heartbeat
+  - Background Polling Daemon: Automatically queries Tally Prime every 15 minutes 
+    to refresh the in-memory financial dataset.
+  - Fast Liveness Monitor: Non-blocking 3-second heartbeat ping with a 1.5-second 
+    timeout to detect the instant Tally Prime goes online or offline.
+
+--------------------------------------------------------------------------------
+2.5. SECURITY, CRYPTOGRAPHY & IDENTITY MANAGEMENT
+--------------------------------------------------------------------------------
+* Argon2 Password Hashing (Version 0.45.1)
+  - Purpose: State-of-the-art cryptographic password protection.
+  - Role: Hashes all user and administrator passwords using the PHC-winning 
+    memory-hard Argon2id algorithm, providing mathematically superior resistance 
+    against GPU, FPGA, and ASIC hardware brute-force cracking attacks.
+
+* JSON Web Tokens (JWT) (Version 9.0.3)
+  - Purpose: Stateless authentication and authorization.
+  - Role: Generates cryptographically signed access tokens and refresh tokens 
+    containing user identities, roles, and assigned unit boundaries.
+
+* Cryptographic Randomness Generator
+  - Purpose: Unguessable token generation.
+  - Role: Generates high-entropy 32-byte hexadecimal tokens for secure, time-limited 
+    password reset workflows.
+
+* Role-Based Access Control (RBAC) & Quota Enforcement
+  - Enforces strict dual-tier access: State Administrators (statewide visibility) 
+    versus District Unit Users (single-unit isolation).
+  - Enforces a strict hardware/database quota restricting Administrator accounts 
+    to exactly 7 top police officials (1 DG, 3 IG, 3 DIG).
+
+* Automated Inactivity Session Termination
+  - Tracks user interaction events across the browser window.
+  - Automatically invalidates tokens and logs out users after 20 consecutive 
+    minutes of idle inactivity to secure unattended police terminals.
+
+--------------------------------------------------------------------------------
+2.6. TESTING, AUTOMATION & QUALITY ASSURANCE SUITE
+--------------------------------------------------------------------------------
+* Playwright Test Automation Suite (Version 1.62.1)
+  - Purpose: End-to-end multi-browser functional and regression testing.
+  - Role: Executes automated headless and headed test suites across Chromium, 
+    Firefox, and WebKit rendering engines.
+  - Automated Test Coverage:
+    * Authentication & 7-Admin Quota Enforcement Suite.
+    * Tally Connectivity, XML Parsing & Financial Math Calculation Suite.
+    * Asset Level Master CRUD & GPS Auto-Detection Verification Suite.
+    * Fuel Station Brand Selection, Validation & Storage Suite.
+
+* Node.js Type Definitions (Version 26.4.1)
+  - Purpose: Static typing support.
+  - Role: Provides type definitions and compile-time validation for Node.js 
+    runtime APIs and testing workflows.
+
+--------------------------------------------------------------------------------
+2.7. SERVER INFRASTRUCTURE, OPERATING SYSTEMS & HOSTING STACK
+--------------------------------------------------------------------------------
+* Production Web Hosting Server: Ubuntu Linux Server (LTS 22.04 / 24.04)
+  - Purpose: 24/7 dedicated enterprise web hosting environment.
+  - Role: Hosts the Node.js production runtime, MongoDB database daemon, 
+    static frontend assets, and security layer with 99.99% availability.
+
+* Accounting Source Machine: Microsoft Windows OS (Windows 10/11 / Windows Server)
+  - Purpose: Accounting software execution environment.
+  - Role: Runs Tally Prime software and maintains the primary offline company files.
+
+* Nginx Reverse Proxy Server
+  - Purpose: High-performance web traffic gateway and load balancer.
+  - Role: Manages incoming HTTP (Port 80) and HTTPS (Port 443) traffic, enforces 
+    SSL/TLS encryption, and proxies clean internal traffic to the Node.js service.
+
+* PM2 / systemd Process Supervisor
+  - Purpose: Enterprise daemon process management.
+  - Role: Ensures the backend server remains permanently active with zero-downtime 
+    restarts, automatic crash recovery, and log management.
+
+* Let's Encrypt / Certbot SSL/TLS Engine
+  - Purpose: Transport layer security.
+  - Role: Enforces end-to-end 256-bit encryption for all browser-to-server traffic.
+
+--------------------------------------------------------------------------------
+2.8. COMPREHENSIVE TECHNOLOGY & LIBRARY REFERENCE SUMMARY
+--------------------------------------------------------------------------------
+Layer                   | Technology / Tool        | Version    | Primary Role
+------------------------+--------------------------+------------+---------------------------------------------
+Frontend Framework      | React                    | 18.3.1     | Single-page reactive user interface
+DOM Renderer            | React-DOM                | 18.3.1     | Browser DOM rendering and reconciliation
+Build Tool & Bundler    | Vite                     | 5.2.11     | Fast build system and HMR development server
+Frontend React Plugin   | @vitejs/plugin-react     | 4.3.1      | Fast JSX compilation and React Fast Refresh
+Data Visualization      | Chart.js                 | 4.4.2      | Canvas-rendered financial charts & graphs
+Spreadsheet Engine      | SheetJS / XLSX           | 0.18.5     | Excel parsing and report spreadsheet export
+Styling System          | Vanilla CSS3             | CSS3       | Custom glassmorphic responsive design system
+Typography              | Plus Jakarta Sans        | Web Font   | Professional numerical & data grid typography
+Client APIs             | HTML5 Geolocation        | Standard   | Device-level live GPS coordinate acquisition
+Server Runtime          | Node.js                  | 18.x/20.x  | Non-blocking asynchronous server runtime
+Web Framework           | Express.js               | 4.19.2     | RESTful JSON API server and middleware engine
+Database Server         | MongoDB                  | Latest     | NoSQL document store for masters and audits
+Data Modeling (ODM)     | Mongoose                 | 9.9.4      | Schema enforcement and object modeling
+XML Ingestion Engine    | Fast-XML-Parser          | 4.5.0      | High-performance Tally XML envelope parser
+Password Hashing        | Argon2                   | 0.45.1     | Memory-hard password hashing algorithm
+Session Security        | JSON Web Tokens (JWT)    | 9.0.3      | Cryptographically signed session tokens
+Email Delivery          | Nodemailer               | 9.1.1      | SMTP dispatch of password recovery emails
+Environment Config      | Dotenv                   | 17.4.2     | Secure environment variable management
+E2E Automation Testing  | Playwright Test          | 1.62.1     | Cross-browser automated regression testing
+Type Definitions        | @types/node              | 26.4.1     | TypeScript definitions for server tooling
+Production Web OS       | Ubuntu Linux Server      | 22.04 LTS  | Enterprise live web hosting environment
+Accounting OS           | Microsoft Windows        | 10/11/Svr  | Native host for Tally Prime accounting
+Reverse Proxy / SSL     | Nginx                    | Stable     | HTTPS termination and port 3000 proxying
+Process Supervisor      | PM2 / systemd            | Latest     | Continuous 24/7 background process execution
+Accounting Engine       | Tally Prime              | Latest     | Root financial accounting source
+
+
+================================================================================
+3. COMPLETE FEATURE CATALOG & FUNCTIONAL CAPABILITIES
+================================================================================
+
+3.1. DYNAMIC FINANCIAL KPI STATEMENTS & REAL-TIME CALCULATIONS
+--------------------------------------------------------------------------------
+The dashboard computes dynamic, mathematically rigorous financial statement cards
+formatted in the Indian Numbering System (Crores, Lakhs, Thousands, INR):
+
+A. Income & Expenditure Statement:
+   - Revenue Income: Aggregated from revenue receipts, sales accounts, direct and 
+     indirect operational incomes.
+   - Revenue Expenditure: Aggregated from routine operational overheads, direct 
+     and indirect expenses, bank charges, and operational costs.
+   - District Expenditure: Separated expenditure classification specific to 
+     district operational requirements.
+   - Opening Stock & Closing Stock: Factored directly into gross and operating 
+     profit computations.
+   - Dual Net Profit Computations:
+     1. Net Profit (Before District Expenditure):
+        Calculation: Revenue Income + Closing Stock - Opening Stock - Revenue Expenditure
+     2. Net Profit (After District Expenditure):
+        Calculation: Revenue Income + Closing Stock - Opening Stock - Revenue Expenditure - District Expenditure
+   - Profit Margin Percentages: Calculated dynamically against total revenue income.
+
+B. Net Worth Statement:
+   - Capital Fund: Tracks accumulated corpus, reserves, police welfare funds, 
+     and capital accounts.
+   - Fixed Assets (Capital Expenditure): Tracks capital investments and fixed 
+     assets across units.
+   - Other Liabilities (Current Liabilities): Tracks sundry creditors, duties 
+     and taxes, provisions, and short-term obligations.
+   - Current Assets: Combined total of liquid assets, sundry debtors, bank balances, 
+     cash in hand, deposits, and closing inventory value.
+   - Net Worth Metric:
+     Calculation: Fixed Assets + Current Assets + Closing Stock - Current Liabilities
+   - Net Worth Ratio Percentage: Benchmarked against total asset capitalization.
+
+C. Working Capital Statement:
+   - Current Assets (including closing inventory) vs Current Liabilities.
+   - Working Capital Metric:
+     Calculation: Current Assets + Closing Stock - Current Liabilities
+   - Working Capital Health Percentage: Displays operational liquidity ratios.
+
+3.2. REAL-TIME TALLY PRIME SYNCHRONIZATION & AUTOMATED POLLING
+--------------------------------------------------------------------------------
+- Custom TDL Collections: Connects directly to Tally Prime's HTTP Server (Port 9000) 
+  using custom XML TDL definitions:
+  * Daybook Collection: Fetches daybook vouchers, ledger entries, narration, 
+    voucher numbers, voucher types, and debit/credit indicators.
+  * Opening Balance Collection: Fetches opening balances for all ledgers classified 
+    by Unit, Main Group, Sub Group, and Asset location.
+  * Stock Collection: Fetches stock items, closing balances, rates, quantities, 
+    closing values, and opening stock figures.
+  * Direct Stock Fallback: Automatically executes dynamic queries if primary 
+    collections are unpopulated.
+- Background Polling Daemon: Automatically pings and refreshes Tally data every 
+  15 minutes.
+- Fast Liveness Heartbeat: The frontend polls the status endpoint every 3 seconds 
+  via a non-blocking fast ping (1.5-second timeout) to determine if Root Tally 
+  Prime is running.
+- Visual Live Indicator:
+  * Green Glowing Dot ("Tally Connected" / "Live"): Root Tally is reachable and live.
+  * Red Glowing Dot ("Tally Offline"): Root Tally is closed or unreachable; system 
+    gracefully transitions to serving cached data.
+- One-Click Force Refresh: Authorized officers can trigger an immediate synchronous 
+  re-query against Tally Prime at any time.
+
+3.3. FAULT-TOLERANT RAM CACHING & OFFLINE RESILIENCE
+--------------------------------------------------------------------------------
+- In-Memory RAM Cache: The backend maintains the entire normalized financial dataset 
+  in active server RAM memory.
+- Disconnect Protection:
+  * If the physical Windows machine running Tally Prime is shut down at the end 
+    of the workday, or loses network connectivity, the live Ubuntu server retains 
+    the last known complete dataset.
+  * The dashboard never presents a blank screen or connection crash; instead, it 
+    displays the full financial snapshot marked with "Root Tally is Offline" and 
+    the exact timestamp of the last successful synchronization.
+
+3.4. CASH & BANK BALANCES MANAGEMENT
+--------------------------------------------------------------------------------
+Dedicated financial balance cards providing instant drilldown and ledger reconciliation:
+- Cash in Hand:
+  * Summarizes physical cash accounts across all units.
+  * Displays Opening Cash Balance, debit additions, credit disbursements, and 
+    Closing Cash in Hand.
+- Bank Balance:
+  * Consolidates institutional operational accounts across major banking partners 
+    (SBI, HDFC, ICICI, Axis, Canara, PNB, Bank of Baroda, Kotak, Union Bank).
+  * Real-time calculation: Opening Balance + Total Receipts - Total Payments = 
+    Net Closing Bank Balance.
+- Bank Overdraft (OD / Cash Credit):
+  * Explicit tracking of credit facilities, cash credit, and overdraft accounts.
+  * Manual Unit Overdraft Management: Provides an interactive input mechanism 
+    allowing district officers to specify approved local bank overdraft balances.
+  * Multi-Tab Synchronization: Changes to overdraft balances trigger instantaneous 
+    updates across browser tabs and components via custom window events and local 
+    storage persistence.
+
+3.5. STOCK & INVENTORY VALUATION SUITE
+--------------------------------------------------------------------------------
+- Stock in Hand Card:
+  * Displays total Opening Stock Value and current Net Closing Stock Value.
+  * Automatic positive valuation for healthy stock and negative indicator for deficits.
+- Detailed Stock Metrics:
+  * Item Name, Stock Group, Unit of Measurement (Liters, Kgs, Units).
+  * Opening Quantity, Opening Rate, Opening Value.
+  * Closing Quantity, Closing Rate, Closing Value.
+  * Interactive Stock Tabs: Allows auditors to toggle between "All Stock", 
+    "Stock In (Purchases/Inward)", and "Stock Out (Sales/Outward)".
+
+3.6. VISUAL ANALYTICS & INTERACTIVE DATA VISUALIZATIONS
+--------------------------------------------------------------------------------
+Modern, interactive visual dashboards powered by hardware-accelerated canvas charts:
+- Chart 1: Revenue vs Expenditure Analysis:
+  * Comparative bar chart displaying Revenue Income vs Revenue Expenditure.
+  * Flexible time granularity toggles: Day-wise, Week-wise, or Month-wise views.
+- Chart 2: Daily Cash Flow Timeline:
+  * Dynamic line/bar chart tracking cash receipts vs cash disbursements over time.
+- Chart 3: Revenue by Activity / Sub-Head:
+  * Doughnut chart breaking down revenue streams by activity and source.
+- Chart 4: Expenditure Breakdown by Sub-Group:
+  * Doughnut chart categorizing operational expenses to identify cost drivers.
+- Hover Tooltips: Formatted in standard Indian Rupee notation (e.g., INR 1,45,200).
+
+3.7. UNIT BENCHMARKING & COMPARATIVE FINANCIAL ANALYTICS
+--------------------------------------------------------------------------------
+- Side-by-Side Performance Comparison:
+  * Allows administrative comparison between any two police districts or units 
+    (e.g., NTR District vs Visakhapatnam City).
+  * Comparative Bar Chart: Benchmarks Revenue Income, Total Expenditure, and 
+    Net Profit between Unit A and Unit B for any selected period.
+  * Comparative Revenue Trend Line: Plots daily revenue trends of both selected 
+    units on a single synchronized axis to track seasonal patterns or spikes.
+  * Restricted View: Visible only to State Admins (DG, IG, DIG); hidden from 
+    individual unit accounts to maintain administrative discretion.
+
+3.8. DETAILED LEDGER TRANSACTION EXPLORER & DATA GRID
+--------------------------------------------------------------------------------
+- Comprehensive transaction data grid rendering walked voucher lines:
+  * Columns: Date, Unit Name, Asset Type, Asset Location, Main Head, Sub Head, 
+    Ledger Name, Voucher Type (Sales, Purchase, Payment, Receipt, Journal, Contra), 
+    Voucher Number, Narration, Debit Amount, Credit Amount, Category.
+- Pagination Engine: High-performance client-side pagination displaying 200 rows 
+  per page with fast page jumping.
+- Live Text Filtering: Instant multi-field text search filtering thousands of rows 
+  in milliseconds.
+- Universal Column Sorting: Clickable column headers supporting bidirectional 
+  (Ascending / Descending) alphanumeric and numerical sorting.
+
+3.9. MULTI-TIER DRILLDOWN NAVIGATION & AUDIT REPORTING
+--------------------------------------------------------------------------------
+Clicking any metric card, balance card, or report row launches the Drilldown Modal:
+- 4-Tier Accounting Drilldown Hierarchy:
+  * Level 1: Category / Primary Statement Level (e.g., Revenue Expenditure).
+  * Level 2: Main Accounting Group (e.g., Administrative Expenses).
+  * Level 3: Ledger Account Level (e.g., Office Electricity Charges).
+  * Level 4: Voucher Transaction Level (Individual voucher lines with date, 
+    voucher number, narration, debit, credit).
+- Excel Report Generation: One-click export button generating downloadable, 
+  audit-ready Microsoft Excel spreadsheets of the active drilldown view.
+- Breadcrumb Navigation: History breadcrumbs allowing officers to navigate backwards 
+  and forwards through drilldown levels effortlessly.
+
+3.10. ADMINISTRATIVE UNIT-WISE REPORTS (PROFIT, NET WORTH, WORKING CAPITAL)
+--------------------------------------------------------------------------------
+Three specialized administrative report matrices available at the click of a button:
+1. Unit-Wise Profit Report:
+   * Tabulates Revenue Income, Revenue Expenditure, District Expenditure, Opening 
+     Stock, Closing Stock, and Net Profit for every police unit in Andhra Pradesh.
+   * Enables state administrators to rank units by financial self-sufficiency.
+2. Unit-Wise Net Worth Report:
+   * Breaks down Capital Funds, Fixed Assets, Current Assets, and Liabilities 
+     district-by-district.
+3. Unit-Wise Working Capital Report:
+   * Assesses liquidity risks and available operating funds across district commands.
+
+3.11. FORENSIC FINANCIAL AUDIT & VERIFICATION SUITE (7 SPECIALIZED MODULES)
+--------------------------------------------------------------------------------
+An integrated forensic accounting suite designed specifically for police oversight:
+1. Bank Reconciliation Audit:
+   * External Statement Upload: Accepts external bank statement files in Excel format.
+   * Automated Transaction Matcher: Compares bank statement entries against Tally 
+     book transactions using dates, amounts, and reference codes.
+   * 3-Way Reconciliation Tabs:
+     - Matched Transactions: Identifies confirmed reconciliations.
+     - Unmatched Transactions: Highlights discrepancies (Book-only vs Statement-only).
+     - Differences: Highlights value mismatches.
+   * 12-Month Bank Balance Tracker: Stores and tracks monthly closing bank balances 
+     across the entire fiscal year.
+2. Sales Audit Module:
+   * Audits revenue vouchers, sales receipts, and commercial collections.
+3. Purchase Audit & Vendor Verification:
+   * Party-wise voucher verification allowing auditors to inspect vendor invoices.
+   * Verification Status Tagging: Mark vouchers as "Verified", "Flagged", or "Pending".
+   * Auditor Remarks: Add permanent scrutiny notes to individual purchase vouchers.
+4. Cash Register Verification:
+   * Daily physical cash inspection against Tally cash book figures.
+   * Highlights unauthorized cash deficits or unaccounted surplus funds.
+5. TDS (Tax Deducted at Source) Audit:
+   * Scrutinizes tax deductions on contract payments, professional fees, and rent.
+6. Stock Audit & Inventory Inspection:
+   * Compares physical stock measurements with book stock valuation.
+7. District Expenditure Audit:
+   * Detailed voucher scrutiny of district-level expenditures with verification 
+     tagging, remarks, and audit report export.
+
+3.12. ASSET LEVEL MASTER MANAGEMENT MODULE (IDENTIFICATION, LEGAL, LAND, BOUNDARIES)
+--------------------------------------------------------------------------------
+A full-lifecycle digital asset registry for all police-owned real estate, land, 
+and infrastructure:
+- 4 Structured Governance Tabs:
+  1. Identification Tab:
+     - Unit Name & Assigned Station/Office.
+     - Asset Location & Description.
+     - Survey Number, Land Extent / Acreage Measurement.
+     - Ownership / Custodian (Held By).
+  2. Legal & Statutory Compliance Tab:
+     - Permanent Account Number (PAN), GSTIN, Tax Deduction Account Number (TAN).
+     - Registration Number & Registration Certificate Details.
+     - Memorandum of Association (MOA) & Articles of Association (AOA).
+     - Governing Bylaws, Contract Agreements, Lease Agreements.
+  3. Land & Geolocation Tab:
+     - Automated Browser GPS Geolocation: Features a "Detect Live GPS" button 
+       that queries the browser's Geolocation API with high accuracy (lat/lng coordinates).
+     - Google Maps Integration: Automatically formats direct Google Maps navigation 
+       hyperlinks.
+     - Interactive Map Viewer: Embedded modal displaying location coordinates on 
+       a live map.
+  4. Boundary Demarcation Tab:
+     - Explicit recording of cardinal borders: North, South, East, and West 
+       boundaries to prevent land encroachment.
+- Digital Document Vault:
+  * File attachment engine supporting deed uploads, survey maps, lease agreements.
+  * Base64 storage with MIME-type checking, file size verification, and one-click 
+    document viewing/download.
+- Complete CRUD Capabilities: State Admins and assigned Unit Officers can create, 
+  review, edit, and delete asset master records with full audit logging.
+
+3.13. FUEL STATIONS MANAGEMENT & GEOGRAPHIC MAPPING MODULE
+--------------------------------------------------------------------------------
+A dedicated operational module for police department welfare fuel stations:
+- Support for 7 Major Fuel Brands:
+  1. HPCL (Hindustan Petroleum Corporation Limited)
+  2. IOCL (Indian Oil Corporation Limited)
+  3. BPCL (Bharat Petroleum Corporation Limited)
+  4. Nayara Energy
+  5. Jio-bp (Mobility Hub)
+  6. Megha Gas (City Gas Distribution)
+  7. Bhagyanagar Gas Limited (BGL)
+- 9 Station Classifications:
+  * Retail Outlet (RO)
+  * Company Owned Company Operated (COCO)
+  * Dealer Owned Company Operated (DOCO)
+  * Dealer Owned Dealer Operated (DODO)
+  * EV Charging Hub (Fast DC chargers)
+  * CNG Dispensing Station
+  * Auto LPG Dispenser
+  * Bio-Fuel Outlet
+  * Commercial Fuel Depot
+- 7 Fuel Product Options:
+  * Petrol (Motor Spirit - MS)
+  * Speed / Premium Petrol
+  * Diesel (High Speed Diesel - HSD)
+  * Compressed Natural Gas (CNG)
+  * EV Fast Charging (120kW DC)
+  * Auto LPG
+  * Bio-Diesel (B20 Blend)
+- Pre-Configured AP Police GPS Coordinate Database:
+  * Pre-loaded GPS latitude and longitude coordinates covering all 26 districts 
+    and specialized police commands:
+    Anantapur, Sri Sathya Sai (Puttaparthi), Kurnool, Nandyal, YSR Kadapa, Annamayya 
+    (Rayachoti), Chittoor, Tirupati, Nellore, Prakasam (Ongole), Bapatla, Guntur, 
+    Palnadu (Narasaraopet), Krishna (Machilipatnam), NTR (Vijayawada), Eluru, 
+    West Godavari (Bhimavaram), East Godavari (Rajahmundry), Kakinada, Konaseema 
+    (Amalapuram), Visakhapatnam City, Anakapalli, Alluri Sitharama Raju (Paderu), 
+    Vizianagaram, Parvathipuram Manyam, Srikakulam, AP Police Academy, Greyhounds, 
+    and APSP Battalions.
+- Operational Station Parameters:
+  * Station Name, Station Code, Brand, Asset Name, Dealer Name, License Number, 
+    Nozzles Count, Tank Capacity (Liters), Address, Operational Status (Active/Inactive), 
+    Notes, and GPS Location with live map viewer.
+
+3.14. ROLE-BASED ACCESS CONTROL (RBAC) & 7-ADMIN QUOTA ARCHITECTURE
+--------------------------------------------------------------------------------
+Strict authorization architecture implementing state police command hierarchies:
+- Dual-Tier Account Hierarchy:
+  1. State Admin Officers: Full statewide financial visibility, administrative 
+     control, audit oversight, user management.
+  2. Business / District Unit Users: Restricted single-unit visibility.
+- Enforced 7-Admin Quota Limit:
+  * The system strictly restricts Admin registrations to exactly 7 top police 
+    officers based on rank quotas:
+    - 1 Director General of Police (DG)   [Quota: 1]
+    - 3 Inspector Generals of Police (IG)  [Quota: 3]
+    - 3 Deputy Inspector Generals (DIG)    [Quota: 3]
+  * Real-Time Quota Enforcement: The backend checks existing database counts 
+    before allowing registration; once a designation quota is saturated, further 
+    registrations are blocked.
+  * Public Designation Tracker: Reports live capacity to the login/registration interface.
+
+3.15. UNIT DATA ISOLATION & MULTI-TENANT SECURITY
+--------------------------------------------------------------------------------
+- Unit officers can NEVER view financial data, stock, asset masters, or fuel stations 
+  belonging to another police unit or district.
+- Server-Side Enforcement:
+  * The authenticated user's session token is inspected on every data request.
+  * For unit-level accounts, permissions are restricted strictly to the assigned 
+    unit name.
+  * Accounting daybook rows, opening balances, and closing stock are filtered 
+    server-side prior to transmission. No cross-district records ever reach the 
+    client browser.
+
+3.16. SESSION LIFECYCLE SECURITY & INACTIVITY AUTO-LOGOUT
+--------------------------------------------------------------------------------
+- 20-Minute Automatic Idle Timeout:
+  * To safeguard sensitive state financial records left unattended on police terminals, 
+    the system tracks client interaction events across mouse movements, key presses, 
+    clicks, scrolling, and touch events.
+  * If no user activity is detected for 20 consecutive minutes, the session 
+    automatically terminates, local authentication tokens are cleared, and the 
+    user is redirected to the login screen with a session expiry alert.
+
+3.17. SECURE CRYPTOGRAPHIC PASSWORD RECOVERY
+--------------------------------------------------------------------------------
+- Secure Password Reset Workflow:
+  * Officers enter their registered email address at the forgot-password interface.
+  * The backend verifies existence across both Admin and User database collections.
+  * A cryptographically secure, unguessable 32-byte hexadecimal reset token is 
+    generated using server cryptography.
+  * The token is stored with a 1-hour expiration timestamp.
+  * Nodemailer automatically dispatches an email formatted with state police 
+    branding containing the one-time password reset link.
+  * Password updates are hashed using Argon2 before database persistence.
+
+3.18. MULTI-TIER AUDIT LOGGING & SYSTEM OBSERVABILITY
+--------------------------------------------------------------------------------
+- Dual-Layer Logging Engine:
+  1. Persistent File-Based Audit Log: An append-only log capturing timestamped 
+     system events with ISO dates and severity levels (INFO, WARN, ERROR).
+  2. Database Audit Log Collection: Structured database storage for queryable 
+     administrative audits.
+- Monitored Events:
+  * Server startup events, port assignments, and polling intervals.
+  * HTTP requests: Method, route path, status code, client IP, execution latency.
+  * Synchronization cycles (Start, Success, Failure).
+  * Manual force refresh requests with requester IP.
+  * Filtered data requests with user identity, assigned unit, and record counts.
+  * User authentication attempts and password resets.
+
+
+================================================================================
+4. SERVER ARCHITECTURE, OPERATING SYSTEMS & DEPLOYMENT TOPOLOGY
+================================================================================
+
+4.1. LIVE WEB HOSTING ENVIRONMENT: UBUNTU LINUX SERVER (PRODUCTION)
+--------------------------------------------------------------------------------
+To host the DGP Financial Dashboard 24/7 with enterprise reliability, the live 
+dashboard is deployed on an UBUNTU LINUX SERVER:
+
+- Operating System: Ubuntu Server LTS (Ubuntu 22.04 LTS or Ubuntu 24.04 LTS x86_64).
+- Role: Primary Web Application Server, API Gateway, and Database Host.
+- Components Hosted on Ubuntu Server:
+  1. Node.js Production Runtime: Executes the backend service, serving the REST API 
+     and handling Tally synchronization.
+  2. Production Web Build: Pre-compiled React static assets served directly or 
+     via Nginx.
+  3. MongoDB Database Daemon: Stores administrative credentials, units, districts, 
+     asset masters, fuel stations, and audit logs.
+  4. Process Supervisor (PM2 / systemd): Keeps the application alive 24/7 with 
+     automatic crash recovery and log rotation.
+  5. Nginx Reverse Proxy: Receives external incoming web traffic on HTTP (80) and 
+     HTTPS (443) and forwards internal requests to Node.js (Port 3000).
+  6. SSL/TLS Certificate: Encrypted communications via Let's Encrypt / Certbot.
+
+4.2. ACCOUNTING DATA ENVIRONMENT: MICROSOFT WINDOWS OS (TALLY PRIME)
+--------------------------------------------------------------------------------
+Because Tally Prime is a proprietary Windows-based enterprise accounting software, 
+the accounting source machine runs on Microsoft Windows:
+
+- Operating System: Windows 10 Pro / Windows 11 Pro / Windows Server (2019 / 2022).
+- Role: Root Financial Accounting Source.
+- Components Hosted on Windows Machine:
+  1. Tally Prime Software: Holds the active company database of the DGP Office 
+     and district ledger entries.
+  2. Tally Server Configuration:
+     - Act as Server: Yes.
+     - Port: 9000.
+  3. Custom TDL API Collections: Loaded in Tally Prime to expose Daybook, Opening 
+     Balances, and Closing Stock collections.
+
+4.3. HYBRID CLOUD & ON-PREMISES INTERCONNECTION TOPOLOGY
+--------------------------------------------------------------------------------
+The project employs a robust Hybrid Architecture connecting Windows and Ubuntu:
+
+1. End-User Layer:
+   - Police Leadership & District Officers connect from desktop browsers and 
+     tablets over encrypted HTTPS (Port 443).
+
+2. Public Web & Application Hosting Layer (Ubuntu Linux Server):
+   - Nginx Reverse Proxy intercepts inbound requests on Ports 80 and 443, handles 
+     SSL/TLS termination, and forwards traffic to the internal Node.js service (Port 3000).
+   - Node.js Express Backend executes the application logic:
+     * Maintains the In-Memory RAM Cache for instant sub-millisecond query responses.
+     * Executes the Fast Ping Status Monitor every 3 seconds to verify Tally reachability.
+     * Executes the Background Polling Daemon every 15 minutes to synchronize financial records.
+   - MongoDB Database Daemon (Port 27017) persists user accounts, asset registries, 
+     fuel stations, and audit trails.
+
+3. Accounting Source Layer (Windows Workstation / Server):
+   - Runs Windows 10/11 or Windows Server with Tally Prime active on Port 9000.
+   - Connected to the Ubuntu Linux Server over a secure Local Area Network (LAN), 
+     Virtual Private Network (VPN), or encrypted network tunnel.
+
+4.4. PRODUCTION PROCESS SUPERVISION & REVERSE PROXY ARCHITECTURE
+--------------------------------------------------------------------------------
+- Process Supervisor (PM2 / systemd on Ubuntu Server):
+  * Keeps the Node.js backend daemon permanently active.
+  * Provides automatic process restarts upon unexpected crashes or uncaught exceptions.
+  * Configured for system boot persistence so the application launches automatically 
+    whenever the Ubuntu server reboots.
+  * Provides consolidated log management and resource monitoring.
+
+- Nginx Reverse Proxy Configuration:
+  * Listens on standard HTTP Port 80 and automatically redirects all requests to 
+    encrypted HTTPS Port 443.
+  * Manages modern SSL/TLS ciphers and HTTP/2 protocol negotiation.
+  * Sets standard proxy headers (Host, Client Real IP, Forwarded Protocol) to 
+    preserve client identity for audit logging.
+  * Configured with a 50MB client request body allowance to support document 
+    attachments in the Asset Master module.
+
+4.5. NETWORK SECURITY, PORTS & TRAFFIC ROUTING
+--------------------------------------------------------------------------------
+- Port 80 (TCP)   : Inbound HTTP traffic (automatically redirected to HTTPS).
+- Port 443 (TCP)  : Inbound HTTPS secure encrypted web traffic for dashboard users.
+- Port 3000 (TCP) : Internal Node.js Express server (bound to localhost 127.0.0.1).
+- Port 27017 (TCP): MongoDB internal database daemon (bound to localhost 127.0.0.1).
+- Port 9000 (TCP) : Inbound on the Windows Tally machine from Ubuntu Server IP only 
+  (communicates Tally XML requests).
+- Port 22 (TCP)   : Secure Shell (SSH) remote administrative access to Ubuntu Server.
+
+4.6. OFFLINE / DOWNTIME GRACEFUL DEGRADATION STRATEGY
+--------------------------------------------------------------------------------
+- Independent Server Operation: Because the Ubuntu Server runs independently of 
+  the Windows Tally machine, the dashboard NEVER crashes if Tally Prime is closed.
+- Continuous Availability:
+  * When Tally is Online: System displays fresh data, dynamic live indicator glows 
+    green with "Tally Connected".
+  * When Tally is Offline: System immediately switches to serving the cached dataset 
+    from Node.js RAM memory. The indicator switches to red with "Root Tally is Offline". 
+    Officers can continue viewing statements, drilling down into ledgers, auditing 
+    records, and managing assets without interruption.
+
+
+================================================================================
+5. FUNCTIONAL SUBSYSTEM ARCHITECTURE & LOGICAL DATA FLOW
+================================================================================
+The application is structured into distinct functional subsystems that interact 
+cohesively:
+
+1. Authentication & Session Subsystem:
+   - Validates incoming login requests against MongoDB using Argon2 password comparison.
+   - Enforces the 7-Admin quota for state leadership registrations.
+   - Issues cryptographically signed JSON Web Tokens encoding user roles and unit boundaries.
+   - Tracks client-side inactivity to trigger automated 20-minute timeouts.
+
+2. Accounting Ingestion & Normalization Subsystem:
+   - Initiates HTTP XML requests to Tally Prime on Port 9000.
+   - Parses incoming XML envelopes and extracts voucher entries, ledger balances, 
+     and inventory stocks.
+   - Normalizes raw accounting ledgers into standardized financial classifications 
+     (Revenue Income, Revenue Expenditure, District Expenditure, Fixed Assets, 
+     Current Assets, Liabilities, Capital Funds).
+   - Populates and updates the active Node.js In-Memory RAM Cache.
+
+3. Financial Analytics & Drilldown Subsystem:
+   - Reads normalized data directly from the In-Memory RAM Cache.
+   - Computes mathematical KPIs (Income vs Expenditure, Net Worth, Working Capital).
+   - Filters records server-side based on the authenticated user's assigned unit.
+   - Serves multi-tier drilldown queries from Category level down to individual 
+     voucher transactions.
+
+4. Forensic Audit & Verification Subsystem:
+   - Accepts uploaded bank statement workbooks and parses transactions in-browser.
+   - Matches statement lines against Tally book entries using date and amount heuristics.
+   - Maintains audit verification tags and scrutiny notes across purchases, sales, 
+     cash registers, and TDS records.
+
+5. Asset Governance & Fuel Station Subsystem:
+   - Manages CRUD operations for police-owned land, stations, and offices.
+   - Stores legal identifiers, cadastral survey data, boundary demarcations, and 
+     base64-encoded document attachments.
+   - Integrates browser GPS geolocation to auto-populate exact latitude and longitude 
+     coordinates for all 26 police districts and fuel stations.
+
+6. Observability & Audit Trail Subsystem:
+   - Intercepts all incoming HTTP API requests and records method, path, status, 
+     client IP, and execution latency.
+   - Writes dual audit records: an append-only persistent log file and a queryable 
+     MongoDB audit collection.
+
+
+================================================================================
+6. RUNTIME CONFIGURATION & SYSTEM ENVIRONMENT PARAMETERS
+================================================================================
+The operational behavior of the system is governed by centralized environment 
+parameters categorized below:
+
+1. Server Network Parameters:
+   - Application Port: Default 3000 (internal port bound to localhost).
+   - Live Environment: Production mode on Ubuntu Linux Server.
+
+2. Database Connection Parameters:
+   - MongoDB Connection URI: Localhost MongoDB connection specifying the database name.
+
+3. Cryptographic Security & Session Parameters:
+   - JWT Secret: High-entropy cryptographic string used to sign user access tokens.
+   - JWT Access Token Expiry: Configured for 8 hours of active duty session time.
+   - JWT Refresh Secret: Dedicated cryptographic string used to sign long-term refresh tokens.
+   - JWT Refresh Token Expiry: Configured for 30 days.
+
+4. Accounting & Tally Prime Parameters:
+   - Tally Host Address: IP address or hostname of the Windows workstation running Tally Prime.
+   - Tally Port: TCP Port 9000 (Tally Prime internal XML server).
+   - Polling Frequency: Background synchronization interval set to 15 minutes (900,000 ms).
+   - Fast Ping Frequency: Real-time liveness heartbeat interval set to 3 seconds.
+
+5. Email & Notification Parameters (Optional SMTP):
+   - SMTP Server Host: Outbound mail server address (e.g., government NIC SMTP or Gmail SMTP).
+   - SMTP Port: Port 587 (TLS) or Port 465 (SSL).
+   - SMTP Authentication Credentials: Secure service username and password.
+   - Official From Address: Branded state police sender address for password recovery emails.
+
+
+================================================================================
+7. CONCLUSION & SUMMARY
+================================================================================
+The DGP Financial Dashboard is an enterprise financial intelligence portal that 
+bridges the desktop accounting workflow of Tally Prime with modern web technologies.
+
+By deploying the public-facing dashboard on an UBUNTU LINUX SERVER, the Andhra 
+Pradesh Police Department achieves 24/7 continuous accessibility, rock-solid security, 
+and zero-latency responsiveness, while the underlying accounting records remain 
+safely anchored in Tally Prime on WINDOWS OS. With its prominently featured modern 
+tech stack (React 18, Vite 5, Node.js, Express, MongoDB, Argon2, Chart.js, and SheetJS), 
+integrated forensic audit suite, real-time balance calculations, asset management, 
+and fuel station monitoring, the application delivers a comprehensive digital 
+command center for state police financial governance.
+
+================================================================================
+END OF ANALYSIS DOCUMENT
+================================================================================
